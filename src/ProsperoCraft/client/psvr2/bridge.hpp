@@ -3,6 +3,8 @@
 #include <jni.h>
 #include "session.hpp"
 
+extern "C" void pc_vr_begin();
+extern "C" void pc_vr_result(int,float*);
 namespace prospero_vr {
 // ClientStartup25 serializes calls. The provider owns the mappings through close.
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
@@ -27,13 +29,15 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
             if (!refs[i] || env->GetDirectBufferCapacity(refs[i]) != bytes) return -2;
             buffers[i] = env->GetDirectBufferAddress(refs[i]);
         }
+        pc_vr_begin();
         result = session.open(buffers, data);
+        pc_vr_result(result, data);
     } else if (op == 1 || op == 4) {
         result = session.begin(data, op == 4);
         for (int side = 0; side < 2; ++side)
             session.tracking(side, data[7 + side * hand_size] == 1);
     } else return -8;
-    if (result >= 0 && result <= 3) env->SetFloatArrayRegion(values, 0, count, data);
+    if ((result >= 0 && result <= 3) || result == -3 || result == -5) env->SetFloatArrayRegion(values, 0, count, data);
     return result;
 }
 }

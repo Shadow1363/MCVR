@@ -791,11 +791,15 @@ int main(int argc,char** argv) {
  ps5::log_share::write_note(PROSPERO_REPORT_PATH("probe-build.txt"),model_status);
 
  sceUserServiceInitialize(nullptr);std::int32_t user=-1;
+#ifdef PROSPERO_PSVR2
+ if(sceUserServiceGetInitialUser(&user)<0 || scePadInit()<0){notify("Controller service setup failed. Existing logs remain available.");for(;;)(void)sceKernelUsleep(1000000);}
+#else
  if(sceUserServiceGetInitialUser(&user)>=0 && scePadInit()>=0) pad=scePadOpen(user,0,0,nullptr);
 
 
  if(pad<0){notify("Client083 controller setup failed. Existing logs remain available.");for(;;)(void)sceKernelUsleep(1000000);}
  scePadClose(pad);pad=-1;
+#endif
  (void)sceSystemServiceHideSplashScreen();
  // Native UI owns VideoOut/controller on its thread before creating Java.
  // Core constructors and early AudioOut init stay on the original startup thread.

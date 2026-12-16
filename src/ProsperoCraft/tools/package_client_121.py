@@ -155,9 +155,11 @@ def main():
             parser.error('PS VR2 requires the 316 source baseline')
         ghost = args.psvr2.resolve()
         revision = subprocess.check_output(['git', '-C', str(ghost), 'rev-parse', 'HEAD'], text=True).strip()
-        if revision != '676174a94f62cd0e0cc505efd60c35e051ded1d6':
+        if revision not in ('676174a94f62cd0e0cc505efd60c35e051ded1d6', '899a86ac8e3480f0c4043beace13d2382d42f61a'):
             parser.error('Unexpected Ghost-VR revision')
         xr = ghost / 'pc/ps5xr/runtime/src'
+        if sha(xr / 'psvr2.c') != '1b7b8399c3d37636f3876444148494376999d3e5280a60b1222a8c0868603b58':
+            parser.error('Apply the Test 03 Ghost-VR patch before building')
     if sha(args.tinyfd_jar) != TINYFD_SHA256:
         raise ValueError('Wrong publisher TinyFD 3.4.1 artifact')
     app_version = args.app_version
@@ -213,6 +215,10 @@ def main():
                                           lambda match: match[1] or '', text, flags=re.M | re.S)
                     if count != 5:
                         raise ValueError('Expected five dedicated hosting bootstrap blocks')
+                    text, count = re.subn(r'^#ifdef PROSPERO_PSVR2\n[^\n]+\n#else\n(.*?)^#endif\n',
+                                          r'\1', text, flags=re.M | re.S)
+                    if count != 1:
+                        raise ValueError('Expected a VR controller startup block')
                     text, count = re.subn(r'^#ifdef PROSPERO_PSVR2\n[^\n]+\n#endif\n', '', text, flags=re.M)
                     if count != 2:
                         raise ValueError('Expected two single-line VR bootstrap additions')

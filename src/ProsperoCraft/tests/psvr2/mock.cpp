@@ -24,7 +24,22 @@ void psvr2_get_controller(int side, uint64_t time, psvr2_controller *c) {
     c->buttons = side ? PSVR2_BTN_TRIGGER : PSVR2_BTN_GRIP;
     c->stick[1] = .75f;
 }
-int psvr2_init_output() { ++starts; return 0; }
+extern "C" void pc_vr_step(int,const char*,int);
+struct Version { uint64_t size; char text[28]; uint32_t version; };
+extern "C" int sceKernelGetSystemSwVersion(Version *v) {
+    assert(v->size==sizeof *v); v->version=0x13600000; return 0;
+}
+static bool clean;
+void psvr2_set_clean_init_thread(int on) { clean = on; }
+int psvr2_init_output() {
+    if (starts == 0) {
+        ++starts;
+        pc_vr_step(8,"Hmd2.open",static_cast<int>(0x8a720007u));
+        return -1;
+    }
+    ++starts;
+    return clean ? 0 : -1;
+}
 void psvr2_shutdown() { ++closes; }
 void psvr2_get_info(psvr2_info *info) {
     *info = {};
@@ -35,7 +50,7 @@ void psvr2_get_info(psvr2_info *info) {
 }
 int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
     assert(w == 1024 && h == 1024 && count == 3 && mode == PSVR2_MODE_120_HALF);
-    return starts == 1 ? -1 : 0;
+    return starts == 2 ? -1 : 0;
 }
 int psvr2_begin_frame(uint64_t frame,uint64_t *display) {
     current = frame;
@@ -67,5 +82,5 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm,void *) {
 extern "C" JNIEXPORT void JNICALL Java_ClientStartup25_verify(JNIEnv *,jclass) {
     assert(pulses == 2);
     assert(samples == 8 && polls == 4);
-    assert(starts == 2 && closes == 2 && repeats == 4);
+    assert(starts == 3 && closes == 3 && repeats == 4);
 }

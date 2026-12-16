@@ -7,8 +7,16 @@ case "$(uname)" in
     Darwin) platform=darwin ;;
     Linux) platform=linux ;;
 esac
+export PROSPERO_DIAGNOSTIC_ROOT="$tmp"
+c++ -std=c++20 -Wall -Wextra -Werror menu.cpp -o "$tmp/menu"
+"$tmp/menu"
+cc -std=c11 -Wall -Wextra -Werror -fPIC -I"${GHOST_VR:-../../../Ghost-VR}/pc/ps5xr/runtime/src" -c ../../client/psvr2/log.c -o "$tmp/log.o"
 c++ -Wall -Wextra -Werror -std=c++20 -fPIC -shared -I"$JAVA_HOME/include" \
     -I"$JAVA_HOME/include/$platform" -I"${GHOST_VR:-../../../Ghost-VR}/pc/ps5xr/runtime/src" \
-    mock.cpp -o "$tmp/mock.so"
+    mock.cpp "$tmp/log.o" -o "$tmp/mock.so"
 "$JAVA_HOME/bin/javac" -d "$tmp" ClientStartup25.java
 "$JAVA_HOME/bin/java" --enable-native-access=ALL-UNNAMED -ea -cp "$tmp" ClientStartup25 "$tmp/mock.so"
+
+grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
+grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
+echo "Sense launcher and error logging tests passed"

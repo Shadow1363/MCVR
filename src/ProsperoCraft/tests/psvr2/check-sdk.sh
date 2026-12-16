@@ -11,7 +11,7 @@ case "$(uname)" in
     Darwin) platform=darwin ;;
     Linux) platform=linux ;;
 esac
-set -- -target x86_64-sie-ps5 -fvisibility-nodllstorageclass=default -isysroot "$sdk" \
+set -- -DPROSPERO_PSVR2=1 -target x86_64-sie-ps5 -fvisibility-nodllstorageclass=default -isysroot "$sdk" \
     -isystem "$sdk/target/include/c++/v1" -isystem "$sdk/target/include" \
     -march=x86-64 -mno-avx -mno-avx2 -mno-fma -O2 -fno-stack-protector -fno-plt \
     -femulated-tls -ffunction-sections -fdata-sections -I"$xr" -I"$ghost/core"

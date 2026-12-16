@@ -14,7 +14,10 @@ public class ClientStartup25 {
         assert call(1) == -1;
         assert psvr2(0,data,a,b,b) == -2;
         assert psvr2(0,data,a,b,ByteBuffer.allocate(1)) == -2;
-        assert psvr2(0,data,a,b,c) == -5;
+        assert psvr2(0,data,a,b,c)==-3;
+        assert data[0]==8 && data[1]==0x8a72 && data[2]==7 && data[3]==0x1360;
+        int status = psvr2(0,data,a,b,c);
+        assert status == -5 : "PS VR2 initialization failed (" + status + ")";
         assert psvr2(0,data,a,b,c) == 0;
         assert data[0] == 1.2f && data[4] == .064f;
         assert psvr2(4,new float[28],null,null,null) == -8;

@@ -80,6 +80,8 @@ struct Session {
         }
         // Leave the ordinary gamepad with ProsperoCraft and Controlify.
         psvr2_set_dualsense(0);
+        // Avoid inheriting HotSpot signal masks in the tracker and compositor.
+        psvr2_set_clean_init_thread(1);
         if (psvr2_init_output()) {
             psvr2_shutdown();
             return -3;

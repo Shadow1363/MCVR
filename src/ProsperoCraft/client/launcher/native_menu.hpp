@@ -9,6 +9,9 @@
 #include "instance_icons.hpp"
 #include "login_qr.hpp"
 #include "navigation.hpp"
+#ifdef PROSPERO_PSVR2
+#include "../psvr2/menu.hpp"
+#endif
 #include "page_motion.hpp"
 #include "desktop_input.hpp"
 #include "cursor_shape.hpp"
@@ -70,6 +73,9 @@ inline pthread_mutex_t mailbox=PTHREAD_MUTEX_INITIALIZER;
 inline pthread_t ui_thread{};
 inline unsigned events[64]{},event_read=0,event_write=0;
 inline std::atomic<bool> visible{false},online{false},exit_requested{false},display_done{false},display_ok{false};
+#ifdef PROSPERO_PSVR2
+inline SenseMenu sense_menu{};
+#endif
 inline int controller=-1;inline Haptics haptics;inline bool pad_connected=false;inline unsigned pad_generation=0;
 inline int pad_light_theme=-1;
 inline bool pad_light_owned=false;
@@ -925,7 +931,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
 inline bool update() noexcept {
  // The second update follows the initial submit/WaitVblank in run_ui_until.
  if(++updates>=2)visible.store(true,std::memory_order_release);
- unsigned pressed=0,scroll_pressed=0;PadSample batch[64]{};const int count=scePadRead(controller,batch,64);
+ unsigned pressed=0,scroll_pressed=0;PadSample batch[64]{};const int count=controller<0?0:scePadRead(controller,batch,64);
  const auto current_time=now_ms();bool connection_changed=false;
  const int input_page=number(11);
  const bool page_triggers=input_page==0||input_page==8||input_page==12;
@@ -945,6 +951,11 @@ inline bool update() noexcept {
   if(scrolling)scroll_pressed|=settings_stick.sample(0,128,batch[i].ry,pad_connected,current_time);
  }
  unsigned repeated=navigation.repeat(current_time);if(std::strcmp(fields[105].data(),"PHYSICAL")!=0)pressed|=repeated;
+ bool confirm_held=(navigation.previous&0x4000)!=0;
+#ifdef PROSPERO_PSVR2
+ pressed|=sense_menu.poll(current_time,scrolling,std::strcmp(fields[105].data(),"PHYSICAL")!=0);
+ confirm_held|=sense_menu.confirm();
+#endif
  if(scrolling&&!(pressed&0xf0))pressed|=scroll_pressed|settings_stick.repeat(current_time);
 #ifdef PROSPERO_CHUNK_WORKER_TRIAL
  if(chunk_trial_choice.load(std::memory_order_relaxed)==0){
@@ -956,7 +967,7 @@ inline bool update() noexcept {
 #endif
  {
   const int hold_row_now=number(15);const char* target=hold_label(input_page,hold_row_now,fields);
-  if(hold_start&&(!target||input_page!=hold_page||hold_row_now!=hold_row||!(navigation.previous&0x4000)||(pressed&~0x4000u)))hold_start=0;
+  if(hold_start&&(!target||input_page!=hold_page||hold_row_now!=hold_row||!confirm_held||(pressed&~0x4000u)))hold_start=0;
   if(target&&(pressed&0x4000)){pressed&=~0x4000u;hold_start=current_time?current_time:1;hold_page=input_page;hold_row=hold_row_now;}
   else if(hold_start&&current_time-hold_start>=hold_ms){pressed|=0x4000;hold_start=0;}
  }
@@ -1039,7 +1050,7 @@ inline bool update() noexcept {
 inline bool stop() noexcept{bool value=exit_requested.load(std::memory_order_acquire);if(value)haptics.control(false,now_ms());return value;}
 inline void* ui_main(void*) noexcept {
  pad_connected=false;pad_generation=0;pad_light_theme=-1;pad_light_owned=false;
- (void)haptics.start(controller);
+ if(controller>=0)(void)haptics.start(controller);
 #ifdef PROSPERO_TOOLKIT
  extern void initialize_toolkit_graphics();initialize_toolkit_graphics();
  #ifndef PROSPERO_TOOLKIT_FONT_DIR
@@ -1054,8 +1065,11 @@ inline void* ui_main(void*) noexcept {
  const bool gpu_closed=true;
 #endif
  desktop.close();haptics.close();
+#ifdef PROSPERO_PSVR2
+ sense_menu.close();
+#endif
  if(pad_light_owned)(void)scePadResetLightBar(controller);
- scePadClose(controller);controller=-1;
+ if(controller>=0){scePadClose(controller);controller=-1;}
  std::fprintf(stderr,"PS5_UI handoff display_closed=%d gpu_closed=%d\n",int(closed),int(gpu_closed));
  display_ok.store(closed&&gpu_closed,std::memory_order_release);display_done.store(true,std::memory_order_release);return nullptr;
 }
@@ -1065,13 +1079,18 @@ inline bool start_frontend() noexcept {
  hold_start=0;toast_serial=-1;toast_until=0;toast_text[0]=0;selector_depth=0;selector_reveal.snap(1);page_turn={};card_open={};opening_slot=0;card_reverse=false;list_scroll={};tab_x={};tab_w={};tabs_ready=false;library_bar.snap(0);page_direction=1;page_direction_at=0;trigger_held=0;list_page=-1;updates=0;navigation.clear();pressed_at=0;focus={};transition_start=now_ms();animating=false;event_read=event_write=0;fields={};published={};
  const char* boot[]={"Instances","","Starting the Java runtime...","","","Not signed in","","","PREPARING","0","WAIT","0"};
  for(int i=0;i<12;++i)std::snprintf(fields[i].data(),512,"%s",boot[i]);
- std::int32_t user=-1;if(sceUserServiceGetInitialUser(&user)<0)return false;controller=scePadOpen(user,0,0,nullptr);if(controller<0)return false;
+ std::int32_t user=-1;if(sceUserServiceGetInitialUser(&user)<0)return false;controller=scePadOpen(user,0,0,nullptr);
+#ifdef PROSPERO_PSVR2
+ sense_menu.start(user);
+#else
+ if(controller<0)return false;
+#endif
  pthread_attr_t attrs;
- if(pthread_attr_init(&attrs)!=0){scePadClose(controller);controller=-1;return false;}
+ if(pthread_attr_init(&attrs)!=0){if(controller>=0){scePadClose(controller);controller=-1;}return false;}
  int created=pthread_attr_setstacksize(&attrs,2*1024*1024);
  if(created==0)created=pthread_create(&ui_thread,&attrs,ui_main,nullptr);
  pthread_attr_destroy(&attrs);
- if(created!=0){scePadClose(controller);controller=-1;return false;}
+ if(created!=0){if(controller>=0){scePadClose(controller);controller=-1;}return false;}
  while(!visible.load(std::memory_order_acquire)&&!display_done.load(std::memory_order_acquire))(void)sceKernelUsleep(1000);
  return visible.load(std::memory_order_acquire)&&!display_done.load(std::memory_order_acquire)
 #ifdef PROSPERO_TOOLKIT

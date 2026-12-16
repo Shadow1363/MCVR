@@ -1,6 +1,24 @@
 # PS VR2 prototype for ProsperoCraft
 
-This is an experimental pair of local forks for Minecraft Java 26.3, Fabric and Java 25. The Fabric JAR alone cannot drive a headset on stock ProsperoCraft. A local Test 02 package has been built from the matching 316 relink kit. Console testing is pending.
+This is an experimental set of local forks for Minecraft Java 26.3, Fabric and Java 25. The Fabric JAR alone cannot drive a headset on stock ProsperoCraft. A local Test 03 package has been built from the matching 316 relink kit. Test 02 launched on console but reported -3 during VR activation. Test 03 awaits hardware verification. Apply the accompanying Ghost-VR patch to the base revision below before building.
+
+The launcher polls Sense ports independently of headset startup. Release buttons and center the sticks to arm input. Cross selects, Circle goes back, grips switch tabs and triggers change pages. The launcher releases its own handles before gameplay.
+
+Ghost-VR now requests a clean initialization thread and clears failed startup state during shutdown. Vivecraft reports the failing stage, native return code and firmware when available. On -3 or -5 the first four floats of the open result carry the stage, high and low halves of the code and upper firmware word. The cause of the original -3 remains unknown.
+
+If VR fails, photograph the full error including the stage, hexadecimal code and FW field. Alternatively, share the dedicated file `/data/ProsperoCraft/reports/psvr2.log` or the fallback `/download0/psvr2.log`. It rolls over at about 64 KiB. Firmware is queried automatically when you enable VR. A failed query can leave FW at zero. No manual lookup is needed.
+
+For launcher issues, look for menu.left and menu.right entries. For startup, find the latest init.begin through init.result. The line before init.result usually identifies the underlying service error. The final -3 is the bridge's summary. The dedicated log excludes account details and pose samples. Keep full system logs private.
+
+| Stage | Operation |
+|---|---|
+| S00 | General events, firmware and controller status |
+| S01 | Initial user |
+| S02–S05 | Hmd2 and VrTracker2 loading and function resolution |
+| S06–S08 | Hmd2 initialization, field of view and headset open |
+| S09–S12 | Tracker memory query, allocation, initialization and headset registration |
+| S13–S15 | Reprojection work and display memory, then initialization |
+| S16–S17 | VR output port and eye buffer registration |
 
 ## Source map
 
@@ -30,7 +48,7 @@ Use the four sibling checkouts above. For clean copies, apply the corresponding 
 
     sh gradlew :fabric:build --no-daemon
 
-The output is build/libs/vivecraft-26.3-1.3.19-fabric.jar. Test 02 bundles this mod at assets/java25/ports/vivecraft-psvr2.jar and loads it through fabric.addMods only for a Fabric 26.3 instance named PSVR2. It leaves any existing Vivecraft installation in control. Fresh test instances default to standing PS VR2 with VR off.
+The output is build/libs/vivecraft-26.3-1.3.19-fabric.jar. Test 03 bundles this mod at assets/java25/ports/vivecraft-psvr2.jar and loads it through fabric.addMods only for a Fabric 26.3 instance named PSVR2. It leaves any existing Vivecraft installation in control. Fresh test instances default to standing PS VR2 with VR off.
 
 From ProsperoCraft, run the following checks. The second requires LLVM clang, clang++, ld.lld and PS5_SDK pointing to the payload SDK root.
 
@@ -44,11 +62,11 @@ For the complete app, add the following options to the upstream client packaging
 
     --app-version 01.000.316 --psvr2 ../Ghost-VR --check-only
 
-This historical build path requires the exact 204 package and kit and a separately built runtime. Test 02 instead reuses the 316 release module image and matching native relink inputs, replacing the main object and rebuilding the Java startup classes. Keep this build separate from the published 316 release. The new switch compiles the headset backend and registers the bridge. Omit it for a flat build. The local test executable passed integrity inspection. Its unmodified control reproduced the upstream eboot.bin exactly, though intermediate symbols differed. Installation remains untested.
+This historical build path requires the exact 204 package and kit and a separately built runtime. Test 03 instead reuses the 316 release module image and matching native relink inputs, replacing the main object and rebuilding the Java startup classes. Keep this build separate from the published 316 release. The new switch compiles the headset backend and registers the bridge. Omit it for a flat build. The local test executable passed integrity inspection. Its unmodified control reproduced the upstream eboot.bin exactly, though intermediate symbols differed. Installation remains untested.
 
 ## Console validation order
 
-1. Use a fresh 26.3 Fabric instance named PSVR2 and a disposable world. Confirm ordinary flat startup first. Test 02 includes the modified mod. Do not add another copy.
+1. Use a fresh 26.3 Fabric instance named PSVR2 and a disposable world. Confirm ordinary flat startup first. Test 03 includes the modified mod. Do not add another copy.
 2. With Vulkan active and Standing selected, verify missing-headset handling. Check the log for bridge lookup, tracker initialization, VR port and registration errors. An unsupported system configuration may prevent output.
 3. With the headset ready, verify the menu in both eyes, correct eye order, vertical orientation, scale, yaw and positional tracking. Stop immediately if the picture freezes, diverges or moves incorrectly.
 4. Verify Sense poses, handedness, controls and seated DualSense fallback, pause and resume, tracking loss, VR off/on and clean exit. Measure missed frames and memory before raising resolution.
