@@ -1,0 +1,43 @@
+package org.vivecraft.client_vr.provider.psvr2;
+
+/** Physical Sense state. The JNI array has the head followed by left and right hands. */
+final class SenseHand {
+    static final int TRIGGER = 1, GRIP = 2, CROSS = 4, CIRCLE = 8, SQUARE = 16,
+        TRIANGLE = 32, MENU = 64, STICK = 128;
+    static final int FRAME = 29;
+    final int offset;
+    boolean tracked;
+    float x, y;
+    private int blocked, buttons;
+    private boolean centered;
+    private int context = -1;
+
+    SenseHand(int side) {
+        offset = 7 + 11 * side;
+    }
+
+    void update(float[] data, boolean enabled, int mode, boolean suppress) {
+        boolean valid = enabled && data[offset] == 1;
+        int raw = valid ? (int) data[offset + 8] : 0;
+        if (!tracked || !valid || context != mode || suppress) {
+            // Never turn a held trigger into a new click when a menu opens or tracking resumes.
+            blocked = raw;
+            centered = false;
+        }
+        tracked = valid;
+        context = mode;
+        blocked &= raw;
+        buttons = raw & ~blocked;
+        float sx = valid ? data[offset + 9] : 0;
+        float sy = valid ? data[offset + 10] : 0;
+        float radius = (float) Math.hypot(sx, sy);
+        if (radius <= .18f) centered = true;
+        float scale = centered && radius > .18f ? Math.min(1f, (radius - .18f) / .82f) / radius : 0;
+        x = sx * scale;
+        y = sy * scale;
+    }
+
+    boolean down(int mask) {
+        return (buttons & mask) != 0;
+    }
+}

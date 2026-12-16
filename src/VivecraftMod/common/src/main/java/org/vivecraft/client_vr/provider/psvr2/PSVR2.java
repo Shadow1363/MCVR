@@ -2,6 +2,12 @@ package org.vivecraft.client_vr.provider.psvr2;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
+import org.vivecraft.client_vr.provider.ControllerType;
+import org.vivecraft.client_vr.provider.openvr_lwjgl.VRInputAction;
+import org.vivecraft.client_vr.gameplay.screenhandlers.GuiHandler;
+import org.vivecraft.client_vr.gameplay.screenhandlers.KeyboardHandler;
+import static org.vivecraft.client_vr.provider.psvr2.SenseHand.*;
 import org.joml.*;
 import org.vivecraft.client_vr.ClientDataHolderVR;
 import org.vivecraft.client_vr.VRState;
@@ -17,10 +23,18 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.ByteBuffer;
 
-/** Seated provider. Reuse Vivecraft's ordinary RGBA eye targets and non-OpenVR input plumbing. */
+/** Native PS VR2 poses and actions with Vivecraft RGBA eye targets. */
 public final class PSVR2 extends NullVR {
     private final float[] optics = new float[7];
-    private final float[] pose = new float[7];
+    private final float[] pose = new float[FRAME];
+    private final SenseHand left = new SenseHand(0), right = new SenseHand(1);
+    private final Matrix4fc component = new Matrix4f();
+    private final Quaternionf orientation = new Quaternionf();
+    private boolean reversed;
+    private int context;
+    private boolean senseActive;
+    private final float[][] pulses = new float[2][2];
+    private final long[] pulseAt = new long[2];
     private MethodHandle bridge;
     private StereoBuffers output;
     private boolean opened;
@@ -42,8 +56,8 @@ public final class PSVR2 extends NullVR {
     @Override
     public boolean init() {
         if (opened) return true;
-        if (!(GraphicsHelper.INSTANCE instanceof VulkanHelper vk) || !dh.vrSettings.seated) {
-            initStatus = "PS VR2 requires Vulkan and seated mode";
+        if (!(GraphicsHelper.INSTANCE instanceof VulkanHelper vk)) {
+            initStatus = "PS VR2 requires Vulkan";
             return false;
         }
         try {
@@ -90,7 +104,9 @@ public final class PSVR2 extends NullVR {
     @Override
     public void poll(long frameIndex) {
         if (!opened) return;
-        slot = call(1, pose);
+        boolean sense = !dh.vrSettings.seated && !dh.viewOnly;
+        slot = call(sense ? 4 : 1, pose);
+        updateHands(sense && slot >= 0 && slot < 3);
         if (slot < 0) {
             stop(slot);
             return;
@@ -103,6 +119,153 @@ public final class PSVR2 extends NullVR {
             hmdSampling();
         }
         processInputs();
+    }
+
+    @Override public Matrix4fc getControllerComponentTransform(int index, String name) {
+        // Both component orientations are already calibrated in locate().
+        return component;
+    }
+
+    @Override public String getOriginName(long origin) {
+        return origin == 1 ? "Left Sense" : origin == 2 ? "Right Sense" : "PS VR2";
+    }
+
+    // Ghost-VR takes amplitude and duration. Coalesce pending feedback per physical
+    // hand and submit on the render thread, never from a background timer.
+    @Override public synchronized void triggerHapticPulse(ControllerType controller, float duration,
+        float frequency, float amplitude, float delay) {
+        if (!opened || dh.vrSettings.seated || !(amplitude > 0 && duration > 0)) return;
+        int side = (controller == ControllerType.LEFT) != reversed ? 0 : 1;
+        pulses[side][0] = java.lang.Math.min(1f, amplitude);
+        pulses[side][1] = java.lang.Math.min(.25f, duration);
+        pulseAt[side] = System.nanoTime() + (long) (java.lang.Math.max(0f, delay) * 1e9);
+    }
+
+    private synchronized void feedback(int side, boolean tracked) {
+        if (pulses[side][0] == 0) return;
+        if (tracked) {
+            if (System.nanoTime() < pulseAt[side]) return;
+            call(5 + side, pulses[side]);
+        }
+        pulses[side][0] = 0;
+    }
+
+    private void updateHands(boolean validFrame) {
+        context = KeyboardHandler.SHOWING ? 2 : mc.gui.screen() != null ? 1 : 0;
+        boolean swapped = reversed != dh.vrSettings.reverseHands;
+        reversed = dh.vrSettings.reverseHands;
+        left.update(pose, validFrame, context, swapped || ignorePressesNextFrame);
+        right.update(pose, validFrame, context, swapped || ignorePressesNextFrame);
+        feedback(0, left.tracked && !swapped);
+        feedback(1, right.tracked && !swapped);
+        locate(MAIN_CONTROLLER, reversed ? left : right, swapped);
+        locate(OFFHAND_CONTROLLER, reversed ? right : left, swapped);
+    }
+
+    private void locate(int index, SenseHand hand, boolean swapped) {
+        if (swapped || controllerTracking[index] != hand.tracked) {
+            controllerHistory[index].clear();
+            controllerForwardHistory[index].clear();
+            controllerUpHistory[index].clear();
+            dh.swingTracker.disableSwing = 4;
+            VRSettings.LOGGER.info("PS VR2: {} Sense tracking {}", hand == left ? "left" : "right", hand.tracked);
+        }
+        controllerTracking[index] = hand.tracked;
+        if (!hand.tracked) return;
+        int i = hand.offset;
+        // Same local pitch correction as Ghost-VR PS5XR's grip and aim defaults.
+        orientation.set(pose[i+4], pose[i+5], pose[i+6], pose[i+7]).normalize().rotateX(0.55850536f);
+        controllerPose[index].rotation(orientation).setTranslation(pose[i+1], pose[i+2], pose[i+3]);
+    }
+
+    private ControllerType logical(SenseHand hand) {
+        return (hand == left) != reversed ? ControllerType.LEFT : ControllerType.RIGHT;
+    }
+
+    @Override protected ControllerType findActiveBindingControllerType(KeyMapping key) {
+        VRInputAction action = getInputAction(key);
+        if (action == null) return null;
+        long origin = action.getLastOrigin();
+        return origin == 1 ? logical(left) : origin == 2 ? logical(right) : null;
+    }
+
+    private void button(KeyMapping key, SenseHand hand, boolean active, boolean down) {
+        bind(key, hand, active, down ? 1f : 0f, 0f);
+    }
+
+    private void bind(KeyMapping key, SenseHand hand, boolean active, float x, float y) {
+        VRInputAction action = getInputAction(key);
+        if (action == null) return;
+        ControllerType type = logical(hand);
+        action.setCurrentHand(type);
+        int index = action.isHanded() ? type.ordinal() : 0;
+        active &= hand.tracked && action.isEnabledRaw(type);
+        long origin = active ? (hand == left ? 1 : 2) : 0;
+        if (!active) x = y = 0;
+        if ("boolean".equals(action.type)) {
+            var data = action.digitalData[index];
+            data.isChanged = data.state != (x > .5f);
+            data.state = x > .5f;
+            data.activeOrigin = origin;
+            data.isActive = active;
+        } else {
+            var data = action.analogData[index];
+            data.deltaX = x - data.x;
+            data.deltaY = y - data.y;
+            data.x = x;
+            data.y = y;
+            data.isChanged = data.deltaX != 0 || data.deltaY != 0;
+            data.activeOrigin = origin;
+            data.isActive = active;
+        }
+        if (!active) action.unpressBindingImmediately(type);
+        else if (action.isButtonChanged()) {
+            if (action.isButtonPressed()) action.pressBinding();
+            else action.unpressBinding();
+        }
+    }
+
+    private void grip(SenseHand hand, boolean world) {
+        boolean climb = getInputAction(MOD.keyClimbeyGrab).isEnabledRaw(logical(hand));
+        button(MOD.keyClimbeyGrab, hand, world && climb, hand.down(GRIP));
+        button(MOD.keyVRInteract, hand, world && !climb, hand.down(GRIP));
+        button(GuiHandler.KEY_KEYBOARD_CLICK, hand, context == 2, hand.down(TRIGGER));
+        button(GuiHandler.KEY_KEYBOARD_SHIFT, hand, context == 2, hand.down(GRIP));
+    }
+
+    @Override public void processInputs() {
+        boolean active = !dh.vrSettings.seated && !dh.viewOnly;
+        if (active || senseActive) {
+            SenseHand main = reversed ? left : right;
+            SenseHand off = reversed ? right : left;
+            SenseHand move = dh.vrSettings.swapControls ? off : left;
+            SenseHand turn = move == left ? right : left;
+            boolean world = active && context == 0;
+            boolean gui = active && context == 1;
+
+            grip(main, world);
+            grip(off, world);
+            bind(MOD.keyFreeMoveStrafe, move, world, move.x, move.y);
+            bind(MOD.keyRotateAxis, turn, world, turn.x, 0);
+            button(MOD.keyHotbarNext, turn, world, turn.y > .7f);
+            button(MOD.keyHotbarPrev, turn, world, turn.y < -.7f);
+            button(mc.options.keyAttack, main, world, main.down(TRIGGER));
+            button(mc.options.keyUse, off, world, off.down(TRIGGER));
+            button(mc.options.keyJump, right, world, right.down(CROSS));
+            button(mc.options.keyShift, right, world, right.down(CIRCLE));
+            button(mc.options.keyInventory, left, world, left.down(SQUARE));
+            button(mc.options.keySwapOffhand, left, world, left.down(TRIANGLE));
+            button(mc.options.keySprint, move, world, move.down(STICK));
+            button(MOD.keyTeleport, turn, world, turn.down(STICK));
+            button(MOD.keyMenuButton, right, active, right.down(MENU) || (gui && right.down(CIRCLE)));
+            button(GuiHandler.KEY_LEFT_CLICK, main, gui, main.down(TRIGGER));
+            button(GuiHandler.KEY_RIGHT_CLICK, off, gui, off.down(TRIGGER));
+            button(GuiHandler.KEY_SHIFT, off, gui, off.down(GRIP));
+            button(GuiHandler.KEY_SCROLL_UP, turn, gui, turn.y > .7f);
+            button(GuiHandler.KEY_SCROLL_DOWN, turn, gui, turn.y < -.7f);
+        }
+        senseActive = active;
+        ignorePressesNextFrame = false;
     }
 
     @Override
@@ -134,6 +297,9 @@ public final class PSVR2 extends NullVR {
     }
 
     @Override public void destroy() {
+        if (initialized) {
+            for (VRInputAction action : getInputActions()) action.unpressBindingImmediately();
+        }
         if (opened) call(3, pose);
         opened = false;
         if (output != null) output.close();

@@ -219,6 +219,8 @@ public class VRInputAction {
      */
     public boolean isEnabled() {
         if (!this.isEnabledRaw(this.currentHand)) return false;
+        // Sense resolves contextual grip priority while applying each hand's bindings.
+        if (MCVR.get() instanceof org.vivecraft.client_vr.provider.psvr2.PSVR2) return isActive();
         if (MCOpenVR.get() == null) return false;
 
         long lastOrigin = this.getLastOrigin();

@@ -386,7 +386,7 @@ public class VRSettings {
     public int vrTeleportHorizLimit = 16;
 
     @SettingField(VrOptions.PLAY_MODE_SEATED)
-    public boolean seated = Boolean.getBoolean("prosperocraft.psvr2");
+    public boolean seated = false;
     @SettingField(value = VrOptions.SEATED_HMD, config = "seatedhmd")
     public boolean seatedUseHMD = false;
     @SettingField
