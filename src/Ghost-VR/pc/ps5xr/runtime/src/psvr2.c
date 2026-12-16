@@ -1474,7 +1474,12 @@ static int psvr2_init_impl(void)
     pc_vr_step(6, "Hmd2.initialize", rc);
     XRLOG("psvr2: sceHmd2Initialize -> 0x%08x", rc);
     if (rc != 0) {
-        psvr2_tell("sceHmd2Initialize", rc, TELL_HEADSET);
+#ifdef PROSPERO_PSVR2
+        if ((unsigned)rc == 0x8a72001fu)
+            psvr2_tell("sceHmd2Initialize", rc, "Check that the installed title declares PS VR2 support. Reinstall the complete VR build.");
+        else
+#endif
+            psvr2_tell("sceHmd2Initialize", rc, TELL_HEADSET);
         return -1;
     }
     dump_identity();
