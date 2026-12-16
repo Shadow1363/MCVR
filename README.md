@@ -1,24 +1,20 @@
 # ProsperoCraft PS VR2
 
-**[Download v0.1beta for PS5](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.1beta)**
+**[Download v0.2 for PS5](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.2)** · [Release notes](RELEASE.md) · [Roadmap](ROADMAP.md)
 
-Native PS VR2 and Sense support for ProsperoCraft using Ghost-VR and Vivecraft. This beta preserves the console-tested Test 06 ZIP unchanged. The title still reads **ProsperoCraft PS VR2 Test 06**.
-
-## v0.2 development
-
-See [the roadmap](ROADMAP.md) and [Test 10 instructions](PSVR2-test-10/README.md). This branch builds Test 10. The following instructions describe the tagged beta.
+Native PS VR2 and Sense support for ProsperoCraft using Ghost-VR and Vivecraft. This release preserves the console-tested Test 10 ZIP unchanged.
 
 ![Sense controller guide preview](PSVR2-test-10/Sense-guide.png)
 
-## Play v0.1beta
+## Play v0.2
 
 1. Back up your instances and worlds. This build shares title ID `PPSA99874` with ProsperoCraft 01.000.316. Keep your previous installation for rollback.
 2. Turn on PS VR2 and both Sense controllers. Install the complete extracted folder including `sce_sys/param.json`. The VR-only title profile can require the headset at launch.
-3. **Press L3 + R3 together in the launcher before Play** and wait for the preload notification. Repeat on each launch.
+3. Preload is automatic. If it fails, restart and press **L3 + R3** together before Play to retry. Press **Options** to see the controller guide.
 4. Open a Fabric 26.3 instance named `psvr2` with the bundled Vivecraft. Leave separate Vivecraft JARs out. Controlify and its keyboard add-on are skipped for this instance.
-5. Use either stick to move the Minecraft cursor. Cross or R2 selects and Circle goes back. Choose **PS VR2 (ProsperoCraft)** and **Standing**, then enable VR manually. Point the main hand to select in VR.
+5. Use either stick to move the Minecraft cursor. Cross or R2 selects and Circle goes back. Choose **PS VR2 (ProsperoCraft)** and enable VR manually. Standing mode is locked for Sense support. Point the main hand to select in VR.
 
-See the [controls and diagnostics guide](PSVR2-test-06/README.md) and [checksum](PSVR2-test-06/SHA256SUMS). The [automated build record](PSVR2-test-06/validation.json) predates console testing.
+See the [controls and diagnostics guide](PSVR2-test-10/README.md) and [checksum](PSVR2-test-10/SHA256SUMS). The [automated build record](PSVR2-test-10/validation.json) predates console testing.
 
 ## Source
 

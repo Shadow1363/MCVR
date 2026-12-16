@@ -1,9 +1,17 @@
-## ProsperoCraft PS VR2 v0.1beta
+## ProsperoCraft PS VR2 v0.2
 
-First console-tested beta for Minecraft Java 26.3 on Fabric. Includes native headset output, tracked Sense controllers, launcher navigation, a Minecraft menu cursor and bundled Vivecraft.
+This release contains the exact Test 10 package confirmed working on console. The PS5 title still displays **ProsperoCraft PS VR2 v0.2 Test 10**.
 
-**Press L3 + R3 together in the launcher on every launch**, then play the `psvr2` instance and enable VR manually in Standing mode.
+### What changed since v0.1beta
 
-The attached ZIP is the original working Test 06 build. Back up existing data before replacing the complete PPSA99874 folder. This build shares the original title ID, uses a VR-only profile and skips Controlify in the bundled VR instance.
+- Automatic headset preload with manual recovery. Press L3 + R3 before Play only to retry a failed preload.
+- Choose 1024, 1280, 1440 (default) or 1600 pixels per eye under **VR Settings → HUD and GUI Settings → PS VR2 & Sense**.
+- Adjust wrist reach, aim pitch, vibration, stick deadzone and Square/Triangle assignments.
+- Standing mode stays enabled for the bundled instance so a saved Seated setting cannot disable Sense tracking.
+- Open **Options** in the launcher for the illustrated controller guide. Performance logs now report submission rate and frame intervals.
 
-[Installation, controls and troubleshooting](https://github.com/Shadow1363/ProsperoCraft-PSVR2/blob/v0.1beta/PSVR2-test-06/README.md)
+### Install
+
+Back up worlds and settings. Replace the complete PPSA99874 folder, including sce_sys/param.json. Turn on the headset and Sense controllers before launch. Open your Fabric 26.3 instance named **psvr2** and enable VR manually in Minecraft. The launcher supplies Vivecraft and skips Controlify for this instance.
+
+[Controls and diagnostics](https://github.com/Shadow1363/ProsperoCraft-PSVR2/blob/v0.2/PSVR2-test-10/README.md) · [Previous release](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.1beta)
