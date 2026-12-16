@@ -429,6 +429,8 @@ public final class ClientStartup25 {
    Path work=ProsperoLauncher.selectedWork();prepareWork(work);prepareAudio(work);
    try{console.println("PS5_CONTROLIFY_KEYBOARD "+ProsperoLauncher.prepareControlifyKeyboard());}
    catch(IOException|RuntimeException failure){console.println("PS5_CONTROLIFY_KEYBOARD SKIPPED reason="+failure.getClass().getSimpleName());}
+   try{console.println("PS5_PSVR2 "+ProsperoLauncher.prepareVR());}
+   catch(Exception failure){console.println("PS5_PSVR2 SKIPPED reason="+failure.getClass().getSimpleName());}
    stage("PS5_LAUNCH phase=INSTANCE_READY");
    console.println(configurationSummary(work));
    System.setProperty("user.dir",work.toString());System.setProperty("user.home",work.toString());System.setProperty("java.io.tmpdir",work.resolve("native-cache").toString());
