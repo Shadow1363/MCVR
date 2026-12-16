@@ -66,6 +66,8 @@ public class VRState {
             ClientDataHolderVR dh = ClientDataHolderVR.getInstance();
             if (dh.vrSettings.stereoProviderPluginID == VRSettings.VRProvider.OPENVR) {
                 dh.vr = new MCOpenVR(Minecraft.getInstance(), dh);
+            } else if (dh.vrSettings.stereoProviderPluginID == VRSettings.VRProvider.PSVR2) {
+                dh.vr = new org.vivecraft.client_vr.provider.psvr2.PSVR2(Minecraft.getInstance(), dh);
             } else {
                 dh.vr = new NullVR(Minecraft.getInstance(), dh);
             }

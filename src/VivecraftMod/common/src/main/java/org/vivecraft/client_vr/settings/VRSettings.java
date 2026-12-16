@@ -179,7 +179,8 @@ public class VRSettings {
 
     public enum VRProvider implements OptionEnum<VRProvider> {
         OPENVR,
-        NULLVR
+        NULLVR,
+        PSVR2
     }
 
     public enum ChatServerMessage implements OptionEnum<ChatServerMessage>, BooleanSupplier {
