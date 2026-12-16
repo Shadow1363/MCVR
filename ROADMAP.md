@@ -6,19 +6,12 @@ Keep [v0.1beta](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v
 
 ## v0.2 • Clarity and controls
 
-Test 07 • Implemented locally, awaiting console testing
+[Test 10 • Released and console-tested](RELEASE.md)
 
 - [x] Choose 1024, 1280, 1440 or 1600 square pixels per eye per instance. Change Vulkan allocations, copy dimensions, JNI validation and headset registration together. Keep 60 rendered frames per second with 120 Hz reprojection.
 - [x] Measure actual successful submission intervals and stereo buffer cost. Report failures without poses or personal data.
 - [x] Preload only the bundled PSVR2 instance. If initialization is interrupted, skip automatic retry and allow a deliberate L3 + R3 retry. Keep the in-game VR toggle manual.
 - [x] Give Sense users a settings page for inventory, wrist reach, stick deadzone, aim pitch and haptics. Preserve the default controls and offer reset.
-
-Before v0.2 release
-
-- [ ] Add per-action remapping with conflict warnings, separate menu bindings, reset and live input testing. Cover drop, pick block, radial menu, chat, keyboard, recenter and mod bindings.
-- [ ] Prototype a wrist inventory button with hover feedback. Keep Square as a reliable alternative. Check handedness, arm offset, trigger release and tracking recovery.
-- [ ] Test full startup, controller disconnects, mode changes, repeated exits and recovery on hardware. Verify presets survive relaunch. Choose a default using the measurements below.
-- [ ] Investigate GPU timestamps and memory counters. Keep CPU submission timing distinct from display refresh and GPU time.
 
 ### Measurement protocol
 
@@ -33,18 +26,29 @@ Use a backed-up disposable world, one fixed route, the same time of day and weat
 
 These exclude render targets, depth, tracker, reprojection and memory alignment. After isolating resolution, evaluate 6/4, 8/4 and 10/5 render/simulation distances. Never silently overwrite player video settings.
 
-## v0.3 • Frame pacing
+## v0.3 • PS VR2 feedback and eye tracking
+
+Follow the [v0.3 test plan](V0.3-PLAN.md). Start with headset damage pulses, Sense trigger effects and optional gaze diagnostics. Measure fixed foveation before enabling gaze-driven rendering. Keep shader packs and their settings user-managed.
+
+- [ ] Investigate GPU timestamps and memory counters. Keep CPU submission timing distinct from display refresh and GPU time.
+
+## v0.4 • Frame pacing and optimization
 
 Profile the Vulkan queue idle wait, stereo copies and spectator mirror. Test per-slot fences with explicit image lifetime checks. Explore dynamic internal resolution with hysteresis, mild sharpening and native 90 Hz only after measuring headroom. Preserve a fixed-size fallback.
 
-## v0.4 • Mods and shaders
+## v0.5 • Controls and gameplay
 
-Build a compatibility matrix by exact game, loader, mod and pack version. Start with Sodium alone. Test Vitrail on a separate profile using a compatible Sodium version. The launcher flags several Sodium 0.9.3/0.9.4 builds with Vitrail 0.13.0-beta. Test lighting first, then shadows, water and bloom. Check both eyes, depth, reflections, temporal history and menus. Leave motion blur and depth of field off. Compare Lithium, FerriteCore, resource packs and entity culling individually.
+- [ ] Add per-action remapping with conflict warnings, separate menu bindings, reset and live input testing. Cover drop, pick block, radial menu, chat, keyboard, recenter and mod bindings.
+- [ ] Prototype a wrist inventory button with hover feedback. Keep Square as a reliable alternative. Check handedness, arm offset, trigger release and tracking recovery.
 
-## v0.5 • PS VR2 research
+Explore touch sensing independently. Keep the existing Sense guide in sync with any changed bindings.
 
-Probe Vulkan shading-rate support before implementing fixed foveation. Evaluate opt-in native gaze validity and latency with no raw gaze logs. Only pursue dynamic foveation if it reduces measured GPU work and falls back cleanly on tracking loss. Test touch sensing, adaptive triggers and contextual haptics independently.
+## Compatibility across releases
+
+Record game, loader and mod versions. Use Sodium as the initial comparison. Compare Lithium, FerriteCore, resource packs and entity culling individually. Optional shader tests belong in a separate profile. Check stereo alignment, depth, reflections, temporal history and menus before reporting a pack as compatible.
 
 ## v1.0 • Stability
+
+- [ ] Test full startup, controller disconnects, mode changes, repeated exits and recovery on hardware. Verify presets survive relaunch. Review the default using the measurement protocol above.
 
 Require reproducible builds, onboarding, per-instance defaults, rollback, crash recovery, sustained play tests and a tested compatibility list. Keep desktop-only runtimes, OpenGL-only shaders on this Vulkan path, DLSS, passthrough and full skeletal hand tracking outside the current scope.
