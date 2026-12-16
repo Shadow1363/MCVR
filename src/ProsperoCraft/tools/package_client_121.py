@@ -155,11 +155,11 @@ def main():
             parser.error('PS VR2 requires the 316 source baseline')
         ghost = args.psvr2.resolve()
         revision = subprocess.check_output(['git', '-C', str(ghost), 'rev-parse', 'HEAD'], text=True).strip()
-        if revision not in ('676174a94f62cd0e0cc505efd60c35e051ded1d6', '1a38eb90f604f6f3c8b433a9532f68c54ffb5682'):
+        if revision not in ('676174a94f62cd0e0cc505efd60c35e051ded1d6', '85a8366bc7e6ab36eb10fa4cf410260303dc6865'):
             parser.error('Unexpected Ghost-VR revision')
         xr = ghost / 'pc/ps5xr/runtime/src'
-        if sha(xr / 'psvr2.c') != 'fe52af437db69fde12089aaa68b034df9680aa1f7bf45da94353a0dab5d79d18':
-            parser.error('Apply the Test 04 Ghost-VR patch before building')
+        if sha(xr / 'psvr2.c') != '0d8b0f27479643c71c13d260d3a283833ca961bacfb80e8f0ccbde41a63014a6':
+            parser.error('Apply the Test 05 Ghost-VR patch before building')
     if sha(args.tinyfd_jar) != TINYFD_SHA256:
         raise ValueError('Wrong publisher TinyFD 3.4.1 artifact')
     app_version = args.app_version

@@ -3,6 +3,9 @@
 #include <cstring>
 
 static int starts, closes, repeats;
+extern "C" JNIEXPORT void JNICALL Java_ClientStartup25_request(JNIEnv *,jclass) {
+    assert(prospero_vr::request_early(6));
+}
 static uint64_t current;
 static int polls, samples, pulses;
 void psvr2_haptic(int side, float strength, float seconds) {

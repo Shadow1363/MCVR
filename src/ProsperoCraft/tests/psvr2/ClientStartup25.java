@@ -2,6 +2,7 @@ import java.nio.ByteBuffer;
 
 public class ClientStartup25 {
     static native void verify();
+    static native void request();
     public static synchronized native int psvr2(int op,float[] data,ByteBuffer a,ByteBuffer b,ByteBuffer c);
     static final float[] data = new float[29];
     static ByteBuffer buffer() {
@@ -11,13 +12,15 @@ public class ClientStartup25 {
     public static void main(String[] args) {
         System.load(args[0]);
         ByteBuffer a = buffer(), b = buffer(), c = buffer();
-        assert call(1) == -1;
+        assert call(7)==0 && call(1)==-1;
         assert psvr2(0,data,a,b,b) == -2;
         assert psvr2(0,data,a,b,ByteBuffer.allocate(1)) == -2;
         assert psvr2(0,data,a,b,c)==-3;
         assert data[0]==8 && data[1]==0x8a72 && data[2]==7 && data[3]==0x1360;
         int status = psvr2(0,data,a,b,c);
         assert status == -5 : "PS VR2 initialization failed (" + status + ")";
+        request();
+        assert call(7)==0 && call(1)==-1;
         assert psvr2(0,data,a,b,c) == 0;
         assert data[0] == 1.2f && data[4] == .064f;
         assert psvr2(4,new float[28],null,null,null) == -8;

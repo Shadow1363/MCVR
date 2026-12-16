@@ -2,6 +2,7 @@
 #pragma once
 #include "../launcher/navigation.hpp"
 #include <cstring>
+#include "early.hpp"
 extern "C" int scePadGetHandle(int,int,int);
 extern "C" int scePadVrControllerReadState(int,void*);
 extern "C" void pc_vr_note(const char*,int);
@@ -19,6 +20,10 @@ struct SenseMenu {
     int user=-1;
 
     void start(int id) { user=id; }
+    bool sticks_clicked() const {
+        return hands[0].nav.actions_armed && hands[1].nav.actions_armed &&
+               (hands[0].nav.previous & 2u) && (hands[1].nav.previous & 4u);
+    }
     bool confirm() const {
         const auto& nav=hands[1].nav;
         return nav.actions_armed && (nav.previous & 0x4000u);

@@ -41,6 +41,19 @@ int main() {
     raw[0][8]=0;
     raw[0][1]=0x80;
     assert(menu.poll(510,false,true)==0x8000);
+    raw[1][3]=0;
+    raw[1][1]=raw[0][1]=0;
+    menu.poll(520,false,true);
+    raw[0][0]=2;
+    menu.poll(530,false,true);
+    assert(!menu.sticks_clicked() && !prospero_vr::request_early(2));
+    raw[1][0]=4;
+    menu.poll(540,false,true);
+    assert(menu.sticks_clicked() && prospero_vr::request_early(6));
+    assert(!prospero_vr::request_early(6));
+    raw[1][64]=0;
+    menu.poll(550,false,true);
+    assert(!menu.sticks_clicked());
     menu.close();
     assert(closed==1);
 }

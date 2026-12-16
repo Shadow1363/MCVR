@@ -2,6 +2,8 @@
 #pragma once
 #include <jni.h>
 #include "session.hpp"
+#include "early.hpp"
+extern "C" void pc_vr_note(const char*,int);
 
 extern "C" void pc_vr_begin();
 extern "C" void pc_vr_result(int,float*);
@@ -22,7 +24,14 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     if (!values || env->GetArrayLength(values) < count) return -8;
     float data[frame_size]{};
     int result;
-    if (op == 0) {
+    if (op == 7) {
+        if (!requested.exchange(false)) return 0;
+        pc_vr_begin();
+        pc_vr_note("early.begin",1);
+        result = session.prepare();
+        pc_vr_note("early.result",result);
+        pc_vr_result(result,data);
+    } else if (op == 0) {
         jobject refs[] = {a,b,c};
         void *buffers[3];
         for (int i = 0; i < 3; ++i) {

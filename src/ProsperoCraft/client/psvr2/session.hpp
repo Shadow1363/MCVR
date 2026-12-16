@@ -32,7 +32,7 @@ inline void read_hand(int side, uint64_t display, float *out) {
 }
 
 struct Session {
-    bool active = false, pending = false;
+    bool active = false, pending = false, prepared = false;
     // Rotate only after a successful submission. A repeated frame still owns its image.
     int slot = 0;
     uint64_t frame = 0, display = 0;
@@ -65,10 +65,26 @@ struct Session {
     void close() {
         skip();
         for (int side = 0; side < 2; ++side) tracking(side, false);
-        if (active) psvr2_shutdown();
+        if (active || prepared) psvr2_shutdown();
+        prepared = false;
         active = false;
         frame = 0;
         slot = 0;
+    }
+
+    int prepare() {
+        if (active) return -1;
+        if (prepared) return 0;
+        // Leave the ordinary gamepad with ProsperoCraft and Controlify.
+        psvr2_set_dualsense(0);
+        // Avoid inheriting HotSpot signal masks in the tracker and compositor.
+        psvr2_set_clean_init_thread(1);
+        if (psvr2_init_output()) {
+            psvr2_shutdown();
+            return -3;
+        }
+        prepared = true;
+        return 0;
     }
 
     int open(void *buffers[3], float *data) {
@@ -78,14 +94,9 @@ struct Session {
             for (int j = 0; j < i; ++j)
                 if (buffers[i] == buffers[j]) return -2;
         }
-        // Leave the ordinary gamepad with ProsperoCraft and Controlify.
-        psvr2_set_dualsense(0);
-        // Avoid inheriting HotSpot signal masks in the tracker and compositor.
-        psvr2_set_clean_init_thread(1);
-        if (psvr2_init_output()) {
-            psvr2_shutdown();
-            return -3;
-        }
+        int result = prepare();
+        if (result) return result;
+        prepared = false;
         psvr2_info info{};
         psvr2_get_info(&info);
         active = true;

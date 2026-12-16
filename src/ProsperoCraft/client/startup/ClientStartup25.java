@@ -429,7 +429,14 @@ public final class ClientStartup25 {
    Path work=ProsperoLauncher.selectedWork();prepareWork(work);prepareAudio(work);
    try{console.println("PS5_CONTROLIFY_KEYBOARD "+ProsperoLauncher.prepareControlifyKeyboard());}
    catch(IOException|RuntimeException failure){console.println("PS5_CONTROLIFY_KEYBOARD SKIPPED reason="+failure.getClass().getSimpleName());}
-   try{console.println("PS5_PSVR2 "+ProsperoLauncher.prepareVR());}
+   try{
+    String vr=ProsperoLauncher.prepareVR();
+    console.println("PS5_PSVR2 "+vr);
+    if("BUNDLED".equals(vr)) {
+     try{psvr2(7,new float[7],null,null,null);}
+     catch(UnsatisfiedLinkError flat){console.println("PS5_PSVR2 native bridge unavailable");}
+    }
+   }
    catch(Exception failure){console.println("PS5_PSVR2 SKIPPED reason="+failure.getClass().getSimpleName());}
    stage("PS5_LAUNCH phase=INSTANCE_READY");
    console.println(configurationSummary(work));

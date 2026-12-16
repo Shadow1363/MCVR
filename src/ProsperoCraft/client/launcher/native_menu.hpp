@@ -11,6 +11,7 @@
 #include "navigation.hpp"
 #ifdef PROSPERO_PSVR2
 #include "../psvr2/menu.hpp"
+static void notify(const char* text);
 #endif
 #include "page_motion.hpp"
 #include "desktop_input.hpp"
@@ -955,6 +956,10 @@ inline bool update() noexcept {
 #ifdef PROSPERO_PSVR2
  pressed|=sense_menu.poll(current_time,scrolling,std::strcmp(fields[105].data(),"PHYSICAL")!=0);
  confirm_held|=sense_menu.confirm();
+ if(prospero_vr::request_early(sense_menu.sticks_clicked()?6u:(navigation.actions_armed?navigation.previous:0u))){
+  pc_vr_note("early.request",1);
+  ::notify("PS VR2 early startup armed for this launch. Play the PSVR2 instance, then enable VR in Minecraft.");
+ }
 #endif
  if(scrolling&&!(pressed&0xf0))pressed|=scroll_pressed|settings_stick.repeat(current_time);
 #ifdef PROSPERO_CHUNK_WORKER_TRIAL
