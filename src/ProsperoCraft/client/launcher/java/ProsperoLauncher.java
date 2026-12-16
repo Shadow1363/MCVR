@@ -30,6 +30,8 @@ public final class ProsperoLauncher {
  private boolean launchPrepared=false,awaitingTutorial=false;
  private boolean top=false,busy=false,launch=false,lowercase=false,customName=false;private String task="",message="",code="",uri="",draftName="",keyboard="",originalText="";
  private List<ProsperoInstall.Version> versions=List.of();private ProsperoLibrary.Instance detail;
+ private static final boolean SENSE_GUIDE=Files.isRegularFile(Path.of("/app0/assets/java25/ports/vivecraft-psvr2.jar"));
+ private static final int GUIDE_COUNT=SENSE_GUIDE?6:5;
  private int guideReturn=0,guideTab=0,guideSection=0;private boolean guideTop=false;private ProsperoOfflineAccount offlineAccount;private boolean offlineLaunch;private String localLaunchName="";
  private String fabricLoaderVersion="";private String avatar="";private final ProsperoAccountStore accounts;
  private ProsperoAuth.Session session;private Thread worker;private long completed,total,lastProgress;private String[] cached;
@@ -1056,16 +1058,16 @@ public final class ProsperoLauncher {
     if(buttons!=0)cached=null;return state();
    }
    if(page==11){
-    if((buttons&0x8)!=0){guideReturn=11;guideTab=tab;guideTop=top;guideSection=0;page=8;cached=null;return state();}
+    if((buttons&0x8)!=0){guideReturn=11;guideTab=tab;guideTop=top;guideSection=SENSE_GUIDE?5:0;page=8;cached=null;return state();}
     if((buttons&0x80)!=0)row=1;if((buttons&0x20)!=0)row=0;
     if((buttons&0x2000)!=0){cancel();page=4;row=0;launchPrepared=false;awaitingTutorial=false;}
     else if((buttons&0x4000)!=0){if(row==0){library.settings().showControls=!library.settings().showControls;library.save();}else if(launchPrepared){awaitingTutorial=false;launch=true;}else message="Preparing Minecraft. Continue when loading is ready.";}
     if(buttons!=0)cached=null;return state();
    }
    if(page==7){if((buttons&0x80)!=0)row=1;if((buttons&0x20)!=0)row=0;if((buttons&0x4000)!=0){if(row==0){library.settings().showIntro=!library.settings().showIntro;library.save();}else{page=0;tab=0;row=0;}}if(buttons!=0)cached=null;return state();}
-   if(page==8){if((buttons&0x2008)!=0){page=guideReturn;tab=guideTab;top=guideTop;}else if((buttons&0x220)!=0)guideSection=(guideSection+1)%5;else if((buttons&0x180)!=0)guideSection=Math.floorMod(guideSection-1,5);if(buttons!=0)cached=null;return state();}
+   if(page==8){if((buttons&0x2008)!=0){page=guideReturn;tab=guideTab;top=guideTop;}else if((buttons&0x220)!=0)guideSection=(guideSection+1)%GUIDE_COUNT;else if((buttons&0x180)!=0)guideSection=Math.floorMod(guideSection-1,GUIDE_COUNT);if(buttons!=0)cached=null;return state();}
    if(page==6){keyboard(buttons);if(buttons!=0)cached=null;return state();}
-   if((buttons&0x8)!=0){guideReturn=page;guideTab=tab;guideTop=top;guideSection=0;page=8;cached=null;return state();}
+   if((buttons&0x8)!=0){guideReturn=page;guideTab=tab;guideTop=top;guideSection=SENSE_GUIDE?5:0;page=8;cached=null;return state();}
    if((buttons&0xc00)!=0){moveTab((buttons&0x800)!=0?1:-1);return state();}
    if((buttons&0x2000)!=0){if(busy){cancel();message="Cancelled. Verified downloads are kept.";}if(page==5&&detail!=null){page=4;top=false;row=1;cached=null;return state();}int keep=(page==4||page==5)&&detail!=null?library.instances().indexOf(detail):0;page=tabPage();top=false;row=0;selected=Math.max(0,keep);cached=null;return state();}
    if(page==0&&(buttons&0x300)!=0){cardPage((buttons&0x200)!=0?1:-1);cached=null;return state();}
@@ -1232,6 +1234,11 @@ public final class ProsperoLauncher {
   }
   f[104]=""+(page==10&&dropdownKind==8?row:library.settings().theme);f[75]=""+library.settings().background;f[76]=BACKGROUNDS[library.settings().background-1];
   f[73]=ProsperoChannel.label();f[74]=page==8?""+guideSection:"";
+  if(page==8)f[95]=""+GUIDE_COUNT;
+  if(page==11&&SENSE_GUIDE&&detail!=null&&"psvr2".equalsIgnoreCase(detail.name)&&"26.3".equals(detail.version)&&"fabric".equals(detail.loader)){
+   f[74]="5";
+   f[7]="LEFT / RIGHT Choose     X Confirm     OPTIONS Controls";
+  }
   f[71]=ProsperoChannel.tempGameTest()?"LOCAL":ProsperoChannel.offline()&&offlineAccount!=null&&offlineAccount.valid(System.currentTimeMillis())?"OFFLINE":"";f[72]=ProsperoChannel.tempGameTest()?library.settings().localPlayer:offlineAccount==null?"":offlineAccount.name;
   f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;return cached=f;
  }

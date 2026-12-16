@@ -297,6 +297,9 @@ inline void scrolling_list(Canvas& c,bool dropdown) noexcept {
 }
 
 inline void icon_selector(Canvas& c)noexcept{int count=std::min(number(83),int(prospero_icons::count)),selected=number(15);auto grid=icon_grid(count);selector_surface(c,int(grid.x),int(grid.y-68),int(grid.w),int(grid.h+68));title(c,int(grid.x+16),int(grid.y-60),fields[82].data(),36,unsigned(grid.w-32));for(int i=0;i<count;i++){int x=int(grid.x)+24+i%8*128,y=int(grid.y)+24+i/8*128;if(i==selected)selection(c,x+6,y+6,116,116);block(c,x+16,y+16,96,i);}}
+#if defined(PROSPERO_PSVR2) && defined(PROSPERO_TOOLKIT)
+#include "../psvr2/guide.hpp"
+#endif
 inline void compose_content(Canvas& c) noexcept {
  const int page=number(11),row=number(15),selected=number(9),tab=number(12),slide=0;
  const bool top=std::strcmp(fields[28].data(),"TOP")==0;const bool signed_in=fields[81][0]&&std::strcmp(fields[5].data(),"Not signed in")!=0;(void)tab;(void)selected;(void)top;
@@ -650,6 +653,12 @@ inline void compose_content(Canvas& c) noexcept {
 #endif
  }else if(page==8||page==11){
   const bool essentials=page==11;int section=essentials?0:number(74);
+  const bool senseGuide=number(74)==5;
+#if defined(PROSPERO_PSVR2) && defined(PROSPERO_TOOLKIT)
+  if(senseGuide)sense_guide(c);
+  else
+#endif
+  {
   label(c,70,190,essentials?"Basic controls":"Controller guide",64);
   const char* sections[]={"MOVEMENT & ACTIONS","INVENTORY & MENUS","TEXT KEYBOARD","WORLD SHORTCUTS","TOUCHPAD SHORTCUTS"};
   label(c,78,291,essentials?"THE ESSENTIALS":sections[std::clamp(section,0,4)],30,0xa9eab6);
@@ -661,8 +670,9 @@ inline void compose_content(Canvas& c) noexcept {
   const char* touchpad[]={"Hold touchpad + TRIANGLE   Chat", "Hold touchpad + SQUARE   Command", "Hold touchpad + X   Enter / CIRCLE   Backspace", "Hold touchpad + LEFT   HUD / RIGHT   Screenshot", "Hold touchpad + UP   Debug / DOWN   Advancements", "Hold touchpad + OPTIONS   Fullscreen"};
   const char** lines=essentials?basic:section==0?world:section==1?menus:section==2?typing:section==3?shortcuts:touchpad;
   for(int i=0;i<6;i++){int x=78+(i/3)*900,y=382+(i%3)*122;c.rounded(x-4,y-18,850,96,20,ink(0x10251d));control_label(c,x+26,y+12,lines[i],essentials?30:24);}
+  }
   if(essentials){
-   control_label(c,78,760,"L3 Text keyboard in menus     OPTIONS Full controls",24,0x94b69f);
+   if(!senseGuide)control_label(c,78,760,"L3 Text keyboard in menus     OPTIONS Full controls",24,0x94b69f);
    action(c,78,850,330,std::strcmp(fields[95].data(),"READY")==0?"OK":"PREPARING...",row==1,true);
    if(row==0)selection(c,470,850,610,76);c.rounded(470,850,610,76,18,ink(0x142e23));
 #ifdef PROSPERO_TOOLKIT
@@ -671,7 +681,7 @@ inline void compose_content(Canvas& c) noexcept {
    label(c,490,871,std::strcmp(fields[94].data(),"OFF")==0?"[X]":"[ ]",30);
 #endif
    label(c,555,872,"Don't show again",30);
-  }else{char counter[48];std::snprintf(counter,sizeof(counter),"%d / 5",section+1);label(c,1740,850,counter,30,0x94b69f);action(c,78,825,700,"PREVIOUS SECTION",false);action(c,1050,825,700,"NEXT SECTION",false);}
+  }else{char counter[48];std::snprintf(counter,sizeof(counter),"%d / %d",senseGuide?1:section+(number(95)==6?2:1),number(95)==6?6:5);label(c,913,850,counter,30,0x94b69f);action(c,78,825,700,"PREVIOUS SECTION",false);action(c,1050,825,700,"NEXT SECTION",false);}
  }else if(page==7){
   c.rounded(170,190,1580,745,32,ink(0x142e23));
   label(c,235,240,"Getting started",64);
