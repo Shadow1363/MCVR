@@ -1425,10 +1425,30 @@ int psvr2_init(void)
     log_thread_state("caller");
     int rc = -1;
     pthread_t t;
-    int created = pthread_create(&t, NULL, init_thread_main, &rc);
+#ifdef PROSPERO_PSVR2
+    pthread_attr_t attr;
+    int created = pthread_attr_init(&attr);
+    if (!created) {
+        created = pthread_attr_setstacksize(&attr, 1024 * 1024);
+        if (!created) {
+            errno = 0;
+            created = pthread_create(&t, &attr, init_thread_main, &rc);
+            int detail = errno;
+            if (created) pc_vr_note("init.thread.errno", detail);
+        }
+        pthread_attr_destroy(&attr);
+    }
     pc_vr_note("init.thread.create", created);
+    if (created) {
+        // Do not fall back to the Java render thread after resource exhaustion.
+        pc_vr_step(18, "init.thread.unavailable", created);
+        return -1;
+    }
+#else
+    int created = pthread_create(&t, NULL, init_thread_main, &rc);
     if (created != 0)
         return psvr2_init_impl();
+#endif
     pthread_join(t, NULL);
     return rc;
 }
@@ -1540,9 +1560,11 @@ output:
     *(void **)(ip + 0x20) = H.tracker_work;
     *(uint32_t *)(ip + 0x28) = qout[1];
     *(uint32_t *)(ip + 0x2c) = qout[2];
+    pc_vr_note("tracker.initialize.enter", 1);
     rc = sceVrTracker2Initialize(ip);
     pc_vr_step(11, "tracker.initialize", rc);
     H.tracker_on = rc == 0;
+    if (!rc) pc_vr_note("tracker.register.enter", 1);
     int rc2 = rc == 0 ? sceVrTracker2RegisterDevice(0, H.hmd) : -1;
     if (rc == 0) pc_vr_step(12, "tracker.register", rc2);
     H.hmd_registered = rc2 == 0;
@@ -1584,6 +1606,7 @@ output:
      * works from, and ours carry neither. With it the headset showed only red with a correct TV
      * mirror (Half-Life: Alyx at half rate, RE7 at 120 Hz, 11-01; Rush of Blood on the PS4 track,
      * 10-31), though one RE7 run had it on and looked right, so a clean run doesn't clear it. */
+    pc_vr_note("reprojection.initialize.enter", 1);
     rc = sceHmd2ReprojectionInitialize(rp, NULL);
     pc_vr_step(15, "reprojection.initialize", rc);
     XRLOG("psvr2: sceHmd2ReprojectionInitialize -> 0x%08x", rc);
