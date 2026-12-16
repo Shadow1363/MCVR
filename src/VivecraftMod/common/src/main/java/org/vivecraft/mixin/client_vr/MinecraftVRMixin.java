@@ -194,6 +194,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
 
     @Inject(method = "runTick", at = @At("HEAD"))
     private void vivecraft$toggleVRState(CallbackInfo callback) {
+        if (Boolean.getBoolean("prosperocraft.psvr2")) {
+            org.vivecraft.client_vr.provider.psvr2.SenseCursor.tick(
+                VRState.VR_ENABLED || VRState.VR_RUNNING, !ClientDataHolderVR.getInstance().vrSettings.seated);
+        }
         if (ClientDataHolderVR.getInstance().completelyDisabled) {
             VRState.VR_ENABLED = false;
         }

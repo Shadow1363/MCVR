@@ -95,6 +95,9 @@ public final class PSVR2 extends NullVR {
                     case 16 -> "VR output port";
                     case 17 -> "eye buffer registration";
                     case 18 -> "VR worker unavailable. Restart and press L3 + R3 in launcher";
+                    case 19 -> "headset VR mode";
+                    case 20 -> "display configuration";
+                    case 21 -> "headset scanout";
                     default -> "startup";
                 };
                 int code = ((int) optics[1] << 16) | (int) optics[2];
@@ -286,7 +289,7 @@ public final class PSVR2 extends NullVR {
             button(mc.options.keySprint, move, world, move.down(STICK));
             button(MOD.keyTeleport, turn, world, turn.down(STICK));
             button(MOD.keyMenuButton, right, active, right.down(MENU) || (gui && right.down(CIRCLE)));
-            button(GuiHandler.KEY_LEFT_CLICK, main, gui, main.down(TRIGGER));
+            button(GuiHandler.KEY_LEFT_CLICK, main, gui, main.down(TRIGGER | CROSS));
             button(GuiHandler.KEY_RIGHT_CLICK, off, gui, off.down(TRIGGER));
             button(GuiHandler.KEY_SHIFT, off, gui, off.down(GRIP));
             button(GuiHandler.KEY_SCROLL_UP, turn, gui, turn.y > .7f);
