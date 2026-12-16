@@ -1,0 +1,37 @@
+# ProsperoCraft PS VR2
+
+**[Download v0.1beta for PS5](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.1beta)**
+
+Native PS VR2 and Sense support for ProsperoCraft using Ghost-VR and Vivecraft. This beta preserves the console-tested Test 06 ZIP unchanged. The title still reads **ProsperoCraft PS VR2 Test 06**.
+
+## Play
+
+1. Back up your instances and worlds. This build shares title ID `PPSA99874` with ProsperoCraft 01.000.316. Keep your previous installation for rollback.
+2. Turn on PS VR2 and both Sense controllers. Install the complete extracted folder including `sce_sys/param.json`. The VR-only title profile can require the headset at launch.
+3. **Press L3 + R3 together in the launcher before Play** and wait for the preload notification. Repeat on each launch.
+4. Open a Fabric 26.3 instance named `psvr2` with the bundled Vivecraft. Leave separate Vivecraft JARs out. Controlify and its keyboard add-on are skipped for this instance.
+5. Use either stick to move the Minecraft cursor. Cross or R2 selects and Circle goes back. Choose **PS VR2 (ProsperoCraft)** and **Standing**, then enable VR manually. Point the main hand to select in VR.
+
+See the [controls and diagnostics guide](PSVR2-test-06/README.md) and [checksum](PSVR2-test-06/SHA256SUMS). The [automated build record](PSVR2-test-06/validation.json) predates console testing.
+
+## Source
+
+The [source overlay](src/) contains each modified file in full. The history replays 19 local changes across four projects and records the original commit IDs. [sources.json](sources.json) pins the upstream repositories, base revisions and final Git tree IDs. Each project retains its upstream licensing and attribution.
+
+From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](PSVR2-test-06/) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
+
+## Build reference
+
+The [build scripts](build-display/) target macOS with JDK 25, LLVM 23, Python 3.11+, Vulkan headers and the PS5 homebrew toolchain. Set `VK_INCLUDE` to the Vulkan include directory. Supply the original 316 release ZIP as `inputs/PPSA99874.zip`, the matching `inputs/client316-build-validation.json` and `inputs/client316-openal-source-relink.zip`, the SDK under `inputs/ps5-payload-sdk` and the compatible converter at `build-display/ps5-native-tool`. The control executable matched upstream exactly, though intermediate debug symbols differed.
+
+Run from the root after restoring sources and supplying those inputs. Keep downloaded release ZIPs separate. Packaging requires a fresh output path and regenerates the local validation record and checksum.
+
+```sh
+unzip -q inputs/PPSA99874.zip -d build-display
+(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric2.log 2>&1
+bash build-display/compile.sh
+bash build-display/test.sh
+python3 build-display/link.py > build-display/link2.log 2>&1
+python3 build-display/package.py
+python3 build-display/test_cursor.py
+```

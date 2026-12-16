@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home}
+export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/llvm/bin:$PATH"
+w=build-display
+j=$w/PPSA99874/assets/java25
+javac -d "$w/test" ProsperoCraft/tests/psvr2/LauncherTest.java -cp "$w/classes"
+java -ea -cp "$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*" LauncherTest VivecraftMod/build/libs/*fabric.jar
+sh ProsperoCraft/tests/psvr2/run.sh
+PS5_SDK="$PWD/inputs/ps5-payload-sdk" sh ProsperoCraft/tests/psvr2/check-sdk.sh
+mod=$(echo VivecraftMod/build/libs/*fabric.jar)
+javac -cp "$mod" -d "$w/test" VivecraftMod/tests/psvr2/SenseHandTest.java
+java -ea -cp "$w/test:$mod" org.vivecraft.client_vr.provider.psvr2.SenseHandTest
