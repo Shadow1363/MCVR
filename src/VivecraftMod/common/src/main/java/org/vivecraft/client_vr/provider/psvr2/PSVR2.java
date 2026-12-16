@@ -74,6 +74,33 @@ public final class PSVR2 extends NullVR {
         int status = call(0, optics);
         if (status != 0) {
             initStatus = "PS VR2 initialization failed (" + status + ")";
+            if (status == -3 || status == -5) {
+                int stage = (int) optics[0];
+                String step = switch (stage) {
+                    case 1 -> "initial user";
+                    case 2 -> "Hmd2 load";
+                    case 3 -> "Hmd2 functions";
+                    case 4 -> "VrTracker2 load";
+                    case 5 -> "VrTracker2 functions";
+                    case 6 -> "Hmd2 initialize";
+                    case 7 -> "field of view";
+                    case 8 -> "headset open";
+                    case 9 -> "tracker memory query";
+                    case 10 -> "tracker memory";
+                    case 11 -> "tracker initialize";
+                    case 12 -> "headset registration";
+                    case 13 -> "reprojection work memory";
+                    case 14 -> "reprojection display memory";
+                    case 15 -> "reprojection initialize";
+                    case 16 -> "VR output port";
+                    case 17 -> "eye buffer registration";
+                    default -> "startup";
+                };
+                int code = ((int) optics[1] << 16) | (int) optics[2];
+                initStatus += String.format(java.util.Locale.ROOT, " %s [S%d] 0x%08X FW %04X",
+                    step, stage, code, (int) optics[3]);
+                VRSettings.LOGGER.error("{}", initStatus);
+            }
             return false;
         }
         opened = true;
