@@ -30,7 +30,9 @@ public abstract class ResourceLoadStateTrackerMixin {
             this.reloadState.reloadReason == ResourceLoadStateTracker.ReloadReason.INITIAL)
         {
             // init vr after first resource loading
-            if (ClientDataHolderVR.getInstance().vrSettings.vrEnabled &&
+            // A native crash can leave vrEnabled saved. Require a manual toggle on console.
+            if (!Boolean.getBoolean("prosperocraft.psvr2") &&
+                ClientDataHolderVR.getInstance().vrSettings.vrEnabled &&
                 ClientDataHolderVR.getInstance().vrSettings.rememberVr)
             {
                 VRState.VR_ENABLED = true;

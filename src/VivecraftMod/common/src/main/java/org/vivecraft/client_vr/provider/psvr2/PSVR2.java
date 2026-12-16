@@ -94,6 +94,7 @@ public final class PSVR2 extends NullVR {
                     case 15 -> "reprojection initialize";
                     case 16 -> "VR output port";
                     case 17 -> "eye buffer registration";
+                    case 18 -> "VR worker unavailable. Restart and press L3 + R3 in launcher";
                     default -> "startup";
                 };
                 int code = ((int) optics[1] << 16) | (int) optics[2];
