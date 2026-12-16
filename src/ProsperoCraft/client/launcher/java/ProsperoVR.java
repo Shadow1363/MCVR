@@ -21,6 +21,13 @@ final class ProsperoVR {
   String existing=System.getProperty("fabric.addMods","");
   if(!Arrays.asList(existing.split(Pattern.quote(File.pathSeparator))).contains(path))
    System.setProperty("fabric.addMods",existing.isEmpty()?path:existing+File.pathSeparator+path);
+  // Keep the virtual gamepad mouse and its dependent keyboard mixin out of this instance.
+  String key="fabric.debug.disableModIds";
+  var disabled=new java.util.LinkedHashSet<>(Arrays.asList(System.getProperty(key,"").split(",")));
+  disabled.remove("");
+  disabled.add("controlify");
+  disabled.add("prosperocraft_controlify_keyboard");
+  System.setProperty(key,String.join(",",disabled));
   System.setProperty("prosperocraft.psvr2","true");
   return "BUNDLED";
  }

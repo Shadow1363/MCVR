@@ -15,12 +15,15 @@ public class LauncherTest {
    Files.copy(jar,installed);
    assert "EXISTING_MOD".equals(ProsperoVR.prepare("PSVR2","26.3","fabric",game,jar));
    assert System.getProperty("prosperocraft.psvr2")==null;
+   assert System.getProperty("fabric.debug.disableModIds")==null;
+   System.setProperty("fabric.debug.disableModIds","keep");
    Files.delete(installed);
    System.setProperty("fabric.addMods","controlify-keyboard.jar");
    for(int i=0;i<2;i++)
     assert "BUNDLED".equals(ProsperoVR.prepare("psvr2","26.3","fabric",game,jar));
    assert System.getProperty("fabric.addMods").equals("controlify-keyboard.jar"+File.pathSeparator+jar);
    assert Boolean.getBoolean("prosperocraft.psvr2");
+   assert System.getProperty("fabric.debug.disableModIds").equals("keep,controlify,prosperocraft_controlify_keyboard");
    System.out.println("VR instance selection, duplicate detection and mod path checks passed");
   } finally {
    Files.deleteIfExists(installed);Files.delete(mods);Files.delete(game);

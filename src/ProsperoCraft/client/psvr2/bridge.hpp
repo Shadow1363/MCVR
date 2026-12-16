@@ -3,6 +3,7 @@
 #include <jni.h>
 #include "session.hpp"
 #include "early.hpp"
+#include "flat.hpp"
 extern "C" void pc_vr_note(const char*,int);
 
 extern "C" void pc_vr_begin();
@@ -12,8 +13,14 @@ namespace prospero_vr {
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                              jobject a, jobject b, jobject c) {
     static Session session;
+    static FlatPads pads;
+    if (op == 0 || op == 3 || op == 7) pads.close();
     if (op == 3) { session.close(); return 0; }
-    if (op == 2) return session.submit();
+    if (op == 2) {
+        int rc = session.submit();
+        if (session.frame == 1 || session.frame == 60 || rc<0) pc_vr_note("frame.submit",rc);
+        return rc;
+    }
     if (op == 5 || op == 6) {
         if (!values || env->GetArrayLength(values) < 2) return -8;
         float pulse[2]{};
@@ -24,7 +31,14 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     if (!values || env->GetArrayLength(values) < count) return -8;
     float data[frame_size]{};
     int result;
-    if (op == 7) {
+    if (op == 8) {
+        if (session.active) return -1;
+        result = pads.sample(data,psvr2_now_us());
+    } else if (op == 9) {
+        env->GetFloatArrayRegion(values,0,3,data);
+        if (!(data[1]>=0 && data[1]<=1 && data[2]>=0 && data[2]<=1) && data[0]!=0) return -8;
+        return client_wsi_cursor(data[0]!=0,data[1],data[2],0);
+    } else if (op == 7) {
         if (!requested.exchange(false)) return 0;
         pc_vr_begin();
         pc_vr_note("early.begin",1);
@@ -43,6 +57,12 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_result(result, data);
     } else if (op == 1 || op == 4) {
         result = session.begin(data, op == 4);
+        static int previous=-1;
+        int mask = op == 1 ? 4 : (data[7] ? 1 : 0) | (data[18] ? 2 : 0);
+        if (session.active && (session.frame==1 || (mask!=previous && session.frame%30==0))) {
+            pc_vr_note("frame.sense", mask);
+            previous=mask;
+        }
         for (int side = 0; side < 2; ++side)
             session.tracking(side, data[7 + side * hand_size] == 1);
     } else return -8;

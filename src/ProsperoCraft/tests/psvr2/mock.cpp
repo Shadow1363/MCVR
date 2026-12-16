@@ -3,6 +3,26 @@
 #include <cstring>
 
 static int starts, closes, repeats;
+uint64_t psvr2_now_us(){return 2000000;}
+extern "C" int sceUserServiceGetInitialUser(int *id){*id=5;return 0;}
+extern "C" int scePadGetHandle(int user,int port,int){assert(user==5);return port==4?4:-1;}
+extern "C" int scePadOpen(int,int port,int,const void*){return port;}
+extern "C" int scePadClose(int h){assert(h==3);return 0;}
+extern "C" int client_wsi_cursor(bool show,float x,float y,int){assert(show && x==.5f && y==.25f);return 0;}
+extern "C" int scePadVrControllerReadState(int h,void* p){
+    static int read;
+    auto r=static_cast<unsigned char*>(p);
+    r[64]=1; r[4]=128; r[5]=128;
+    if(h==3){r[4]=192;return 0;}
+    switch(++read){
+        case 1: r[1]=0x40; break;
+        case 2: r[1]=0x20; r[5]=0; break;
+        case 3: r[9]=190; break;
+        case 4: r[3]=128; r[1]=0x40; break;
+        default:r[64]=0;
+    }
+    return 0;
+}
 extern "C" JNIEXPORT void JNICALL Java_ClientStartup25_request(JNIEnv *,jclass) {
     assert(prospero_vr::request_early(6));
 }
@@ -53,6 +73,7 @@ void psvr2_get_info(psvr2_info *info) {
 }
 int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
     assert(w == 1024 && h == 1024 && count == 3 && mode == PSVR2_MODE_120_HALF);
+    if(starts==2) pc_vr_step(19,"video.enable",static_cast<int>(0x80290019u));
     return starts == 2 ? -1 : 0;
 }
 int psvr2_begin_frame(uint64_t frame,uint64_t *display) {

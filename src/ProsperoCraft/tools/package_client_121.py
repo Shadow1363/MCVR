@@ -155,11 +155,11 @@ def main():
             parser.error('PS VR2 requires the 316 source baseline')
         ghost = args.psvr2.resolve()
         revision = subprocess.check_output(['git', '-C', str(ghost), 'rev-parse', 'HEAD'], text=True).strip()
-        if revision not in ('676174a94f62cd0e0cc505efd60c35e051ded1d6', '85a8366bc7e6ab36eb10fa4cf410260303dc6865'):
+        if revision not in ('676174a94f62cd0e0cc505efd60c35e051ded1d6', '84667e2cd8569c87c9e9f970d131933c04f6ef08'):
             parser.error('Unexpected Ghost-VR revision')
         xr = ghost / 'pc/ps5xr/runtime/src'
-        if sha(xr / 'psvr2.c') != '0d8b0f27479643c71c13d260d3a283833ca961bacfb80e8f0ccbde41a63014a6':
-            parser.error('Apply the Test 05 Ghost-VR patch before building')
+        if sha(xr / 'psvr2.c') != '72ac04b5ab463f3180c1a448e7176511655f9e6457d071bb4539efc3ca6d133a':
+            parser.error('Apply the Test 06 Ghost-VR patch before building')
     if sha(args.tinyfd_jar) != TINYFD_SHA256:
         raise ValueError('Wrong publisher TinyFD 3.4.1 artifact')
     app_version = args.app_version
@@ -472,7 +472,8 @@ def main():
     param = json.loads((app / 'sce_sys/param.json').read_text())
     if not int(param.get('attribute3',0))&0x40:raise ValueError('120Hz title declaration missing')
     if args.psvr2:
-        param['attribute3'] = int(param['attribute3']) | 0x400  # PS VR2 supported, also allow flat startup
+        # Use Ghost-VR's PS5XR VR-only title profile, including 120 Hz.
+        param.update(attribute=0x62000000, attribute3=0x4080c40)
     param['contentVersion'] = app_version
     param['downloadDataSize'] = 4096
     (app / 'sce_sys/param.json').write_text(json.dumps(param, indent=2) + '\n')

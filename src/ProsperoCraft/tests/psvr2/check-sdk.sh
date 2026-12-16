@@ -23,6 +23,7 @@ printf '#include "bridge.hpp"\nauto vr_entry() {return prospero_vr::dispatch;}\n
     clang++ "$@" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
     -I../../client/psvr2 -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/$platform" \
     -x c++ -c -o "$tmp/bridge.o" -
+printf 'int client_wsi_cursor(_Bool show,float x,float y,int c){return 0;}' | clang "$@" -x c -c -o "$tmp/cursor.o" -
 ld.lld -shared --no-undefined --gc-sections "$tmp"/*.o -L"$sdk/target/lib" \
     -lSceSysmodule -lSceVideoOut -lSceUserService -lScePad -lkernel -lSceLibcInternal -o "$tmp/test.so"
 echo 'PS VR2 isolated SDK link passed'
