@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <cmath>
+#include <initializer_list>
 #include "psvr2.h"
 
 namespace prospero_vr {
-constexpr unsigned eye = 1024;
-constexpr unsigned bytes = eye * eye * 8;
+// Derive the eye size from exact stereo RGBA capacities, never a client-supplied stride.
+constexpr unsigned eyeSize(int64_t capacity) {
+    for (unsigned size : {1024u,1280u,1440u,1600u})
+        if (capacity == size * size * 8) return size;
+    return 0;
+}
 // Op 4 returns the HMD plus two physical hands (left first). Ghost-VR
 // supplies its debounced trigger bit and Y-up stick values.
 constexpr int hand_size = 11;
@@ -87,7 +92,7 @@ struct Session {
         return 0;
     }
 
-    int open(void *buffers[3], float *data) {
+    int open(void *buffers[3], float *data, unsigned eye) {
         if (active) return -1;
         for (int i = 0; i < 3; ++i) {
             if (!buffers[i] || (reinterpret_cast<uintptr_t>(buffers[i]) & 255)) return -2;

@@ -1,0 +1,302 @@
+diff --git a/pc/ps5xr/runtime/src/psvr2.c b/pc/ps5xr/runtime/src/psvr2.c
+index c89f489..e09e19e 100644
+--- a/pc/ps5xr/runtime/src/psvr2.c
++++ b/pc/ps5xr/runtime/src/psvr2.c
+@@ -13,6 +13,13 @@
+ #include "gvr_stats.h"
+ #include "psvr2.h"
+ #include "xr_log.h"
++#ifdef PROSPERO_PSVR2
++extern void pc_vr_step(int stage, const char *name, int rc);
++extern void pc_vr_note(const char *name, int rc);
++#else
++#define pc_vr_step(stage,name,rc) ((void)0)
++#define pc_vr_note(name,rc) ((void)0)
++#endif
+ #include "rumble.h"   /* core/: the rumble strength the player chose */
+ 
+ #include <errno.h>
+@@ -199,6 +206,7 @@ static int loaded_module(const char *file)
+ static int load_sysmodule(uint32_t id, const char *name)
+ {
+     int rc = sceSysmoduleLoadModule(id);
++    pc_vr_note("sysmodule.load", rc);
+     char path[128];
+     snprintf(path, sizeof path, "/%s/common/lib/%s.sprx", sceKernelGetFsSandboxRandomWord(), name);
+     int res = 0;
+@@ -334,8 +342,10 @@ static void *direct_alloc(size_t size, size_t align)
+         align = 0x10000;
+     int64_t off = 0;
+     void *va = NULL;
+-    if (sceKernelAllocateDirectMemory(0, (int64_t)16 << 30, size, align, 12 /* WB_ONION */, &off) != 0 ||
+-        sceKernelMapDirectMemory(&va, size, 0x33, 0, off, align) != 0) {
++    int rc = sceKernelAllocateDirectMemory(0, (int64_t)16 << 30, size, align, 12 /* WB_ONION */, &off);
++    if (!rc) rc = sceKernelMapDirectMemory(&va, size, 0x33, 0, off, align);
++    if (rc != 0) {
++        pc_vr_note("direct.memory.error", rc);
+         XRLOG("psvr2: direct alloc 0x%zx failed", size);
+         return NULL;
+     }
+@@ -603,6 +613,7 @@ static void pads_open(void)
+         if (H.loaded)
+             rc = sceVrTracker2RegisterDevice(side ? 1 : 2, h);
+         P.registered[side] = rc == 0;
++        pc_vr_note(side ? "sense.right.register" : "sense.left.register", rc);
+         XRLOG("psvr2: %s Sense controller pad 0x%x, tracker register 0x%08x",
+               side ? "right" : "left", h, rc);
+     }
+@@ -1414,8 +1425,30 @@ int psvr2_init(void)
+     log_thread_state("caller");
+     int rc = -1;
+     pthread_t t;
+-    if (pthread_create(&t, NULL, init_thread_main, &rc) != 0)
++#ifdef PROSPERO_PSVR2
++    pthread_attr_t attr;
++    int created = pthread_attr_init(&attr);
++    if (!created) {
++        created = pthread_attr_setstacksize(&attr, 1024 * 1024);
++        if (!created) {
++            errno = 0;
++            created = pthread_create(&t, &attr, init_thread_main, &rc);
++            int detail = errno;
++            if (created) pc_vr_note("init.thread.errno", detail);
++        }
++        pthread_attr_destroy(&attr);
++    }
++    pc_vr_note("init.thread.create", created);
++    if (created) {
++        // Do not fall back to the Java render thread after resource exhaustion.
++        pc_vr_step(18, "init.thread.unavailable", created);
++        return -1;
++    }
++#else
++    int created = pthread_create(&t, NULL, init_thread_main, &rc);
++    if (created != 0)
+         return psvr2_init_impl();
++#endif
+     pthread_join(t, NULL);
+     return rc;
+ }
+@@ -1431,42 +1464,59 @@ static int psvr2_init_impl(void)
+     H.failed = 1;
+     sceUserServiceInitialize(NULL);
+     int32_t user = -1;
+-    sceUserServiceGetInitialUser(&user);
++    int user_rc = sceUserServiceGetInitialUser(&user);
++    pc_vr_step(1, "user.initial", user_rc);
++    if (user_rc != 0 || user < 0) return -1;
+     H.user = user;
+ 
+     int h = load_sysmodule(SYSMODULE_HMD2, "libSceHmd2");
+-    if (h < 0 || resolve_module(h, "libSceHmd2.sprx", kHmd2Slots, COUNT(kHmd2Slots),
+-                                klibSceHmd2Tables, COUNT(klibSceHmd2Tables))) {
++    pc_vr_step(2, "Hmd2.load", h < 0 ? h : 0);
++    int resolve_Hmd2 = h < 0 ? -1 : resolve_module(h, "libSceHmd2.sprx", kHmd2Slots, COUNT(kHmd2Slots),
++                                klibSceHmd2Tables, COUNT(klibSceHmd2Tables));
++    if (h >= 0) pc_vr_step(3, "Hmd2.resolve", resolve_Hmd2);
++    if (h < 0 || resolve_Hmd2) {
+         psvr2_tell(h < 0 ? "libSceHmd2" : "libSceHmd2 functions", h < 0 ? h : 0, TELL_REPORT);
+         return -1;
+     }
+     h = load_sysmodule(SYSMODULE_VRTRACKER2, "libSceVrTracker2");
+-    if (h < 0 || resolve_module(h, "libSceVrTracker2.sprx", kVrTracker2Slots,
++    pc_vr_step(4, "VrTracker2.load", h < 0 ? h : 0);
++    int resolve_VrTracker2 = h < 0 ? -1 : resolve_module(h, "libSceVrTracker2.sprx", kVrTracker2Slots,
+                                 COUNT(kVrTracker2Slots), klibSceVrTracker2Tables,
+-                                COUNT(klibSceVrTracker2Tables))) {
++                                COUNT(klibSceVrTracker2Tables));
++    if (h >= 0) pc_vr_step(5, "VrTracker2.resolve", resolve_VrTracker2);
++    if (h < 0 || resolve_VrTracker2) {
+         psvr2_tell(h < 0 ? "libSceVrTracker2" : "libSceVrTracker2 functions", h < 0 ? h : 0, TELL_REPORT);
+         return -1;
+     }
+ 
+     uint8_t init[16] = {0};
+     int rc = sceHmd2Initialize(init);
++    pc_vr_step(6, "Hmd2.initialize", rc);
+     XRLOG("psvr2: sceHmd2Initialize -> 0x%08x", rc);
+     if (rc != 0) {
+-        psvr2_tell("sceHmd2Initialize", rc, TELL_HEADSET);
++#ifdef PROSPERO_PSVR2
++        if ((unsigned)rc == 0x8a72001fu)
++            psvr2_tell("sceHmd2Initialize", rc, "Check that the installed title declares PS VR2 support. Reinstall the complete VR build.");
++        else
++#endif
++            psvr2_tell("sceHmd2Initialize", rc, TELL_HEADSET);
+         return -1;
+     }
+     dump_identity();
+     float fov[16];
+     memset(fov, 0, sizeof fov);
+     rc = sceHmd2GetFieldOfViewWithoutHandle(fov);
++    pc_vr_step(7, "Hmd2.fov", rc);
+     memcpy(H.fov, fov, sizeof H.fov);
+     XRLOG("psvr2: FOV rc 0x%08x out %.4f in %.4f top %.4f bottom %.4f", rc, (double)fov[0],
+           (double)fov[1], (double)fov[2], (double)fov[3]);
+     if (rc != 0 || H.fov[0] <= 0.0f || H.fov[2] <= 0.0f) {
++        pc_vr_note("Hmd2.terminate", sceHmd2Terminate());
+         psvr2_tell("sceHmd2GetFieldOfView", rc, TELL_HEADSET);
+         return -1;
+     }
+     H.hmd = sceHmd2Open(H.user, 0, 0, NULL);
++    pc_vr_step(8, "Hmd2.open", H.hmd < 0 ? H.hmd : 0);
+     H.info.panel_w = 2000;
+     H.info.panel_h = 2040;
+     H.info.ipd = 0.064f;
+@@ -1475,6 +1525,7 @@ static int psvr2_init_impl(void)
+     XRLOG("psvr2: sceHmd2Open -> 0x%08x; status %d worn %d ipd %.3f", H.hmd, H.info.status,
+           H.info.worn, (double)H.info.ipd);
+     if (H.hmd < 0) {
++        pc_vr_note("Hmd2.terminate", sceHmd2Terminate());
+         psvr2_tell("sceHmd2Open", H.hmd, TELL_HEADSET);
+         return -1;
+     }
+@@ -1489,10 +1540,14 @@ output:
+ 
+     uint32_t qparam[8] = {0x20, 0};
+     uint32_t qout[8] = {0};
+-    if (sceVrTracker2QueryMemory(qparam, qout) != 0)
++    rc = sceVrTracker2QueryMemory(qparam, qout);
++    pc_vr_step(9, "tracker.query", rc);
++    if (rc != 0)
+         return -1;
++    pc_vr_note("tracker_work.bytes", (int)qout[1]);
+     if (!H.tracker_work)
+         H.tracker_work = direct_alloc(qout[1], qout[2]);
++    pc_vr_step(10, "tracker_work.allocate", H.tracker_work ? 0 : -1);
+     if (!H.tracker_work)
+         return -1;
+     uint8_t ip[0x48];
+@@ -1505,9 +1560,13 @@ output:
+     *(void **)(ip + 0x20) = H.tracker_work;
+     *(uint32_t *)(ip + 0x28) = qout[1];
+     *(uint32_t *)(ip + 0x2c) = qout[2];
++    pc_vr_note("tracker.initialize.enter", 1);
+     rc = sceVrTracker2Initialize(ip);
++    pc_vr_step(11, "tracker.initialize", rc);
+     H.tracker_on = rc == 0;
++    if (!rc) pc_vr_note("tracker.register.enter", 1);
+     int rc2 = rc == 0 ? sceVrTracker2RegisterDevice(0, H.hmd) : -1;
++    if (rc == 0) pc_vr_step(12, "tracker.register", rc2);
+     H.hmd_registered = rc2 == 0;
+     XRLOG("psvr2: tracker init 0x%08x register 0x%08x", rc, rc2);
+     /* Sony's tracker runs threads of its own (SceVrtBoundaryMgrClientThr) that must stop before the
+@@ -1524,10 +1583,15 @@ output:
+ 
+     SizeAlign wb = sceHmd2ReprojectionQueryBufferSizeAlign();
+     SizeAlign db = sceHmd2ReprojectionQueryDisplayBufferSizeAlign();
++    pc_vr_note("reproj_work.bytes", (int)wb.size);
+     if (!H.reproj_work)
+         H.reproj_work = direct_alloc(wb.size, 0x10000);
++    pc_vr_step(13, "reproj_work.allocate", H.reproj_work ? 0 : -1);
++    pc_vr_note("reproj_disp.bytes", (int)db.size);
++    if (!H.reproj_work) return -1;
+     if (!H.reproj_disp)
+         H.reproj_disp = direct_alloc(db.size, 0x10000);
++    pc_vr_step(14, "reproj_disp.allocate", H.reproj_disp ? 0 : -1);
+     if (!H.reproj_work || !H.reproj_disp)
+         return -1;
+     uint8_t rp[72];
+@@ -1542,7 +1606,9 @@ output:
+      * works from, and ours carry neither. With it the headset showed only red with a correct TV
+      * mirror (Half-Life: Alyx at half rate, RE7 at 120 Hz, 11-01; Rush of Blood on the PS4 track,
+      * 10-31), though one RE7 run had it on and looked right, so a clean run doesn't clear it. */
++    pc_vr_note("reprojection.initialize.enter", 1);
+     rc = sceHmd2ReprojectionInitialize(rp, NULL);
++    pc_vr_step(15, "reprojection.initialize", rc);
+     XRLOG("psvr2: sceHmd2ReprojectionInitialize -> 0x%08x", rc);
+     if (rc != 0) {
+         psvr2_tell("sceHmd2ReprojectionInitialize", rc, TELL_REPORT);
+@@ -2059,7 +2125,12 @@ static int apply_mode(int mode)
+     XRLOG("psvr2: output mode %d (0x%lx): configure 0x%08x, render config 0x%08x", mode,
+           (unsigned long)vr, c1, c2);
+     H.mode = mode;
++#ifdef PROSPERO_PSVR2
++    pc_vr_note("video.render.config", c2);
++    return c1 ? c1 : c2;
++#else
+     return c1;
++#endif
+ }
+ 
+ /* After EnableVrMode the headset's link retrains (USB-C DP, HDCP) for about a
+@@ -2068,7 +2139,7 @@ static int apply_mode(int mode)
+  * title that sent its first frames 1 ms after EnableVrMode). Wait until the
+  * VR port counts vblanks, at most 5 s. */
+ int sceVideoOutGetVblankStatus(int handle, void *status);
+-static void wait_display_live(void)
++static int wait_display_live(void)
+ {
+     uint64_t st[32] = {0};
+     const uint64_t t0 = psvr2_now_us();
+@@ -2087,6 +2158,7 @@ static void wait_display_live(void)
+     XRLOG("psvr2: VR display live after %.0f ms (vblank rc 0x%08x count %lu -> %lu)",
+           (double)(psvr2_now_us() - t0) / 1000.0, rc, (unsigned long)(first == UINT64_MAX ? 0 : first),
+           (unsigned long)count);
++    return rc ? rc : first != UINT64_MAX && count >= first + 3 ? 0 : -1;
+ }
+ 
+ int psvr2_vblank(uint64_t *count, uint64_t *time_us)
+@@ -2109,7 +2181,13 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
+     mirror_apply(); /* before VR mode, as Horizon does */
+     const uint64_t vr = mode == PSVR2_MODE_90 ? VR_MODE_90HZ : VR_MODE_120HZ;
+     int rc = sceHmd2ReprojectionEnableVrMode(vr);
++#ifdef PROSPERO_PSVR2
++    // A valid VideoOut handle alone can still be the cinema screen.
++    pc_vr_step(19, "video.enable", rc);
++    if (rc != 0) return -1;
++#endif
+     H.vh = sceVideoOutOpen(0xff, 32, 0, NULL);
++    pc_vr_step(16, "video.open", H.vh < 0 ? H.vh : 0);
+     XRLOG("psvr2: EnableVrMode(0x%lx) -> 0x%08x, VR port 0x%08x", (unsigned long)vr, rc, H.vh);
+     static int told_output;
+     if (H.vh < 0) {
+@@ -2135,6 +2213,7 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
+     memset(&attr, 0, sizeof attr);
+     sceVideoOutSetBufferAttribute2(&attr, 0x8000000000000000ull, 0, tw, th, 0, 0, 0);
+     rc = sceVideoOutRegisterBuffers2(H.vh, 0, 0, bufs, count, &attr, 0x10, NULL);
++    pc_vr_step(17, "video.register", rc);
+     XRLOG("psvr2: RegisterBuffers2 %ux%u x%d -> 0x%08x", tw, th, count, rc);
+     if (rc != 0) {
+         sceVideoOutClose(H.vh);
+@@ -2145,8 +2224,22 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
+         return -1;
+     }
+     H.mode = PSVR2_MODE_90;
++#ifdef PROSPERO_PSVR2
++    rc = apply_mode(mode);
++    pc_vr_step(20, "video.configure", rc);
++    if (!rc) {
++        rc = wait_display_live();
++        pc_vr_step(21, "video.scanout", rc);
++    }
++    if (rc) {
++        H.active = 1; /* port and buffers are now owned */
++        psvr2_output_stop();
++        return -1;
++    }
++#else
+     apply_mode(mode);
+     wait_display_live();
++#endif
+     H.last_display_us = H.last_begin_us = 0;
+     H.npending = H.have_last = 0;
+     H.pace_vb = H.pace_frames = 0;
+@@ -2467,6 +2560,9 @@ void psvr2_shutdown(void)
+ {
+     psvr2_output_stop();
+     if (!H.loaded) {
++#ifdef PROSPERO_PSVR2
++        H.failed = 0; /* Allow an explicit retry after the headset is connected. */
++#endif
+         /* A start that stopped after the tracker came up (reprojection refused, its memory short) left
+          * the tracker and its threads running past Hmd2's end: undo what it brought up. */
+         int r1 = 0, r2 = 0;
+@@ -2481,6 +2577,7 @@ void psvr2_shutdown(void)
+         if (H.opened) {
+             const int r4 = sceHmd2Close(H.hmd), r5 = sceHmd2Terminate();
+             H.opened = 0;
++            if (!r1 && !r2 && !r4 && !r5) H.output_failed = 0;
+             XRLOG("psvr2: shut down before output (tracker 0x%08x 0x%08x, hmd 0x%08x 0x%08x)", r1, r2, r4, r5);
+         }
+         return;

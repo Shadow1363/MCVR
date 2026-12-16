@@ -7,7 +7,7 @@ final class SenseHand {
     static final int FRAME = 29;
     final int offset;
     boolean tracked;
-    float x, y;
+    float x, y, deadzone = .18f;
     private int blocked, buttons;
     private boolean centered;
     private int context = -1;
@@ -31,8 +31,8 @@ final class SenseHand {
         float sx = valid ? data[offset + 9] : 0;
         float sy = valid ? data[offset + 10] : 0;
         float radius = (float) Math.hypot(sx, sy);
-        if (radius <= .18f) centered = true;
-        float scale = centered && radius > .18f ? Math.min(1f, (radius - .18f) / .82f) / radius : 0;
+        if (radius <= deadzone) centered = true;
+        float scale = centered && radius > deadzone ? Math.min(1f, (radius - deadzone) / (1f - deadzone)) / radius : 0;
         x = sx * scale;
         y = sy * scale;
     }

@@ -8,6 +8,12 @@ public class LauncherTest {
   Path mods=Files.createDirectory(game.resolve("mods"));
   Path installed=mods.resolve("renamed.jar");
   try {
+   assert ProsperoVR.armPreload(game,false);
+   assert !ProsperoVR.armPreload(game,false);
+   assert ProsperoVR.armPreload(game,true);
+   ProsperoVR.finishPreload(game);
+   assert ProsperoVR.armPreload(game,false);
+   ProsperoVR.finishPreload(game);
    assert "OFF".equals(ProsperoVR.prepare("Survival","26.3","fabric",game,jar));
    assert "OFF".equals(ProsperoVR.prepare("PSVR2","26.2","fabric",game,jar));
    assert "OFF".equals(ProsperoVR.prepare("PSVR2","26.3","vanilla",game,jar));

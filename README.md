@@ -4,7 +4,11 @@
 
 Native PS VR2 and Sense support for ProsperoCraft using Ghost-VR and Vivecraft. This beta preserves the console-tested Test 06 ZIP unchanged. The title still reads **ProsperoCraft PS VR2 Test 06**.
 
-## Play
+## v0.2 development
+
+See [the roadmap](ROADMAP.md) and [Test 07 instructions](PSVR2-test-07/README.md). This branch builds Test 07. The following instructions describe the tagged beta.
+
+## Play v0.1beta
 
 1. Back up your instances and worlds. This build shares title ID `PPSA99874` with ProsperoCraft 01.000.316. Keep your previous installation for rollback.
 2. Turn on PS VR2 and both Sense controllers. Install the complete extracted folder including `sce_sys/param.json`. The VR-only title profile can require the headset at launch.
@@ -18,7 +22,7 @@ See the [controls and diagnostics guide](PSVR2-test-06/README.md) and [checksum]
 
 The [source overlay](src/) contains each modified file in full. The history replays 19 local changes across four projects and records the original commit IDs. [sources.json](sources.json) pins the upstream repositories, base revisions and final Git tree IDs. Each project retains its upstream licensing and attribution.
 
-From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](PSVR2-test-06/) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
+From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](PSVR2-test-07/) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
 
 ## Build reference
 

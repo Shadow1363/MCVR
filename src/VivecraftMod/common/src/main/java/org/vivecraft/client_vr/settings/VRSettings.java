@@ -130,6 +130,25 @@ public class VRSettings {
         SEPARATE
     }
 
+    public enum EyeProfile implements OptionEnum<EyeProfile> {
+        BASELINE(1024), PERFORMANCE(1280), BALANCED(1440), QUALITY(1600);
+        public final int size;
+        EyeProfile(int size) { this.size = size; }
+    }
+
+    @SettingField(VrOptions.PSVR_EYE)
+    public EyeProfile psEye = EyeProfile.BALANCED;
+    @SettingField(VrOptions.PSVR_INVENTORY)
+    public boolean psSwapInventory = false;
+    @SettingField(VrOptions.PSVR_REACH)
+    public float psReach = 8;
+    @SettingField(VrOptions.PSVR_PITCH)
+    public float psPitch = 32;
+    @SettingField(VrOptions.PSVR_DEADZONE)
+    public float psDeadzone = 18;
+    @SettingField(VrOptions.PSVR_RUMBLE)
+    public float psRumble = 100;
+
     public enum HUDLock implements OptionEnum<HUDLock> {
         WRIST,
         HAND,
@@ -1580,6 +1599,12 @@ public class VRSettings {
                 return prefix + String.format("%.2f", (float) value) + "m";
             }
         },
+        PSVR_EYE,
+        PSVR_INVENTORY(OptionType.BOOLEAN),
+        PSVR_REACH(4f, 12f, 1f, 0),
+        PSVR_PITCH(0f, 60f, 1f, 0),
+        PSVR_DEADZONE(5f, 40f, 1f, 0),
+        PSVR_RUMBLE(0f, 100f, 5f, 0),
         HUD_LOCK_TO { // HUD Orientation Lock
 
             @Override

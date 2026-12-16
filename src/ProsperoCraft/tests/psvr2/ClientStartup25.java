@@ -29,7 +29,10 @@ public class ClientStartup25 {
         int status = psvr2(0,data,a,b,c);
         assert status == -5 : "PS VR2 initialization failed (" + status + ")";
         assert data[0]==19 && data[1]==0x8029 && data[2]==0x19;
+        data[0]=0;
+        assert call(10)==0;
         request();
+        assert call(10)==1;
         assert call(7)==0 && call(1)==-1;
         assert psvr2(0,data,a,b,c) == 0;
         assert data[0] == 1.2f && data[4] == .064f;
@@ -50,6 +53,16 @@ public class ClientStartup25 {
         assert call(4) == 2 && data[7]==0 && data[18]==0;
         assert call(3) == 0 && call(3) == 0;
         verify();
+        for(int eye:new int[]{1280,1440,1600}){
+            int size=eye*eye*8;
+            ByteBuffer[] eyes=new ByteBuffer[3];
+            for(int i=0;i<3;i++)eyes[i]=ByteBuffer.allocateDirect(size+256).alignedSlice(256).slice(0,size);
+            assert psvr2(0,data,eyes[0],eyes[1],a)==-2;
+            data[0]=1;
+            assert call(7)==0;
+            assert psvr2(0,data,eyes[0],eyes[1],eyes[2])==0;
+            assert call(3)==0;
+        }
         System.out.println("PS VR2 mock JNI tests passed");
     }
 }

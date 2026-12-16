@@ -3,7 +3,7 @@
 #include <cstring>
 
 static int starts, closes, repeats;
-uint64_t psvr2_now_us(){return 2000000;}
+uint64_t psvr2_now_us(){static uint64_t now;return now+=6000000;}
 extern "C" int sceUserServiceGetInitialUser(int *id){*id=5;return 0;}
 extern "C" int scePadGetHandle(int user,int port,int){assert(user==5);return port==4?4:-1;}
 extern "C" int scePadOpen(int,int port,int,const void*){return port;}
@@ -72,7 +72,7 @@ void psvr2_get_info(psvr2_info *info) {
     info->fov[2] = info->fov[3] = 1.f;
 }
 int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
-    assert(w == 1024 && h == 1024 && count == 3 && mode == PSVR2_MODE_120_HALF);
+    assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3 && mode == PSVR2_MODE_120_HALF);
     if(starts==2) pc_vr_step(19,"video.enable",static_cast<int>(0x80290019u));
     return starts == 2 ? -1 : 0;
 }

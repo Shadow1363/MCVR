@@ -69,8 +69,15 @@ public final class PSVR2 extends NullVR {
             initStatus = "Requires a PS VR2 build of ProsperoCraft";
             return false;
         }
-        output = new StereoBuffers(vk);
-        output.allocate();
+        output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
+        try {
+            output.allocate();
+        } catch (IllegalStateException failure) {
+            output.close();
+            output = null;
+            initStatus = failure.getMessage() + ". Try PS VR2 eye size 1024.";
+            return false;
+        }
         int status = call(0, optics);
         if (status != 0) {
             initStatus = "PS VR2 initialization failed (" + status + ")";
@@ -165,6 +172,7 @@ public final class PSVR2 extends NullVR {
     // hand and submit on the render thread, never from a background timer.
     @Override public synchronized void triggerHapticPulse(ControllerType controller, float duration,
         float frequency, float amplitude, float delay) {
+        amplitude *= dh.vrSettings.psRumble / 100f;
         if (!opened || dh.vrSettings.seated || !(amplitude > 0 && duration > 0)) return;
         int side = (controller == ControllerType.LEFT) != reversed ? 0 : 1;
         pulses[side][0] = java.lang.Math.min(1f, amplitude);
@@ -185,6 +193,7 @@ public final class PSVR2 extends NullVR {
         context = KeyboardHandler.SHOWING ? 2 : mc.gui.screen() != null ? 1 : 0;
         boolean swapped = reversed != dh.vrSettings.reverseHands;
         reversed = dh.vrSettings.reverseHands;
+        left.deadzone = right.deadzone = java.lang.Math.clamp(dh.vrSettings.psDeadzone / 100f, .05f, .4f);
         left.update(pose, validFrame, context, swapped || ignorePressesNextFrame);
         right.update(pose, validFrame, context, swapped || ignorePressesNextFrame);
         feedback(0, left.tracked && !swapped);
@@ -205,7 +214,7 @@ public final class PSVR2 extends NullVR {
         if (!hand.tracked) return;
         int i = hand.offset;
         // Same local pitch correction as Ghost-VR PS5XR's grip and aim defaults.
-        orientation.set(pose[i+4], pose[i+5], pose[i+6], pose[i+7]).normalize().rotateX(0.55850536f);
+        orientation.set(pose[i+4], pose[i+5], pose[i+6], pose[i+7]).normalize().rotateX((float) java.lang.Math.toRadians(dh.vrSettings.psPitch));
         controllerPose[index].rotation(orientation).setTranslation(pose[i+1], pose[i+2], pose[i+3]);
     }
 
@@ -284,8 +293,8 @@ public final class PSVR2 extends NullVR {
             button(mc.options.keyUse, off, world, off.down(TRIGGER));
             button(mc.options.keyJump, right, world, right.down(CROSS));
             button(mc.options.keyShift, right, world, right.down(CIRCLE));
-            button(mc.options.keyInventory, left, world, left.down(SQUARE));
-            button(mc.options.keySwapOffhand, left, world, left.down(TRIANGLE));
+            button(mc.options.keyInventory, left, world, left.down(dh.vrSettings.psSwapInventory ? TRIANGLE : SQUARE));
+            button(mc.options.keySwapOffhand, left, world, left.down(dh.vrSettings.psSwapInventory ? SQUARE : TRIANGLE));
             button(mc.options.keySprint, move, world, move.down(STICK));
             button(MOD.keyTeleport, turn, world, turn.down(STICK));
             button(MOD.keyMenuButton, right, active, right.down(MENU) || (gui && right.down(CIRCLE)));
@@ -305,7 +314,7 @@ public final class PSVR2 extends NullVR {
             @Override public String getName() { return "PS VR2"; }
 
             @Override public Vector2ic getRenderTextureSizes() {
-                if (resolution == null) resolution = new Vector2i(StereoBuffers.EYE, StereoBuffers.EYE);
+                if (resolution == null) resolution = new Vector2i(output.eye, output.eye);
                 return resolution;
             }
 

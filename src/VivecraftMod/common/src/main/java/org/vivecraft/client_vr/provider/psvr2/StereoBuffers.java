@@ -13,15 +13,17 @@ import static org.lwjgl.vulkan.VK10.*;
 
 /** Dedicated, coherent, side-by-side RGBA8 output buffers shared with Hmd2. */
 final class StereoBuffers {
-    static final int EYE = 1024;
-    private static final int BYTES = EYE * EYE * 8;
+    final int eye;
+    private final int bytes;
     private final VulkanHelper helper;
     private final VkDevice device;
     private final long[] buffer = new long[3];
     private final long[] memory = new long[3];
     final ByteBuffer[] mapped = new ByteBuffer[3];
 
-    StereoBuffers(VulkanHelper helper) {
+    StereoBuffers(VulkanHelper helper, int size) {
+        eye = size;
+        bytes = eye * eye * 8;
         this.helper = helper;
         device = helper.getVulkanDevice().vkDevice();
     }
@@ -34,7 +36,7 @@ final class StereoBuffers {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             var properties = VkPhysicalDeviceMemoryProperties.calloc(stack);
             vkGetPhysicalDeviceMemoryProperties(device.getPhysicalDevice(), properties);
-            var info = VkBufferCreateInfo.calloc(stack).sType$Default().size(BYTES)
+            var info = VkBufferCreateInfo.calloc(stack).sType$Default().size(bytes)
                 .usage(VK_BUFFER_USAGE_TRANSFER_DST_BIT).sharingMode(VK_SHARING_MODE_EXCLUSIVE);
             var req = VkMemoryRequirements.calloc(stack);
             var alloc = VkMemoryAllocateInfo.calloc(stack).sType$Default();
@@ -57,8 +59,8 @@ final class StereoBuffers {
                 check(vkAllocateMemory(device, alloc.allocationSize(req.size()).memoryTypeIndex(type), null, handle));
                 memory[i] = handle.get(0);
                 check(vkBindBufferMemory(device, buffer[i], memory[i], 0));
-                check(vkMapMemory(device, memory[i], 0, BYTES, 0, address));
-                mapped[i] = MemoryUtil.memByteBuffer(address.get(0), BYTES);
+                check(vkMapMemory(device, memory[i], 0, bytes, 0, address));
+                mapped[i] = MemoryUtil.memByteBuffer(address.get(0), bytes);
                 MemoryUtil.memSet(mapped[i], 0);
             }
         }
@@ -72,14 +74,14 @@ final class StereoBuffers {
                 .srcAccessMask(VK_ACCESS_MEMORY_WRITE_BIT).dstAccessMask(VK_ACCESS_TRANSFER_READ_BIT);
             vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                 0, barrier, null, null);
-            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(EYE * 2);
+            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(eye * 2);
             region.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
-            region.imageExtent().set(EYE, EYE, 1);
+            region.imageExtent().set(eye, eye, 1);
             for (int i = 0; i < 2; ++i) {
                 GpuTexture image = i == 0 ? left : right;
-                if (image.getWidth(0) != EYE || image.getHeight(0) != EYE)
+                if (image.getWidth(0) != eye || image.getHeight(0) != eye)
                     throw new IllegalStateException("Unexpected PS VR2 eye dimensions");
-                region.bufferOffset((long) i * EYE * 4);
+                region.bufferOffset((long) i * eye * 4);
                 vkCmdCopyImageToBuffer(cmd, helper.getTextureHandle(image), VK_IMAGE_LAYOUT_GENERAL,
                     buffer[slot], region);
             }

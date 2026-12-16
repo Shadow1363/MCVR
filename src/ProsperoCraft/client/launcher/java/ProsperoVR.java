@@ -5,8 +5,19 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
-/** Add the bundled mod only to a dedicated instance. Never modify an instance's files. */
+/** Add the bundled mod only to a dedicated instance. A failed preload leaves a retry marker. */
 final class ProsperoVR {
+ // Return true only when an explicit retry or a new guarded attempt may start.
+ static boolean armPreload(Path game,boolean manual)throws java.io.IOException {
+  Path marker=game.resolve(".psvr2-preloading");
+  try { Files.createFile(marker); return true; }
+  catch(java.nio.file.FileAlreadyExistsException previous){
+   return manual && Files.isRegularFile(marker,java.nio.file.LinkOption.NOFOLLOW_LINKS) && Files.size(marker)==0;
+  }
+ }
+ static void finishPreload(Path game)throws java.io.IOException {
+  Files.deleteIfExists(game.resolve(".psvr2-preloading"));
+ }
  static String prepare(String name,String version,String loader,Path game,Path bundled)throws Exception {
   if(!"PSVR2".equalsIgnoreCase(name)||!"26.3".equals(version)||!"fabric".equals(loader))
    return "OFF";

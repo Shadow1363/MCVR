@@ -1,0 +1,38 @@
+{
+  "build": "PS VR2 v0.2 Test 07",
+  "attribute3": 67636288,
+  "console": "UNTESTED",
+  "titleId": "PPSA99874",
+  "baseVersion": "01.000.316",
+  "base_zip_sha256": "2d85a2fabd172f73efbf06e164cfe193f5778b13aa8eef3ac49d07c2e5f78af1",
+  "base_eboot_reproduced": true,
+  "intermediate_symbols_match": false,
+  "zip_sha256": "191747836a4b8471875b945f20226879af38a5ec25c39ffa1eb2a4ef2aa61f93",
+  "zip_bytes": 135379116,
+  "eboot_sha256": "16f03a63f538a2ac55b0e770cbe91f425674e6044516b8186015528d7a42ada2",
+  "mod_sha256": "0427b6c947bed570edda84a2671ef81db072d8fd6579fc816cb3f587e6dcb9ca",
+  "runtime_image_sha256": "ab25d50269f303a4d2f6718e610f80afd8d512916ce3fee1e654b28cd258305e",
+  "files": 936,
+  "changed": [
+    "PPSA99874/assets/java25/classes/ClientStartup25$FrameObserver$Layout.class",
+    "PPSA99874/assets/java25/classes/ClientStartup25$FrameObserver.class",
+    "PPSA99874/assets/java25/classes/ClientStartup25$FrameStallProbe.class",
+    "PPSA99874/assets/java25/classes/ClientStartup25$StartupObserver.class",
+    "PPSA99874/assets/java25/classes/ClientStartup25.class",
+    "PPSA99874/assets/java25/classes/ProsperoLauncher$1.class",
+    "PPSA99874/assets/java25/classes/ProsperoLauncher$2.class",
+    "PPSA99874/assets/java25/classes/ProsperoLauncher$3.class",
+    "PPSA99874/assets/java25/classes/ProsperoLauncher.class",
+    "PPSA99874/assets/java25/client-probe.jar",
+    "PPSA99874/eboot.bin",
+    "PPSA99874/sce_sys/param.json"
+  ],
+  "added": [
+    "PPSA99874/assets/java25/classes/ProsperoVR.class",
+    "PPSA99874/assets/java25/ports/vivecraft-psvr2.jar",
+    "PPSA99874/licenses/Ghost-VR-LICENSE.txt",
+    "PPSA99874/licenses/Ghost-VR-NOTICES.md",
+    "PPSA99874/licenses/PSVR2-TEST.txt",
+    "PPSA99874/licenses/Vivecraft-LICENSE.md"
+  ]
+}

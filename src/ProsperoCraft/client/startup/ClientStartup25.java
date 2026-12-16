@@ -433,7 +433,13 @@ public final class ClientStartup25 {
     String vr=ProsperoLauncher.prepareVR();
     console.println("PS5_PSVR2 "+vr);
     if("BUNDLED".equals(vr)) {
-     try{psvr2(7,new float[7],null,null,null);}
+     try{
+      boolean manual=psvr2(10,null,null,null,null)==1;
+      if(ProsperoVR.armPreload(work,manual)){
+       float[] init={1,0,0,0,0,0,0};
+       if(psvr2(7,init,null,null,null)==0)ProsperoVR.finishPreload(work);
+      }else console.println("PS5_PSVR2 preload skipped after failure. Press L3 + R3 before Play to retry.");
+     }
      catch(UnsatisfiedLinkError flat){console.println("PS5_PSVR2 native bridge unavailable");}
     }
    }

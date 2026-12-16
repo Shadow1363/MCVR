@@ -13,11 +13,32 @@ namespace prospero_vr {
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                              jobject a, jobject b, jobject c) {
     static Session session;
+    static uint64_t start, last, worst;
+    static unsigned submitted, slow;
     static FlatPads pads;
+    if (op == 10) return requested.load() ? 1 : 0;
     if (op == 0 || op == 3 || op == 7) pads.close();
     if (op == 3) { session.close(); return 0; }
     if (op == 2) {
         int rc = session.submit();
+        if (!rc) {
+            uint64_t now = psvr2_now_us();
+            if (!last) start = now;
+            else {
+                uint64_t interval = now - last;
+                if (interval > worst) worst = interval;
+                if (interval > 20000) ++slow;
+                ++submitted;
+            }
+            last = now;
+            if (now - start >= 5000000) {
+                pc_vr_note("submit.fps.x10", int(submitted * 10000000ull / (now - start)));
+                pc_vr_note("submit.worst.us", int(worst > 2147483647 ? 2147483647 : worst));
+                pc_vr_note("submit.over20ms", slow);
+                start = now;
+                worst = submitted = slow = 0;
+            }
+        }
         if (session.frame == 1 || session.frame == 60 || rc<0) pc_vr_note("frame.submit",rc);
         return rc;
     }
@@ -39,7 +60,8 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         if (!(data[1]>=0 && data[1]<=1 && data[2]>=0 && data[2]<=1) && data[0]!=0) return -8;
         return client_wsi_cursor(data[0]!=0,data[1],data[2],0);
     } else if (op == 7) {
-        if (!requested.exchange(false)) return 0;
+        env->GetFloatArrayRegion(values,0,1,data);
+        if (!requested.exchange(false) && data[0]!=1) return 0;
         pc_vr_begin();
         pc_vr_note("early.begin",1);
         result = session.prepare();
@@ -47,13 +69,20 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_result(result,data);
     } else if (op == 0) {
         jobject refs[] = {a,b,c};
+        if (!a) return -2;
+        unsigned eye = eyeSize(env->GetDirectBufferCapacity(a));
+        if (!eye) return -2;
+        unsigned bytes = eye * eye * 8;
         void *buffers[3];
         for (int i = 0; i < 3; ++i) {
             if (!refs[i] || env->GetDirectBufferCapacity(refs[i]) != bytes) return -2;
             buffers[i] = env->GetDirectBufferAddress(refs[i]);
         }
         pc_vr_begin();
-        result = session.open(buffers, data);
+        pc_vr_note("output.eye", eye);
+        pc_vr_note("output.stereo.bytes", bytes * 3);
+        start = last = worst = submitted = slow = 0;
+        result = session.open(buffers, data, eye);
         pc_vr_result(result, data);
     } else if (op == 1 || op == 4) {
         result = session.begin(data, op == 4);
