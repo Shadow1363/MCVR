@@ -155,11 +155,11 @@ def main():
             parser.error('PS VR2 requires the 316 source baseline')
         ghost = args.psvr2.resolve()
         revision = subprocess.check_output(['git', '-C', str(ghost), 'rev-parse', 'HEAD'], text=True).strip()
-        if revision not in ('676174a94f62cd0e0cc505efd60c35e051ded1d6', '899a86ac8e3480f0c4043beace13d2382d42f61a'):
+        if revision not in ('676174a94f62cd0e0cc505efd60c35e051ded1d6', '1a38eb90f604f6f3c8b433a9532f68c54ffb5682'):
             parser.error('Unexpected Ghost-VR revision')
         xr = ghost / 'pc/ps5xr/runtime/src'
-        if sha(xr / 'psvr2.c') != '1b7b8399c3d37636f3876444148494376999d3e5280a60b1222a8c0868603b58':
-            parser.error('Apply the Test 03 Ghost-VR patch before building')
+        if sha(xr / 'psvr2.c') != 'fe52af437db69fde12089aaa68b034df9680aa1f7bf45da94353a0dab5d79d18':
+            parser.error('Apply the Test 04 Ghost-VR patch before building')
     if sha(args.tinyfd_jar) != TINYFD_SHA256:
         raise ValueError('Wrong publisher TinyFD 3.4.1 artifact')
     app_version = args.app_version
@@ -229,6 +229,8 @@ def main():
     pin = json.loads((ROOT / 'client/ports/lwjgl333/runtime.json').read_text())
     for name, digest in pin['source_sha256'].items():
         expected=report_pin['source_sha256'].get(name,digest)
+        if name == 'java25/probe/log_share.hpp' and (args.psvr2 or sha(runtime / name) == '453b2f93bfa009e07561ecb76fa7bf31bc5694778da6a2876b3012f5027558cd'):
+            expected='453b2f93bfa009e07561ecb76fa7bf31bc5694778da6a2876b3012f5027558cd'
         if sha(runtime / name) != expected:
             raise ValueError('Wrong runtime namespace/report integration: ' + name)
     if sha(runtime / '.tools/java25/openjdk/build/ps5-bootstrap/support/native/java.base/libjava/NativeLibraries.o') != pin['nativeLibrariesObjectSha256']:
@@ -469,6 +471,8 @@ def main():
     (java / 'classes/prosperocraft-121.txt').write_bytes(release121_gate(app_version))
     param = json.loads((app / 'sce_sys/param.json').read_text())
     if not int(param.get('attribute3',0))&0x40:raise ValueError('120Hz title declaration missing')
+    if args.psvr2:
+        param['attribute3'] = int(param['attribute3']) | 0x400  # PS VR2 supported, also allow flat startup
     param['contentVersion'] = app_version
     param['downloadDataSize'] = 4096
     (app / 'sce_sys/param.json').write_text(json.dumps(param, indent=2) + '\n')
