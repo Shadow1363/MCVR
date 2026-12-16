@@ -10,8 +10,15 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     static Session session;
     if (op == 3) { session.close(); return 0; }
     if (op == 2) return session.submit();
-    if (!values || env->GetArrayLength(values) < 7) return -8;
-    float data[7]{};
+    if (op == 5 || op == 6) {
+        if (!values || env->GetArrayLength(values) < 2) return -8;
+        float pulse[2]{};
+        env->GetFloatArrayRegion(values, 0, 2, pulse);
+        return session.pulse(op - 5, pulse[0], pulse[1]);
+    }
+    const int count = op == 4 ? frame_size : 7;
+    if (!values || env->GetArrayLength(values) < count) return -8;
+    float data[frame_size]{};
     int result;
     if (op == 0) {
         jobject refs[] = {a,b,c};
@@ -21,10 +28,12 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
             buffers[i] = env->GetDirectBufferAddress(refs[i]);
         }
         result = session.open(buffers, data);
-    } else if (op == 1) {
-        result = session.begin(data);
+    } else if (op == 1 || op == 4) {
+        result = session.begin(data, op == 4);
+        for (int side = 0; side < 2; ++side)
+            session.tracking(side, data[7 + side * hand_size] == 1);
     } else return -8;
-    if (result >= 0 && result < 3) env->SetFloatArrayRegion(values, 0, 7, data);
+    if (result >= 0 && result <= 3) env->SetFloatArrayRegion(values, 0, count, data);
     return result;
 }
 }

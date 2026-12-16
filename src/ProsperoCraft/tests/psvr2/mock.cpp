@@ -4,6 +4,26 @@
 
 static int starts, closes, repeats;
 static uint64_t current;
+static int polls, samples, pulses;
+void psvr2_haptic(int side, float strength, float seconds) {
+    assert(side == 1);
+    if (pulses++ == 0) { assert(strength == .4f && seconds == .1f); }
+    else { assert(strength == 0 && seconds == 0); }
+}
+void psvr2_set_dualsense(int use) { assert(use == 0); }
+void psvr2_poll() { ++polls; }
+void psvr2_get_controller(int side, uint64_t time, psvr2_controller *c) {
+    assert(time == current * 100 && side == samples % 2);
+    ++samples;
+    assert(polls == (samples + 1) / 2);
+    c->source = (current == 2 && side == 0) ? 2 : 1;
+    c->connected = !(current == 5 && side == 1);
+    c->tracked = !(current == 6 && side == 0);
+    c->pose = {{side ? .3f : -.3f,1,-.5f},{0,0,0,1}};
+    if (current == 6 && side == 1) c->pose.quat[2] = NAN;
+    c->buttons = side ? PSVR2_BTN_TRIGGER : PSVR2_BTN_GRIP;
+    c->stick[1] = .75f;
+}
 int psvr2_init_output() { ++starts; return 0; }
 void psvr2_shutdown() { ++closes; }
 void psvr2_get_info(psvr2_info *info) {
@@ -45,5 +65,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm,void *) {
     return JNI_VERSION_1_8;
 }
 extern "C" JNIEXPORT void JNICALL Java_ClientStartup25_verify(JNIEnv *,jclass) {
+    assert(pulses == 2);
+    assert(samples == 8 && polls == 4);
     assert(starts == 2 && closes == 2 && repeats == 4);
 }

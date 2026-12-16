@@ -6,6 +6,31 @@
 namespace prospero_vr {
 constexpr unsigned eye = 1024;
 constexpr unsigned bytes = eye * eye * 8;
+// Op 4 returns the HMD plus two physical hands (left first). Ghost-VR
+// supplies its debounced trigger bit and Y-up stick values.
+constexpr int hand_size = 11;
+constexpr int frame_size = 7 + 2 * hand_size;
+static_assert(PSVR2_BTN_TRIGGER == 1 && PSVR2_BTN_GRIP == 2 && PSVR2_BTN_A == 4 &&
+              PSVR2_BTN_B == 8 && PSVR2_BTN_X == 16 && PSVR2_BTN_Y == 32 &&
+              PSVR2_BTN_MENU == 64 && PSVR2_BTN_STICK == 128);
+
+inline void read_hand(int side, uint64_t display, float *out) {
+    psvr2_controller c{};
+    psvr2_get_controller(side, display, &c);
+    if (c.source != 1 || !c.connected || !c.tracked) return;
+    float norm = 0;
+    for (float q : c.pose.quat) norm += q*q;
+    if (!(norm > .99f && norm < 1.01f)) return;
+    for (float x : c.pose.pos) if (!std::isfinite(x)) return;
+    for (float x : c.stick) if (!std::isfinite(x) || std::abs(x) > 1.01f) return;
+    out[0] = 1;
+    for (int i = 0; i < 3; ++i) out[1+i] = c.pose.pos[i];
+    for (int i = 0; i < 4; ++i) out[4+i] = c.pose.quat[i];
+    out[8] = static_cast<float>(c.buttons & 255);
+    out[9] = c.stick[0];
+    out[10] = c.stick[1];
+}
+
 struct Session {
     bool active = false, pending = false;
     // Rotate only after a successful submission. A repeated frame still owns its image.
@@ -14,6 +39,24 @@ struct Session {
     psvr2_pose pose{};
     float left[4]{}, right[4]{};
 
+    bool tracked[2]{}, pulsing[2]{};
+
+    void tracking(int side, bool valid) {
+        tracked[side] = valid;
+        if (!valid && pulsing[side]) {
+            psvr2_haptic(side, 0, 0);
+            pulsing[side] = false;
+        }
+    }
+
+    int pulse(int side, float strength, float seconds) {
+        if (!active || !tracked[side]) return -1;
+        if (!(strength > 0 && strength <= 1 && seconds > 0 && seconds <= .25f)) return -8;
+        psvr2_haptic(side, strength, seconds);
+        pulsing[side] = true;
+        return 0;
+    }
+
     void skip() {
         if (pending) psvr2_repeat_frame(frame);
         pending = false;
@@ -21,6 +64,7 @@ struct Session {
 
     void close() {
         skip();
+        for (int side = 0; side < 2; ++side) tracking(side, false);
         if (active) psvr2_shutdown();
         active = false;
         frame = 0;
@@ -34,6 +78,8 @@ struct Session {
             for (int j = 0; j < i; ++j)
                 if (buffers[i] == buffers[j]) return -2;
         }
+        // Leave the ordinary gamepad with ProsperoCraft and Controlify.
+        psvr2_set_dualsense(0);
         if (psvr2_init_output()) {
             psvr2_shutdown();
             return -3;
@@ -55,7 +101,7 @@ struct Session {
         return 0;
     }
 
-    int begin(float *data) {
+    int begin(float *data, bool sense) {
         if (!active) return -1;
         skip(); // a game frame can end without a stereo pass
         if (psvr2_begin_frame(++frame, &display)) return -6;
@@ -73,6 +119,11 @@ struct Session {
         for (int i = 0; i < 7; ++i)
             if (!std::isfinite(data[i])) { skip(); return 3; }
         if (!(norm > .99f && norm < 1.01f)) { skip(); return 3; }
+        if (sense) {
+            psvr2_poll();
+            for (int side = 0; side < 2; ++side)
+                read_hand(side, display, data + 7 + side * hand_size);
+        }
         return slot;
     }
 

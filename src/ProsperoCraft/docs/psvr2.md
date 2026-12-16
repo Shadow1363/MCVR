@@ -1,6 +1,6 @@
 # PS VR2 prototype for ProsperoCraft
 
-This is an experimental pair of local forks for Minecraft Java 26.3, Fabric and Java 25. The Fabric JAR alone cannot drive a headset on stock ProsperoCraft. A local Test 01 package has been built from the matching 316 relink kit. Console testing is pending.
+This is an experimental pair of local forks for Minecraft Java 26.3, Fabric and Java 25. The Fabric JAR alone cannot drive a headset on stock ProsperoCraft. A local Test 02 package has been built from the matching 316 relink kit. Console testing is pending.
 
 ## Source map
 
@@ -13,11 +13,13 @@ This is an experimental pair of local forks for Minecraft Java 26.3, Fabric and 
 
 ## Frame path
 
-With VR disabled, choose **PS VR2 (ProsperoCraft)** under **VR Plugin**, select seated play and then enable VR. The mod resolves the system loader's ClientStartup25.psvr2 method. Operations 0, 1, 2 and 3 open, begin, submit and close. Open returns outward, inward, upper and lower FOV tangents and lens separation in metres. Begin returns a slot and seven floats (position in metres followed by quaternion XYZW). Slot 3 means tracking is unavailable. Negative results report failures.
+With VR disabled, choose **PS VR2 (ProsperoCraft)** under **VR Plugin**, select Standing for Sense or Seated for DualSense and then enable VR. The mod resolves the system loader's ClientStartup25.psvr2 method. Operations 0, 1, 2 and 3 open, begin, submit and close. Open returns outward, inward, upper and lower FOV tangents and lens separation in metres. Begin returns a slot and seven floats (position in metres followed by quaternion XYZW). Slot 3 means tracking is unavailable. Negative results report failures.
 
 The provider uses the tracked device pose plus symmetric half-IPD eye offsets. It mirrors the horizontal projection tangents for the right eye. It copies two 1024-square RGBA8 Vulkan textures into one 2048 by 1024 output buffer, using three dedicated coherent mappings (24 MiB total). A queue idle wait protects submission and will need profiling. The headset receives the original predicted display time and device pose for reprojection. The requested mode is 60 rendered frames per second with 120 Hz output. Actual performance is unknown.
 
-The prototype relies on existing seated controls. Sense bindings, hand tracking, gaze, dynamic resolution and custom haptics are outside this build. Eye alignment, orientation, comfort, DualSense controls, queue synchronization, available direct memory and headset permissions all need console verification. Ghost-VR's full title environment is absent. A successful link does not establish that PS5 system services will accept the app.
+Operation 4 begins a tracked frame with two additional 11-float records (physical left, then right). Each record contains validity, position XYZ, quaternion XYZW, button mask and stick XY. Only connected, tracked Ghost-VR source 1 is accepted. Pose samples use the same prediction time as the head. Ghost-VR handles trigger thresholds. Vivecraft applies the PS5XR default 32-degree local pitch, forwards hand transforms to updateAim, and drives movement, turning, grip, gameplay and GUI actions. Buttons held across tracking and menu changes require release. Sticks must return to center.
+
+Operations 5 and 6 submit left and right rumble, limited to 250 ms and coalesced per hand. Ghost-VR accepts amplitude and duration without a frequency parameter. Rumble is stopped on tracking loss or shutdown. Finger tracking, adaptive triggers, gaze and dynamic resolution are outside this build. Eye alignment, orientation, comfort, DualSense controls, queue synchronization, available direct memory and headset permissions all need console verification. Ghost-VR's full title environment is absent. A successful link does not establish that PS5 system services will accept the app.
 
 ## Reproduce
 
@@ -28,7 +30,7 @@ Use the four sibling checkouts above. For clean copies, apply the corresponding 
 
     sh gradlew :fabric:build --no-daemon
 
-The output is build/libs/vivecraft-26.3-1.3.19-fabric.jar. Test 01 bundles this mod at assets/java25/ports/vivecraft-psvr2.jar and loads it through fabric.addMods only for a Fabric 26.3 instance named PSVR2. It leaves any existing Vivecraft installation in control. Fresh test instances default to seated PS VR2 with VR off.
+The output is build/libs/vivecraft-26.3-1.3.19-fabric.jar. Test 02 bundles this mod at assets/java25/ports/vivecraft-psvr2.jar and loads it through fabric.addMods only for a Fabric 26.3 instance named PSVR2. It leaves any existing Vivecraft installation in control. Fresh test instances default to standing PS VR2 with VR off.
 
 From ProsperoCraft, run the following checks. The second requires LLVM clang, clang++, ld.lld and PS5_SDK pointing to the payload SDK root.
 
@@ -42,11 +44,11 @@ For the complete app, add the following options to the upstream client packaging
 
     --app-version 01.000.316 --psvr2 ../Ghost-VR --check-only
 
-This historical build path requires the exact 204 package and kit and a separately built runtime. Test 01 instead reuses the 316 release module image and matching native relink inputs, replacing the main object and rebuilding the Java startup classes. Keep this build separate from the published 316 release. The new switch compiles the headset backend and registers the bridge. Omit it for a flat build. The local test executable passed integrity inspection. Its unmodified control reproduced the upstream eboot.bin exactly, though intermediate symbols differed. Installation remains untested.
+This historical build path requires the exact 204 package and kit and a separately built runtime. Test 02 instead reuses the 316 release module image and matching native relink inputs, replacing the main object and rebuilding the Java startup classes. Keep this build separate from the published 316 release. The new switch compiles the headset backend and registers the bridge. Omit it for a flat build. The local test executable passed integrity inspection. Its unmodified control reproduced the upstream eboot.bin exactly, though intermediate symbols differed. Installation remains untested.
 
 ## Console validation order
 
-1. Use a fresh 26.3 Fabric instance named PSVR2 and a disposable world. Confirm ordinary flat startup first. Test 01 includes the modified mod. Do not add another copy.
-2. With Vulkan active and seated mode selected, verify missing-headset handling. Check the log for bridge lookup, tracker initialization, VR port and registration errors. An unsupported system configuration may prevent output.
+1. Use a fresh 26.3 Fabric instance named PSVR2 and a disposable world. Confirm ordinary flat startup first. Test 02 includes the modified mod. Do not add another copy.
+2. With Vulkan active and Standing selected, verify missing-headset handling. Check the log for bridge lookup, tracker initialization, VR port and registration errors. An unsupported system configuration may prevent output.
 3. With the headset ready, verify the menu in both eyes, correct eye order, vertical orientation, scale, yaw and positional tracking. Stop immediately if the picture freezes, diverges or moves incorrectly.
-4. Verify DualSense movement and interaction, pause and resume, tracking loss, VR off/on and clean exit. Measure missed frames and memory before raising resolution.
+4. Verify Sense poses, handedness, controls and seated DualSense fallback, pause and resume, tracking loss, VR off/on and clean exit. Measure missed frames and memory before raising resolution.
