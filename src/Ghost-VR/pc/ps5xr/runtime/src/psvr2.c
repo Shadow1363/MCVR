@@ -2125,7 +2125,12 @@ static int apply_mode(int mode)
     XRLOG("psvr2: output mode %d (0x%lx): configure 0x%08x, render config 0x%08x", mode,
           (unsigned long)vr, c1, c2);
     H.mode = mode;
+#ifdef PROSPERO_PSVR2
+    pc_vr_note("video.render.config", c2);
+    return c1 ? c1 : c2;
+#else
     return c1;
+#endif
 }
 
 /* After EnableVrMode the headset's link retrains (USB-C DP, HDCP) for about a
@@ -2134,7 +2139,7 @@ static int apply_mode(int mode)
  * title that sent its first frames 1 ms after EnableVrMode). Wait until the
  * VR port counts vblanks, at most 5 s. */
 int sceVideoOutGetVblankStatus(int handle, void *status);
-static void wait_display_live(void)
+static int wait_display_live(void)
 {
     uint64_t st[32] = {0};
     const uint64_t t0 = psvr2_now_us();
@@ -2153,6 +2158,7 @@ static void wait_display_live(void)
     XRLOG("psvr2: VR display live after %.0f ms (vblank rc 0x%08x count %lu -> %lu)",
           (double)(psvr2_now_us() - t0) / 1000.0, rc, (unsigned long)(first == UINT64_MAX ? 0 : first),
           (unsigned long)count);
+    return rc ? rc : first != UINT64_MAX && count >= first + 3 ? 0 : -1;
 }
 
 int psvr2_vblank(uint64_t *count, uint64_t *time_us)
@@ -2175,7 +2181,11 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
     mirror_apply(); /* before VR mode, as Horizon does */
     const uint64_t vr = mode == PSVR2_MODE_90 ? VR_MODE_90HZ : VR_MODE_120HZ;
     int rc = sceHmd2ReprojectionEnableVrMode(vr);
-    pc_vr_note("video.enable", rc);
+#ifdef PROSPERO_PSVR2
+    // A valid VideoOut handle alone can still be the cinema screen.
+    pc_vr_step(19, "video.enable", rc);
+    if (rc != 0) return -1;
+#endif
     H.vh = sceVideoOutOpen(0xff, 32, 0, NULL);
     pc_vr_step(16, "video.open", H.vh < 0 ? H.vh : 0);
     XRLOG("psvr2: EnableVrMode(0x%lx) -> 0x%08x, VR port 0x%08x", (unsigned long)vr, rc, H.vh);
@@ -2214,8 +2224,22 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
         return -1;
     }
     H.mode = PSVR2_MODE_90;
+#ifdef PROSPERO_PSVR2
+    rc = apply_mode(mode);
+    pc_vr_step(20, "video.configure", rc);
+    if (!rc) {
+        rc = wait_display_live();
+        pc_vr_step(21, "video.scanout", rc);
+    }
+    if (rc) {
+        H.active = 1; /* port and buffers are now owned */
+        psvr2_output_stop();
+        return -1;
+    }
+#else
     apply_mode(mode);
     wait_display_live();
+#endif
     H.last_display_us = H.last_begin_us = 0;
     H.npending = H.have_last = 0;
     H.pace_vb = H.pace_frames = 0;
