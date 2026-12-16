@@ -84,10 +84,10 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         start = last = worst = submitted = slow = 0;
         result = session.open(buffers, data, eye);
         pc_vr_result(result, data);
-    } else if (op == 1 || op == 4) {
+    } else if (op == 1 || op == 4 || op == 12) {
         result = session.begin(data, op == 4);
         static int previous=-1;
-        int mask = op == 1 ? 4 : (data[7] ? 1 : 0) | (data[18] ? 2 : 0);
+        int mask = op == 12 ? 5 : op == 1 ? 4 : (data[7] ? 1 : 0) | (data[18] ? 2 : 0);
         if (session.active && (session.frame==1 || (mask!=previous && session.frame%30==0))) {
             pc_vr_note("frame.sense", mask);
             previous=mask;

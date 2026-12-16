@@ -1235,9 +1235,11 @@ public class VRSettings {
         return data;
     }
 
-    /**
-     * loads the settings from the config file
-     */
+    /** The bundled console provider requires tracked input for menu navigation. */
+    public static boolean standingOnly() {
+        return Boolean.getBoolean("prosperocraft.psvr2");
+    }
+
     public void loadOptions() {
         Map<String, String> settings = loadSettingsFile();
 
@@ -1289,12 +1291,15 @@ public class VRSettings {
         }
 
         this.preservedSettingMap = settings;
+        // Initial resource reload saves these normalized settings back to the instance.
+        if (standingOnly()) this.seated = false;
     }
 
     /**
      * saves the current settings to disk
      */
     public synchronized void saveOptions() {
+        if (standingOnly()) this.seated = false;
         Map<String, String> data = new HashMap<>();
         saveOptions(data);
 
@@ -1469,6 +1474,10 @@ public class VRSettings {
      * @param newValue value to set
      */
     public void setOptionValue(VrOptions vrOption, @Nullable Object newValue) {
+        if (vrOption == VrOptions.PLAY_MODE_SEATED && standingOnly()) {
+            this.seated = false;
+            return;
+        }
         try {
             var mapping = this.fieldEnumMap.get(vrOption);
             if (mapping != null) {

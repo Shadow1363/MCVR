@@ -55,6 +55,7 @@ public final class PSVR2 extends NullVR {
 
     @Override
     public boolean init() {
+        if (VRSettings.standingOnly()) dh.vrSettings.seated = false;
         if (opened) return true;
         if (!(GraphicsHelper.INSTANCE instanceof VulkanHelper vk)) {
             initStatus = "PS VR2 requires Vulkan";
@@ -142,8 +143,9 @@ public final class PSVR2 extends NullVR {
     @Override
     public void poll(long frameIndex) {
         if (!opened) return;
+        if (VRSettings.standingOnly()) dh.vrSettings.seated = false;
         boolean sense = !dh.vrSettings.seated && !dh.viewOnly;
-        slot = call(sense ? 4 : 1, pose);
+        slot = call(sense ? 4 : (dh.viewOnly ? 12 : 1), pose);
         updateHands(sense && slot >= 0 && slot < 3);
         if (slot < 0) {
             stop(slot);
