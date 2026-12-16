@@ -18,6 +18,9 @@
 namespace ps5::log_share {
 struct Entry {const char *url,*path;};
 inline constexpr Entry files[]={
+#ifdef PROSPERO_PSVR2
+ {"/psvr2.log","/download0/psvr2.log"},
+#endif
  {"/build.txt","/download0/probe-build.txt"},
  {"/session.txt","/download0/probe-session.txt"},
  {"/previous-exception.txt","/download0/previous-probe-exception.txt"},
