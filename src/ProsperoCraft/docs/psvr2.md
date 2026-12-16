@@ -1,0 +1,52 @@
+# PS VR2 prototype for ProsperoCraft
+
+This is an experimental pair of local forks for Minecraft Java 26.3, Fabric and Java 25. The Fabric JAR alone cannot drive a headset on stock ProsperoCraft. No complete PS5 package or on-console test is available.
+
+## Source map
+
+| Checkout | Base | Role |
+| --- | --- | --- |
+| [ProsperoCraft](https://github.com/mateo-cogeanu/ProsperoCraft) | 4c65ac123fde8e09553fca636a0fa6258efbe191 | Starts the embedded JVM and registers native methods in ClientStartup25. The new optional callback owns one headset session. |
+| [VivecraftMod](https://github.com/Vivecraft/VivecraftMod) | 64ab33eb730962d7764000c49250c174742ffed6 | Supplies the stereo game passes, UI and camera transforms. The new provider reuses NullVR's seated input plumbing and eye targets, replacing simulated head poses and SteamVR submission. |
+| [Ghost-VR](https://theghostonline.dev/theghostonline/Ghost-VR) | 676174a94f62cd0e0cc505efd60c35e051ded1d6 | PS5XR's psvr2.c and core/gvr_stats.c provide the headset interface. Retain upstream GPL notices. No PC streaming or OpenXR server is used. |
+| [VIVR](https://github.com/thenayr/vivr) | 8ae6a3d95cfe92c7b1ecc2da70ddd59f87a7d452 | Reference for headset timing and reprojection in native/m3b3/vr.inc. Its title-specific loader and game patches are excluded. |
+
+## Frame path
+
+With VR disabled, choose **PS VR2 (ProsperoCraft)** under **VR Plugin**, select seated play and then enable VR. The mod resolves the system loader's ClientStartup25.psvr2 method. Operations 0, 1, 2 and 3 open, begin, submit and close. Open returns outward, inward, upper and lower FOV tangents and lens separation in metres. Begin returns a slot and seven floats (position in metres followed by quaternion XYZW). Slot 3 means tracking is unavailable. Negative results report failures.
+
+The provider uses the tracked device pose plus symmetric half-IPD eye offsets. It mirrors the horizontal projection tangents for the right eye. It copies two 1024-square RGBA8 Vulkan textures into one 2048 by 1024 output buffer, using three dedicated coherent mappings (24 MiB total). A queue idle wait protects submission and will need profiling. The headset receives the original predicted display time and device pose for reprojection. The requested mode is 60 rendered frames per second with 120 Hz output. Actual performance is unknown.
+
+The prototype relies on existing seated controls. Sense bindings, hand tracking, gaze, dynamic resolution and custom haptics are outside this build. Eye alignment, orientation, comfort, DualSense controls, queue synchronization, available direct memory and headset permissions all need console verification. Ghost-VR's full title environment is absent. A successful link does not establish that PS5 system services will accept the app.
+
+## Reproduce
+
+Use the four sibling checkouts above. For clean copies, apply the corresponding patch from the workspace with git apply inside each fork. Set JAVA_HOME to JDK 25 and put its bin directory on PATH. In VivecraftMod, these local.properties entries restrict Gradle to the Fabric target.
+
+    project.build.excludeForge=true
+    project.build.excludeNeoforge=true
+
+    sh gradlew :fabric:build --no-daemon
+
+The output is build/libs/vivecraft-26.3-1.3.19-fabric.jar. The prototype copy has a psvr2 filename suffix and retains mod ID vivecraft. Install only one copy.
+
+From ProsperoCraft, run the following checks. The second requires LLVM clang, clang++, ld.lld and PS5_SDK pointing to the payload SDK root.
+
+    sh tests/psvr2/run.sh
+    sh tests/psvr2/check-sdk.sh
+    python3 tools/package_client_121.py --help
+
+The mock test uses a real JVM with a simulated headset. It checks malformed buffers, failed output startup, asymmetric optics, timing, skipped passes, tracking loss, invalid poses, duplicate submission and teardown. The isolated SDK test uses host JDK header declarations for JNI and links against PS5 stubs. Both passed locally. The Fabric JAR passed an archive integrity and class presence check. No game was launched.
+
+For the complete app, add the following options to the upstream client packaging command, keeping its required runtime and artifact arguments.
+
+    --app-version 01.000.316 --psvr2 ../Ghost-VR --check-only
+
+The exact 204 baseline package and relink kit, matching [runtime workspace](https://github.com/mateo-cogeanu/ps5-java25-homebrew), compiled Java image and native build outputs are missing here. The packaging tool lists all required inputs and checks their pins. Keep this build separate from the published 316 release. The new switch compiles the headset backend and registers the bridge. Omit it for a flat build. The complete compile, conversion, signing and install remain pending.
+
+## Console validation order
+
+1. Use an isolated 26.3 Fabric instance and a disposable world. Confirm ordinary flat startup first. Install the modified mod in that instance's mods directory with VR initially off.
+2. With Vulkan active and seated mode selected, verify missing-headset handling. Check the log for bridge lookup, tracker initialization, VR port and registration errors. An unsupported system configuration may prevent output.
+3. With the headset ready, verify the menu in both eyes, correct eye order, vertical orientation, scale, yaw and positional tracking. Stop immediately if the picture freezes, diverges or moves incorrectly.
+4. Verify DualSense movement and interaction, pause and resume, tracking loss, VR off/on and clean exit. Measure missed frames and memory before raising resolution.

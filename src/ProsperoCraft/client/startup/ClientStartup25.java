@@ -8,6 +8,8 @@ import org.lwjgl.system.MemoryUtil;
 
 /** Invokes the original client entry point; no game class replacement/hooks. */
 public final class ClientStartup25 {
+ public static synchronized native int psvr2(int operation,float[] state,
+     java.nio.ByteBuffer a,java.nio.ByteBuffer b,java.nio.ByteBuffer c);
  public static native void checkpoint(String text);
  public static native void nativeSnapshot(long elapsedMillis,int phase);
  public static native boolean launcherMenu();

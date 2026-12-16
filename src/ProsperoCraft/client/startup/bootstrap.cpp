@@ -38,6 +38,9 @@ extern "C" int sceAudioOutOpen(int,int,int,unsigned,unsigned,unsigned);
 #include <pthread.h>
 #include <signal.h>
 #include "jni.h"
+#ifdef PROSPERO_PSVR2
+#include "../psvr2/bridge.hpp"
+#endif
 #include "native_trace.hpp"
 #include "shader_stage_budget.hpp"
 #include "input_present_trace.hpp"
@@ -674,6 +677,9 @@ void run_test(int i) {
    {const_cast<char *>("launcherMenu"),const_cast<char *>("()Z"),reinterpret_cast<void *>(&prospero_menu::menu)},
    {const_cast<char *>("cpuInformation"),const_cast<char *>("()[Ljava/lang/String;"),reinterpret_cast<void *>(&cpu_information)},
    {const_cast<char *>("cleanSystemExit"),const_cast<char *>("(Z)Z"),reinterpret_cast<void *>(&clean_system_exit)}
+#ifdef PROSPERO_PSVR2
+   ,{const_cast<char *>("psvr2"),const_cast<char *>("(I[FLjava/nio/ByteBuffer;Ljava/nio/ByteBuffer;Ljava/nio/ByteBuffer;)I"),reinterpret_cast<void *>(&prospero_vr::dispatch)}
+#endif
 #ifdef PROSPERO_LIBRARY_PROGRESS
    ,{const_cast<char *>("libraryProgress"),const_cast<char *>("(Ljava/lang/String;JJ)Z"),reinterpret_cast<void *>(&prospero_menu::library_progress)}
 #endif

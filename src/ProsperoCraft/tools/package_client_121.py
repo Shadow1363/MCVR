@@ -148,7 +148,16 @@ def main():
     parser.add_argument('--work-dir', type=Path, required=True)
     parser.add_argument('--app-version', choices=APP_VERSIONS, default=APP_VERSIONS[-1])
     parser.add_argument('--check-only', action='store_true', help='Compile/link/convert without signing or a candidate ZIP')
+    parser.add_argument('--psvr2', type=Path, help='Experimental local build with Ghost-VR source checkout')
     args = parser.parse_args()
+    if args.psvr2:
+        if args.app_version != '01.000.316':
+            parser.error('PS VR2 requires the 316 source baseline')
+        ghost = args.psvr2.resolve()
+        revision = subprocess.check_output(['git', '-C', str(ghost), 'rev-parse', 'HEAD'], text=True).strip()
+        if revision != '676174a94f62cd0e0cc505efd60c35e051ded1d6':
+            parser.error('Unexpected Ghost-VR revision')
+        xr = ghost / 'pc/ps5xr/runtime/src'
     if sha(args.tinyfd_jar) != TINYFD_SHA256:
         raise ValueError('Wrong publisher TinyFD 3.4.1 artifact')
     app_version = args.app_version
@@ -204,6 +213,9 @@ def main():
                                           lambda match: match[1] or '', text, flags=re.M | re.S)
                     if count != 5:
                         raise ValueError('Expected five dedicated hosting bootstrap blocks')
+                    text, count = re.subn(r'^#ifdef PROSPERO_PSVR2\n[^\n]+\n#endif\n', '', text, flags=re.M)
+                    if count != 2:
+                        raise ValueError('Expected two single-line VR bootstrap additions')
                     body = text.encode()
                 if hashlib.sha256(body).hexdigest() != sha(original):
                     raise ValueError('204 native bootstrap/policy changed beyond explicit overrides: ' + str(current))
@@ -459,6 +471,8 @@ def main():
              '-isystem', str(sdk / 'target/include/c++/v1'), '-isystem', str(sdk / 'target/include'),
              '-march=x86-64', '-mno-avx', '-mno-avx2', '-mno-fma', '-O2', '-fno-stack-protector',
              '-fno-plt', '-femulated-tls', '-ffunction-sections', '-fdata-sections']
+    if args.psvr2:
+        flags.extend(['-DPROSPERO_PSVR2=1', '-I' + str(xr)])
     main_obj = work / ('main'+candidate+'.o')
     gc_flags = ['-DPROSPERO_ZGC_SINGLE_OLD_WORKER=1'] if candidate in ('249', '250', '251', '252', '253', '254', '255', '256', '257', '258', '259', '260', '261', '262', '263', '264', '265', '266', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '288', '289', '290', '291', '292', '293', '294', '295', '296', '297', '298', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '310', '311', '312', '313', '314', '315', '316') else []
     if candidate in ('292', '293', '294', '295', '296', '297', '298', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '310', '311', '312', '313', '314', '315', '316'):
@@ -530,6 +544,14 @@ def main():
         else:
             link.append(item)
     link.append(str(storage_fault))
+    if args.psvr2:
+        for source in (xr / 'psvr2.c', ghost / 'core/gvr_stats.c', ROOT / 'client/psvr2/log.c'):
+            obj = work / ('vr-' + source.stem + '.o')
+            subprocess.run([str(llvm / 'clang'), *flags, '-std=gnu11', '-I' + str(ghost / 'core'),
+                            '-c', str(source), '-o', str(obj)], check=True)
+            link.append(str(obj))
+        link.extend(['-L' + str(sdk / 'target/lib'), '-lSceSysmodule', '-lSceVideoOut',
+                     '-lSceUserService', '-lScePad'])
     if candidate in ('300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '310', '311', '312', '313', '314', '315', '316'):
         legacy_upload = work / 'legacy-buffer-upload.o'
         subprocess.run([str(llvm / 'clang'), *flags, '-std=c11', '-Wall', '-Wextra', '-Werror',
