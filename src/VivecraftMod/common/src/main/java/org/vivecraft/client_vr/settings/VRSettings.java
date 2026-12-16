@@ -243,7 +243,8 @@ public class VRSettings {
     public int version = UNKNOWN_VERSION;
 
     @SettingField(VrOptions.VR_PLUGIN)
-    public VRProvider stereoProviderPluginID = VRProvider.OPENVR;
+    public VRProvider stereoProviderPluginID = Boolean.getBoolean("prosperocraft.psvr2")
+        ? VRProvider.PSVR2 : VRProvider.OPENVR;
     public boolean storeDebugAim = false;
     @SettingField
     public int smoothRunTickCount = 20;
@@ -385,7 +386,7 @@ public class VRSettings {
     public int vrTeleportHorizLimit = 16;
 
     @SettingField(VrOptions.PLAY_MODE_SEATED)
-    public boolean seated = false;
+    public boolean seated = Boolean.getBoolean("prosperocraft.psvr2");
     @SettingField(value = VrOptions.SEATED_HMD, config = "seatedhmd")
     public boolean seatedUseHMD = false;
     @SettingField
