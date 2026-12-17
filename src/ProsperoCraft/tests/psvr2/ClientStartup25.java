@@ -72,6 +72,11 @@ public class ClientStartup25 {
         assert psvr2(13,new float[5],null,null,null)==0 && effectState()==0;
         assert call(4) == 0 && data[7]==0 && data[15]==0 && data[18]==1;
         assert call(16)==-1;
+        assert call(19)==-8;
+        float[] stats = {1,16000,20000,21,55,60,1500,110,150,300};
+        assert psvr2(19,stats,null,null,null)==0;
+        stats[0] = Float.NaN;
+        assert psvr2(19,stats,null,null,null)==-8;
         float[] pulse = {.4f,.1f};
         assert psvr2(5,pulse,null,null,null)==-1;
         assert psvr2(6,new float[]{1,Float.NaN},null,null,null)==-8;

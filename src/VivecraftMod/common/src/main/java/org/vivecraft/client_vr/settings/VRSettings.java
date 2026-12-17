@@ -138,6 +138,8 @@ public class VRSettings {
 
     @SettingField(VrOptions.PSVR_EYE)
     public EyeProfile psEye = EyeProfile.BALANCED;
+    @SettingField(VrOptions.PSVR_BATCH)
+    public boolean psBatch = false;
     @SettingField(VrOptions.PSVR_INVENTORY)
     public boolean psSwapInventory = false;
     @SettingField(VrOptions.PSVR_REACH)
@@ -1645,6 +1647,7 @@ public class VRSettings {
         PSVR_THUNDER(0f, 100f, 10f, 0),
         PSVR_WATER(0f, 100f, 10f, 0),
         PSVR_EYE,
+        PSVR_BATCH(OptionType.BOOLEAN),
         PSVR_INVENTORY(OptionType.BOOLEAN),
         PSVR_REACH(4f, 12f, 1f, 0),
         PSVR_PITCH(0f, 60f, 1f, 0),

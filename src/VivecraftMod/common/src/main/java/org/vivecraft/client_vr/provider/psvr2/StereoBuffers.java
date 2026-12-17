@@ -66,7 +66,16 @@ final class StereoBuffers {
         }
     }
 
-    void copy(int slot, GpuTexture left, GpuTexture right) {
+    long recordNs, submitNs, idleNs;
+
+    void copy(int slot, GpuTexture left, GpuTexture right, boolean batch) {
+        if (slot < 0 || slot >= buffer.length || mapped[slot] == null ||
+            left.getWidth(0) != eye || left.getHeight(0) != eye ||
+            right.getWidth(0) != eye || right.getHeight(0) != eye)
+            throw new IllegalStateException("Invalid PS VR2 stereo target");
+        long start = System.nanoTime();
+        if (!batch) RenderSystem.getDevice().createCommandEncoder().submit();
+        long recording = System.nanoTime();
         var backend = helper.getVulkanDevice();
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkCommandBuffer cmd = backend.createCommandEncoder().allocateAndBeginTransientCommandBuffer();
@@ -79,8 +88,6 @@ final class StereoBuffers {
             region.imageExtent().set(eye, eye, 1);
             for (int i = 0; i < 2; ++i) {
                 GpuTexture image = i == 0 ? left : right;
-                if (image.getWidth(0) != eye || image.getHeight(0) != eye)
-                    throw new IllegalStateException("Unexpected PS VR2 eye dimensions");
                 region.bufferOffset((long) i * eye * 4);
                 vkCmdCopyImageToBuffer(cmd, helper.getTextureHandle(image), VK_IMAGE_LAYOUT_GENERAL,
                     buffer[slot], region);
@@ -89,10 +96,17 @@ final class StereoBuffers {
             vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
                 0, barrier, null, null);
             check(vkEndCommandBuffer(cmd));
+            // In 26.3 execute ends the shared encoder's current command buffer
+            // before appending this copy. Both barriers still apply in batch mode.
             backend.createCommandEncoder().execute(cmd);
+            long recorded = System.nanoTime();
             RenderSystem.getDevice().createCommandEncoder().submit();
-            // Conservative first implementation. Profile before switching to per-slot fences.
+            long waiting = System.nanoTime();
+            // Hmd2 must never consume a slot while the GPU is writing to it.
             check(vkQueueWaitIdle(backend.graphicsQueue().vkQueue()));
+            idleNs = System.nanoTime() - waiting;
+            recordNs = recorded - recording;
+            submitNs = (recording - start) + (waiting - recorded);
         }
     }
 

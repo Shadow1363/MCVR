@@ -18,7 +18,8 @@ public final class GuiPSVRSettings extends GuiVROptionsBase {
         }, true);
         super.init(new VROptionLayout[]{
             new VROptionLayout(GuiPSFeedback.class, VROptionLayout.Position.POS_LEFT, 4f, true,
-                "vivecraft.options.screen.psfeedback.button")
+                "vivecraft.options.screen.psfeedback.button"),
+            new VROptionLayout(VrOptions.PSVR_BATCH, VROptionLayout.Position.POS_RIGHT, 4f, true, null)
         }, false);
         super.addDefaultButtons();
     }

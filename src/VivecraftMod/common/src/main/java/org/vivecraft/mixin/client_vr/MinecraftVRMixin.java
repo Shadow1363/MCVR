@@ -375,12 +375,15 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
         GpuSurface instance, CommandEncoder commandEncoder, GpuTextureView textureView, Operation<Void> original)
     {
         if (VRState.VR_RUNNING) {
+            long mirrorStart = System.nanoTime();
             Profiler.get().popPush("vrMirror");
             RenderPassManager.setMirrorRenderPass();
             ShaderHelper.drawMirror();
             GraphicsHelper.INSTANCE.checkError("post-mirror");
             original.call(instance, commandEncoder, this.gameRenderer.mainRenderTarget.getColorTextureView());
             RenderPassManager.setGUIRenderPass();
+            if (ClientDataHolderVR.getInstance().vr instanceof org.vivecraft.client_vr.provider.psvr2.PSVR2 ps)
+                ps.recordMirror(System.nanoTime() - mirrorStart);
         } else {
             if (VRState.VR_ENABLED && !VRState.VR_INITIALIZED) {
                 // show message that the game is connecting to the vr runtime

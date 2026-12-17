@@ -39,6 +39,9 @@ public final class PSVR2 extends NullVR {
     private StereoBuffers output;
     private boolean opened;
     private int slot = -1;
+    private final FrameStats timings = new FrameStats();
+
+    public void recordMirror(long ns) { timings.mirror(ns); }
 
     public final SenseEffects effects;
     private boolean effectsActive;
@@ -74,6 +77,7 @@ public final class PSVR2 extends NullVR {
             initStatus = "Requires a PS VR2 build of MCVR";
             return false;
         }
+        timings.reset();
         output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
         try {
             output.allocate();
@@ -362,10 +366,14 @@ public final class PSVR2 extends NullVR {
                 if (slot < 0 || slot >= 3) return;
                 int target = slot;
                 slot = -1;
-                RenderSystem.getDevice().createCommandEncoder().submit();
-                output.copy(target, framebufferEye[0].getColorTexture(), framebufferEye[1].getColorTexture());
+                boolean batch = dh.vrSettings.psBatch;
+                output.copy(target, framebufferEye[0].getColorTexture(), framebufferEye[1].getColorTexture(), batch);
+                long before = System.nanoTime();
                 int status = call(2, pose);
-                if (status != 0) stop(status);
+                long now = System.nanoTime();
+                if (status != 0) { stop(status); return; }
+                float[] report = timings.frame(batch, now, output.recordNs, output.submitNs, output.idleNs, now - before);
+                if (report != null) call(19, report);
             }
         };
     }

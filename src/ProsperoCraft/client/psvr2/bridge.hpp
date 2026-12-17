@@ -8,6 +8,7 @@
 extern "C" void pc_vr_note(const char*,int);
 
 extern "C" void pc_vr_begin();
+extern "C" void pc_vr_timings(const float*);
 extern "C" void pc_vr_result(int,float*);
 namespace prospero_vr {
 // ClientStartup25 serializes calls. The provider owns the mappings through close.
@@ -48,6 +49,16 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
               (cmd[4] == 0 || cmd[4] == 1))) return -8;
         if (!session.tracked[0] || !session.tracked[1] || !cmd[4]) cmd[3] = cmd[4] = 0;
         effects.update(cmd);
+        return 0;
+    }
+    if (op == 19) {
+        if (!session.active) return -1;
+        if (!values || env->GetArrayLength(values) != 10) return -8;
+        float stats[10];
+        env->GetFloatArrayRegion(values, 0, 10, stats);
+        for (float v : stats) if (!(v >= 0 && v <= 60000000)) return -8;
+        if (stats[0] > 1 || stats[3] > 300) return -8;
+        pc_vr_timings(stats);
         return 0;
     }
     if (op == 2) {

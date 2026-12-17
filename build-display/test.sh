@@ -11,3 +11,5 @@ PS5_SDK="$PWD/inputs/ps5-payload-sdk" sh ProsperoCraft/tests/psvr2/check-sdk.sh
 mod=$(echo VivecraftMod/build/libs/*fabric.jar)
 javac -cp "$mod" -d "$w/test" VivecraftMod/tests/psvr2/SenseHandTest.java
 java -ea -cp "$w/test:$mod" org.vivecraft.client_vr.provider.psvr2.SenseHandTest
+javac -cp "$mod" -d "$w/test" VivecraftMod/tests/psvr2/FrameStatsTest.java
+java -ea -cp "$w/test:$mod" org.vivecraft.client_vr.provider.psvr2.FrameStatsTest

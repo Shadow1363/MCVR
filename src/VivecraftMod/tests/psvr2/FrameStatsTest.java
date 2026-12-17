@@ -1,0 +1,24 @@
+package org.vivecraft.client_vr.provider.psvr2;
+
+public class FrameStatsTest {
+    public static void main(String[] args) {
+        FrameStats stats = new FrameStats();
+        long t = 1;
+        for (int i=0;i<101;i++) assert stats.frame(false,t+=90_000_000L,0,0,0,0)==null;
+        assert stats.frame(true,t+=10_000_000L,0,0,0,0)==null;
+        for (int i=1;i<=300;i++) {
+            stats.mirror(77_000);
+            t += i<=280 ? 16_000_000L : 21_000_000L;
+            float[] result=stats.frame(true,t,40_000,50_000,60_000,70_000);
+            if (i<300) assert result==null;
+            else assert java.util.Arrays.equals(result,new float[]{1,16000,21000,20,40,50,60,70,77,300});
+        }
+        for(int i=1;i<=300;i++) {
+            float[] result=stats.frame(true,t+=16_666_667L,0,0,0,0);
+            if(i==300) assert result[3]==0 && result[8]==0 && result[9]==0;
+        }
+        stats.reset();
+        assert stats.frame(false,t,0,0,0,0)==null;
+        System.out.println("PASS timing boundaries, percentiles, mode changes and mirror counts");
+    }
+}

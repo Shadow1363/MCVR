@@ -13,9 +13,8 @@ static uint32_t firmware;
 typedef struct { uint64_t size; char text[0x1c]; uint32_t version; } pc_sw_version;
 extern int sceKernelGetSystemSwVersion(pc_sw_version *);
 
-static void record(const char *name, int step, int value) {
-    char line[160], path[256];
-    snprintf(line,sizeof line,"PSVR2 T18 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
+static void append_log(const char *line) {
+    char path[256];
     fputs(line,stderr);
     const char *root=getenv("PROSPERO_DIAGNOSTIC_ROOT");
     if (!root || !*root) return;
@@ -25,6 +24,26 @@ static void record(const char *name, int step, int value) {
     const char *mode=stat(path,&info)==0 && info.st_size>65536 ? "w" : "a";
     FILE *file=fopen(path,mode);
     if (file) { fputs(line,file); fclose(file); }
+}
+static void record(const char *name, int step, int value) {
+    char line[160];
+    snprintf(line,sizeof line,"PSVR2 T19 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
+    append_log(line);
+}
+// Write each 300-frame summary together to avoid repeated file opens.
+void pc_vr_timings(const float *values) {
+    static const char *keys[] = {"batch","p50.us","p95.us","over16ms67",
+        "record.us","queueSubmit.us","idle.us","hmd.us","mirror.us","mirrors"};
+    char lines[1024];
+    size_t used = 0;
+    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
+        unsigned value = (unsigned)values[i];
+        int n = snprintf(lines+used,sizeof(lines)-used,
+            "PSVR2 T19 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
+        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
+        used += (size_t)n;
+    }
+    append_log(lines);
 }
 void pc_vr_note(const char *name,int value) {
     if (!strcmp(name,"direct.memory.error")) allocation_rc=value;

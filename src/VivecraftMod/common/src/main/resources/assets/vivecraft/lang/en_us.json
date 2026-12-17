@@ -32,6 +32,8 @@
   "vivecraft.options.psfixed": "Fixed foveation: N/A",
   "vivecraft.options.psdynamic": "Gaze foveation: N/A",
   "vivecraft.options.screen.psvr": "PS VR2 & Sense",
+  "vivecraft.options.PSVR_BATCH": "Batch eye copies",
+  "vivecraft.options.PSVR_BATCH.tooltip": "Experimental. Send eye rendering and copies together. Applies immediately. Turn off for the original v0.3.1 submission path.",
   "vivecraft.options.PSVR_EYE": "Eye size",
   "vivecraft.options.PSVR_EYE.tooltip": "Applies on next VR start. Keep Resolution at its default to compare. Choose 1024 for the original beta quality.",
   "vivecraft.options.PSVR_INVENTORY": "Swap Square / Triangle",
