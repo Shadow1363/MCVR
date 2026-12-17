@@ -5,12 +5,12 @@
   <p><a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v0.3 · Download for PS5](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/download/v0.3/PPSA73642.zip)** — [Test 17 checklist](PSVR2-test-17/README.md) · [SHA-256](PSVR2-test-17/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.3.1 · Download for PS5](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/download/v0.3.1/PPSA73642.zip)** — [Test 18 checklist](PSVR2-test-18/README.md) · [SHA-256](PSVR2-test-18/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
 MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods and support.
 
 > [!IMPORTANT]
-> Test 17 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.3) for this build.
+> Test 18 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.3.1) for this build.
 
 ## First launch
 

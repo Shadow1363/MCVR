@@ -8,3 +8,4 @@ their own applicable licenses, exceptions and notices. See src/Ghost-VR/LICENSE,
 src/VivecraftMod/LICENSE.md and the original runtime source pinned in sources.json.
 The package also carries the upstream runtime and third-party license files.
 See CREDITS.md for component and artwork credits. On 2026-12-17 MCVR added explicit Fabric PSVR2 profiles and an instance icon.
+On 2026-12-17 MCVR v0.3.1 excluded desktop treadmill libraries and OpenVR native packages from the PS5 Vivecraft build.

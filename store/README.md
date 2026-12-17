@@ -1,13 +1,13 @@
 # ProsperoStore preparation
 
-**Private preparation only.** The [listing](apps/PPSA73642.json) points to a future v0.3 release. No listing, reservation, release or catalog pull request has been published. Test the [separate install](../PSVR2-test-17/README.md) on PS5 before approving a release.
+The [listing](apps/PPSA73642.json) targets v0.3.1. Verify installation on PS5 before catalog submission.
 
 | Field | Candidate |
 | --- | --- |
 | Name | MCVR |
 | Title ID | PPSA73642 |
-| contentVersion | 00.003.017 |
-| Proposed tag | v0.3 |
+| contentVersion | 00.003.018 |
+| Release tag | v0.3.1 |
 | Release asset | PPSA73642.zip |
 | Catalog section | Games / PC ports |
 
@@ -19,7 +19,7 @@ From the project root, after packaging, run the following. The last command expe
 
 ```sh
 python3 store/prepare.py
-(cd PSVR2-test-17 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-18 && shasum -a 256 -c SHA256SUMS)
 (cd build-display/catalog && python3 -m catalog check --apps-dir ../../store/apps)
 ```
 

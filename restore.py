@@ -15,7 +15,7 @@ if sys.argv[1:] and not verify:
 
 for name, info in sources.items():
     project = root / name
-    patch = root / 'PSVR2-test-17' / (name + '.patch')
+    patch = root / 'PSVR2-test-18' / (name + '.patch')
     def git(*args, env=None):
         return subprocess.check_output(['git', '-C', project, *args], env=env, text=True).strip()
 

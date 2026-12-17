@@ -6,9 +6,9 @@
   "description": "Play Minecraft Java in native PS VR2 stereo with Sense motion controls, Vivecraft and Ghost-VR. Requires Minecraft Java ownership.",
   "license": "GPL-3.0-or-later",
   "author": "Shadow1363",
-  "version": "v0.3",
+  "version": "v0.3.1",
   "source_repo": "https://github.com/Shadow1363/ProsperoCraft-PSVR2",
-  "artifact_url": "https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/download/v0.3/PPSA73642.zip",
-  "sha256": "a84ee0e0bac0a7ed14bc7b723f211659f938ad8160aab01a8ad3b0ad1cbaa042",
-  "icon_url": "https://raw.githubusercontent.com/Shadow1363/ProsperoCraft-PSVR2/v0.3/sce_sys/icon0.png"
+  "artifact_url": "https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/download/v0.3.1/PPSA73642.zip",
+  "sha256": "a4253986e9fa8924c5673dd9d5ca253a7b3f784a6409f93a1dd95cb39479cb4d",
+  "icon_url": "https://raw.githubusercontent.com/Shadow1363/ProsperoCraft-PSVR2/v0.3.1/sce_sys/icon0.png"
 }

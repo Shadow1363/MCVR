@@ -15,7 +15,7 @@ extern int sceKernelGetSystemSwVersion(pc_sw_version *);
 
 static void record(const char *name, int step, int value) {
     char line[160], path[256];
-    snprintf(line,sizeof line,"PSVR2 T17 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
+    snprintf(line,sizeof line,"PSVR2 T18 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
     fputs(line,stderr);
     const char *root=getenv("PROSPERO_DIAGNOSTIC_ROOT");
     if (!root || !*root) return;
