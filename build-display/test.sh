@@ -13,3 +13,6 @@ javac -cp "$mod" -d "$w/test" VivecraftMod/tests/psvr2/SenseHandTest.java
 java -ea -cp "$w/test:$mod" org.vivecraft.client_vr.provider.psvr2.SenseHandTest
 javac -cp "$mod" -d "$w/test" VivecraftMod/tests/psvr2/FrameStatsTest.java
 java -ea -cp "$w/test:$mod" org.vivecraft.client_vr.provider.psvr2.FrameStatsTest
+c++ -std=c++20 -Wall -Wextra -Werror ProsperoCraft/tests/psvr2/heap.cpp -o "$w/test/heap"
+javac -cp "$w/classes" -d "$w/test" ProsperoCraft/tests/psvr2/HeapTest.java
+java -ea -cp "$w/test:$w/classes" HeapTest "$PWD/$w/test/heap"

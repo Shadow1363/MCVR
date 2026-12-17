@@ -34,6 +34,8 @@ The [Test 15 candidate](../history/PSVR2-test-15/README.md) introduces MCVR bran
 
 ## v0.4 • Frame pacing and optimization
 
+[Test 20](../PSVR2-test-20/README.md) adds launcher memory presets and heap samples. Keep 3 GB as the default until hardware comparisons establish memory headroom and frame pacing effects.
+
 [Test 19](../PSVR2-test-19/README.md) adds optional batched eye copies and CPU timing for queue idle, copy recording, submissions and TV mirror setup. Compare both modes on hardware before choosing a default.
 
 Test per-slot fences with explicit image lifetime checks. Explore dynamic internal resolution with hysteresis, mild sharpening and native 90 Hz only after measuring headroom. Preserve a fixed-size fallback.

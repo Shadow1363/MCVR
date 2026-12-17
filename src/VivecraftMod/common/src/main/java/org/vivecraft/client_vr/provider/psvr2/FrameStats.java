@@ -6,7 +6,7 @@ import java.util.Arrays;
 final class FrameStats {
     private static final int WINDOW = 300;
     private final int[] intervals = new int[WINDOW];
-    private final float[] report = new float[10];
+    private final float[] report = new float[13];
     private long last, copy, submit, idle, headset, mirror;
     private int count, late, mirrors;
     private boolean batched;
@@ -48,6 +48,11 @@ final class FrameStats {
         report[7] = headset / (WINDOW * 1000L);
         report[8] = mirrors == 0 ? 0 : mirror / (mirrors * 1000L);
         report[9] = mirrors;
+        Runtime runtime = Runtime.getRuntime();
+        long committed = runtime.totalMemory();
+        report[10] = Math.max(0L, committed - runtime.freeMemory()) >> 20;
+        report[11] = committed >> 20;
+        report[12] = runtime.maxMemory() >> 20;
         reset();
         last = now;
         return report;

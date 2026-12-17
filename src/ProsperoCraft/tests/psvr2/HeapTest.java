@@ -1,0 +1,58 @@
+import java.nio.file.*;
+import java.util.Arrays;
+
+public class HeapTest {
+    public static void main(String[] args) throws Exception {
+        Path root=Files.createTempDirectory("mcvr-memory-test");
+        try {
+            if (args.length==1) {
+                run(root, args[0], "3", "4");
+                run(root, args[0], "4", "4");
+                run(root, args[0], "4", "5");
+                run(root, args[0], "5", "5");
+                // Consume the setting but never enter Java, as in an interrupted startup.
+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=5");
+                run(root, args[0], "recovered", "3");
+                run(root, args[0], "3", "3");
+                Files.writeString(root.resolve("mcvr-heap.cfg"),"5 -XX:bad");
+                run(root, args[0], "recovered", "3");
+                System.out.println("PASS memory selection, Java 25 limits, persistence, interruption and invalid config");
+            } else {
+                Path dir=Path.of(args[0]);
+                String status=System.getProperty("mcvr.heap");
+                assert status.equals(args[1]);
+                int active=status.equals("recovered")?3:Integer.parseInt(status);
+                long max=Runtime.getRuntime().maxMemory();
+                assert max==((long)active<<30):max;
+                var heap=new ProsperoHeap(dir,status,max);
+                assert heap.selected==active-3;
+                if (status.equals("recovered")) assert heap.detail().contains("Restored");
+                int next=Integer.parseInt(args[2]);
+                heap.save(next-3);
+                assert heap.selected==next-3;
+                assert heap.detail().contains("Close and reopen")== (next!=active);
+                assert Files.exists(dir.resolve("mcvr-heap.cfg"))==(next!=3);
+                try {heap.save(3);throw new AssertionError();} catch(java.io.IOException ok) {}
+            }
+        } finally {
+            try(var files=Files.list(root)){for(var file:files.toList()) Files.delete(file);}
+            Files.delete(root);
+        }
+    }
+
+    static String[] flags(Path root,String binary)throws Exception {
+        var helper=new ProcessBuilder(binary).directory(root.toFile()).start();
+        String[] options=new String(helper.getInputStream().readAllBytes()).trim().split(" ");
+        assert helper.waitFor()==0 && options.length==3;
+        return options;
+    }
+    static void run(Path root,String binary,String expected,String next)throws Exception {
+        String[] options=flags(root,binary);
+        String soft=switch(expected){case "4"->"3072";case "5"->"4096";default->"2304";};
+        assert options[1].equals("-XX:SoftMaxHeapSize="+soft+"m"):Arrays.toString(options);
+        var java=new ProcessBuilder(System.getProperty("java.home")+"/bin/java","-ea","-Xms128m","-XX:+UseZGC",
+            options[0],options[1],options[2],"-cp",System.getProperty("java.class.path"),"HeapTest",
+            root.toString(),expected,next).inheritIO().start();
+        assert java.waitFor()==0;
+    }
+}

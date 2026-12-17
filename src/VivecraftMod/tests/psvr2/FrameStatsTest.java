@@ -11,7 +11,11 @@ public class FrameStatsTest {
             t += i<=280 ? 16_000_000L : 21_000_000L;
             float[] result=stats.frame(true,t,40_000,50_000,60_000,70_000);
             if (i<300) assert result==null;
-            else assert java.util.Arrays.equals(result,new float[]{1,16000,21000,20,40,50,60,70,77,300});
+            else {
+                assert java.util.Arrays.equals(java.util.Arrays.copyOf(result,10),new float[]{1,16000,21000,20,40,50,60,70,77,300});
+                assert result.length==13 && result[10]>=0 && result[10]<=result[11] && result[11]<=result[12];
+                assert result[12]==(Runtime.getRuntime().maxMemory()>>20);
+            }
         }
         for(int i=1;i<=300;i++) {
             float[] result=stats.frame(true,t+=16_666_667L,0,0,0,0);

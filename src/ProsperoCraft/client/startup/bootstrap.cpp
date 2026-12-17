@@ -1,3 +1,6 @@
+#ifdef PROSPERO_PSVR2
+#include "../launcher/mcvr_heap.hpp"
+#endif
 #ifndef PROSPERO_CLIENT_FIXTURE_TITLE
 #define PROSPERO_CLIENT_FIXTURE_TITLE "Minecraft Original Client Startup"
 #endif
@@ -471,6 +474,13 @@ void run_test(int i) {
 #endif
   log_stage("Runtime ENTER/DONE checkpoint sampling enabled: 1 in 4096");
   log_stage("Core image opened and JIMAGE header verified");
+#ifdef PROSPERO_PSVR2
+  auto heap_profile = mcvr_heap::begin(PROSPERO_REPORT_PATH("mcvr-heap.cfg"),
+                                       PROSPERO_REPORT_PATH("mcvr-heap.boot"));
+  log_stage(heap_profile.maximum);
+  log_stage(heap_profile.target);
+  log_stage(heap_profile.status);
+#endif
   JavaVMOption options[]={
 #ifdef PROSPERO_FINAL_SDL_EXIT
    {const_cast<char *>("-Dps5.finalSdlExitCleanup=true"),nullptr},
@@ -516,7 +526,11 @@ void run_test(int i) {
 #endif
    {const_cast<char *>("-Djava.awt.headless=true"),nullptr},
    {const_cast<char *>("-Xms128m"),nullptr},
-#ifdef PROSPERO_LARGE_MOD_HEAP
+#ifdef PROSPERO_PSVR2
+   {const_cast<char *>(heap_profile.maximum),nullptr},
+   {const_cast<char *>(heap_profile.target),nullptr},
+   {const_cast<char *>(heap_profile.status),nullptr},
+#elif defined(PROSPERO_LARGE_MOD_HEAP)
    // Grow only on demand; retain the existing ZGC target for ordinary workloads.
    {const_cast<char *>("-Xmx3072m"),nullptr},
 #ifdef PROSPERO_MOD_MEMORY_PRESSURE
@@ -628,7 +642,7 @@ void run_test(int i) {
   if(startup_log) {std::fprintf(startup_log,"JNI_CreateJavaVM returned %d\n",rc);std::fflush(startup_log);}
   if(rc==JNI_OK && (!java_vm||!java_env)) rc=-1302;
   if(rc!=JNI_OK) {java_vm=nullptr;java_env=nullptr;skip_vm_dependents();read_previous_log();}
-  result(i,rc,"Real JNI_CreateJavaVM, guarded C1 level1, 512 MiB max heap; uncompressed oops/direct fallback");
+  result(i,rc,"Real JNI_CreateJavaVM, configured Java heap, uncompressed oops/direct fallback");
  } else if(!java_vm||!java_env) {
   result(i,-1303,"Create the VM first; relaunch to retry");
  } else if(i>=2 && i<=3) {

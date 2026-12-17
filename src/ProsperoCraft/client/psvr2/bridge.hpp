@@ -53,9 +53,9 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     }
     if (op == 19) {
         if (!session.active) return -1;
-        if (!values || env->GetArrayLength(values) != 10) return -8;
-        float stats[10];
-        env->GetFloatArrayRegion(values, 0, 10, stats);
+        if (!values || env->GetArrayLength(values) != 13) return -8;
+        float stats[13];
+        env->GetFloatArrayRegion(values, 0, 13, stats);
         for (float v : stats) if (!(v >= 0 && v <= 60000000)) return -8;
         if (stats[0] > 1 || stats[3] > 300) return -8;
         pc_vr_timings(stats);
