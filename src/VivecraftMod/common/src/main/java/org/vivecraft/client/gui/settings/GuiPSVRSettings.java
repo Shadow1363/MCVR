@@ -9,7 +9,9 @@ public final class GuiPSVRSettings extends GuiVROptionsBase {
     public GuiPSVRSettings(Screen previous) { super(previous); }
 
     @Override public void init() {
-        this.vrTitle = "vivecraft.options.screen.psvr";
+        int rate = org.vivecraft.client_vr.ClientDataHolderVR.getInstance().vr instanceof
+            org.vivecraft.client_vr.provider.psvr2.PSVR2 ps ? ps.activeRate() : 0;
+        this.vrTitle = "vivecraft.options.screen.psvr." + rate;
         super.init(new VrOptions[]{
             VrOptions.PSVR_EYE, VrOptions.PSVR_INVENTORY,
             VrOptions.PSVR_REACH, VrOptions.HUD_WRIST_OFFSET,
@@ -21,7 +23,8 @@ public final class GuiPSVRSettings extends GuiVROptionsBase {
                 "vivecraft.options.screen.psfeedback.button"),
             new VROptionLayout(VrOptions.PSVR_BATCH, VROptionLayout.Position.POS_RIGHT, 4f, true, null),
             new VROptionLayout(VrOptions.PSVR_NEXT90, VROptionLayout.Position.POS_LEFT, 5f, true, null),
-            new VROptionLayout(VrOptions.PSVR_GPU, VROptionLayout.Position.POS_RIGHT, 5f, true, null)
+            new VROptionLayout(VrOptions.PSVR_GPU, VROptionLayout.Position.POS_RIGHT, 5f, true, null),
+            new VROptionLayout(VrOptions.PSVR_SLOW_TV, VROptionLayout.Position.POS_CENTER, 6f, true, null)
         }, false);
         super.addDefaultButtons();
     }

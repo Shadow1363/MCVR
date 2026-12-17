@@ -2,7 +2,7 @@
 
 The [source overlay](../src) contains each modified file in full. [sources.json](../sources.json) pins the upstream repositories, base revisions and final Git tree IDs. Each project retains its upstream licensing and attribution.
 
-From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](../PSVR2-test-22) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
+From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](../PSVR2-test-23) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
 
 ## Distribution checklist
 
@@ -18,7 +18,7 @@ Run from the root after restoring sources and supplying those inputs. Keep downl
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 unzip -q inputs/PPSA99874.zip -d build-display
-(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric22.log 2>&1
+(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric23.log 2>&1
 bash branding/render.sh
 bash build-display/compile.sh
 bash build-display/test.sh
@@ -26,13 +26,13 @@ bash support/check.sh
 python3 build-display/link.py > build-display/link2.log 2>&1
 python3 build-display/package.py
 python3 build-display/test_cursor.py
-(cd PSVR2-test-22 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-23 && shasum -a 256 -c SHA256SUMS)
 ```
 
-Test 22 keeps the store metadata and root sce_sys on v0.3.1. The test ZIP has its own updated param.json.
+Test 23 keeps the store metadata and root sce_sys on v0.3.1. The test ZIP has its own updated param.json.
 
 The source package and relink control use upstream PPSA99874. The output directory, native diagnostics and Java title identity use PPSA73642. Keep the Java compatibility property app_version at 01.000.316 because the inherited launcher gates Fabric features on it. MCVR's separate contentVersion is set in build-display/package.py. The native launcher version is set in build-display/compile.sh.
 
-The report page is generated from support/index.html during compilation. Update its build label and log filter alongside the native test identifier. Use a clean staging directory for each build. Compare the [validation record](../PSVR2-test-22/validation.json) and [store checklist](../store/README.md) before any release.
+The report page is generated from support/index.html during compilation. Update its build label and log filter alongside the native test identifier. Use a clean staging directory for each build. Compare the [validation record](../PSVR2-test-23/validation.json) and [store checklist](../store/README.md) before any release.
 
 After verifying the pinned source trees and tagging the release, run `python3 release_sources.py v0.4 build-display/MCVR-v0.4-sources.tar.gz`. This exporter excludes Windows DLLs and executables, including upstream treadmill binaries and unrelated test fixtures. The PS5 Fabric build also excludes desktop OpenVR native dependencies. Run Gradle directly in the exported source trees, or use restore.py in a fresh Git checkout.

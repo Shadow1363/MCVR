@@ -41,7 +41,16 @@ public final class PSVR2 extends NullVR {
     private int slot = -1;
     private final FrameStats timings = new FrameStats();
 
+    private long vrStart;
+    public int activeRate() { return opened ? timings.rate() : 0; }
+    public boolean skipTV() {
+        return opened && timings.skipTV(dh.vrSettings.psSlowTV, headIsTracking && slot >= 0 && slot < 3);
+    }
+    public void recordAcquire(long ns) { timings.acquire(ns); }
+    public void recordPresent(long ns) { timings.present(ns); }
+    public void recordLimit(long ns, int fps) { timings.limit(ns, fps); }
     public void startGpuTiming() {
+        vrStart = System.nanoTime();
         if (opened && slot >= 0 && slot < 3) output.gpu.start(dh.vrSettings.psGpuTiming);
     }
 
@@ -83,7 +92,7 @@ public final class PSVR2 extends NullVR {
         }
         boolean native90 = dh.vrSettings.psNext90;
         if (native90) {
-            // Consume before the first native call so a failed experiment cannot loop.
+            // Arm a safe restart while initializing. Restore the preference on success.
             dh.vrSettings.psNext90 = false;
             dh.vrSettings.saveOptions();
         }
@@ -153,6 +162,10 @@ public final class PSVR2 extends NullVR {
         hmdPoseLeftEye.translation(-getIPD() / 2, 0, 0);
         hmdPoseRightEye.translation(getIPD() / 2, 0, 0);
         headIsTracking = false;
+        if (native90 && timings.rate() == 90) {
+            dh.vrSettings.psNext90 = true;
+            dh.vrSettings.saveOptions();
+        }
         return true;
     }
 
@@ -187,7 +200,9 @@ public final class PSVR2 extends NullVR {
         if (!opened) return;
         if (VRSettings.standingOnly()) dh.vrSettings.seated = false;
         boolean sense = !dh.vrSettings.seated && !dh.viewOnly;
+        long begin = System.nanoTime();
         slot = call(sense ? 4 : (dh.viewOnly ? 12 : 1), pose);
+        timings.poll(System.nanoTime() - begin);
         updateHands(sense && slot >= 0 && slot < 3);
         if (slot < 0) {
             stop(slot);
@@ -381,6 +396,8 @@ public final class PSVR2 extends NullVR {
                 if (slot < 0 || slot >= 3) return;
                 int target = slot;
                 slot = -1;
+                if (vrStart != 0) timings.render(System.nanoTime() - vrStart);
+                vrStart = 0;
                 boolean batch = dh.vrSettings.psBatch;
                 output.copy(target, framebufferEye[0].getColorTexture(), framebufferEye[1].getColorTexture(), batch);
                 long before = System.nanoTime();

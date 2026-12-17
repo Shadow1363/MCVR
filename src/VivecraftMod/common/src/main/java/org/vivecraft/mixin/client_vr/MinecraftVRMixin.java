@@ -68,6 +68,7 @@ import org.vivecraft.client.utils.UpdateChecker;
 import org.vivecraft.client_vr.ClientDataHolderVR;
 import org.vivecraft.client_vr.MethodHolder;
 import org.vivecraft.client_vr.VRState;
+import org.vivecraft.client_vr.provider.psvr2.PSVR2;
 import org.vivecraft.client_vr.extensions.GameRendererExtension;
 import org.vivecraft.client_vr.extensions.MinecraftExtension;
 import org.vivecraft.client_vr.extensions.WindowExtension;
@@ -266,8 +267,51 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
         }
     }
 
+    @Unique
+    private boolean vivecraft$skippedTV;
+
+    @Unique
+    private static PSVR2 vivecraft$psvr2Timing() {
+        return VRState.VR_RUNNING && ClientDataHolderVR.getInstance().vr instanceof PSVR2 ps && ps.isActive()
+            ? ps : null;
+    }
+
+    // 26.3 already guards both blit and present with isAcquired(). Skip only
+    // acquisition, never discard a borrowed swapchain image or skip VR passes.
+    @WrapOperation(method = "renderFrame", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/renderpearl/api/device/GpuSurface;acquireNextTexture()V"))
+    private void vivecraft$acquireTV(GpuSurface surface, Operation<Void> original) {
+        PSVR2 ps = vivecraft$psvr2Timing();
+        if (ps == null) { original.call(surface); return; }
+        if (ps.skipTV()) { this.vivecraft$skippedTV = true; return; }
+        long start = System.nanoTime();
+        original.call(surface);
+        ps.recordAcquire(System.nanoTime() - start);
+    }
+
+    @WrapOperation(method = "renderFrame", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/renderpearl/api/device/GpuSurface;present()V"))
+    private void vivecraft$presentTV(GpuSurface surface, Operation<Void> original) {
+        PSVR2 ps = vivecraft$psvr2Timing();
+        if (ps == null) { original.call(surface); return; }
+        long start = System.nanoTime();
+        original.call(surface);
+        ps.recordPresent(System.nanoTime() - start);
+    }
+
+    @WrapOperation(method = "renderFrame", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/FramerateLimiter;limitDisplayFPS(I)V"))
+    private void vivecraft$measureLimiter(int fps, Operation<Void> original) {
+        PSVR2 ps = vivecraft$psvr2Timing();
+        if (ps == null) { original.call(fps); return; }
+        long start = System.nanoTime();
+        original.call(fps);
+        ps.recordLimit(System.nanoTime() - start, fps);
+    }
+
     @Inject(method = "renderFrame", at = @At("HEAD"))
     private void vivecraft$backupPoll(CallbackInfo ci) {
+        this.vivecraft$skippedTV = false;
         if (VRState.VR_RUNNING) {
             // do a backup polling, in case the frame is not rendered through runTick
             this.vivecraft$poll();
@@ -369,6 +413,7 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
             if (ClientDataHolderVR.getInstance().vr instanceof org.vivecraft.client_vr.provider.psvr2.PSVR2 ps)
                 ps.startGpuTiming();
             VRPassHelper.renderAndSubmit(renderLevel, this.deltaTracker);
+            if (this.vivecraft$skippedTV) RenderPassManager.setGUIRenderPass();
         }
     }
 

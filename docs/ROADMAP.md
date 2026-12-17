@@ -40,6 +40,8 @@ The [Test 15 candidate](../history/PSVR2-test-15/README.md) introduces MCVR bran
 
 [Test 22](../PSVR2-test-22/README.md) adds optional graphics queue timestamps and a one-session native 90 Hz experiment. Compare the measured VR port cadence, successful submissions and p95 frame intervals at 1280 before evaluating 1440. Keep 60 FPS with 120 Hz reprojection as the default.
 
+[Test 23](../PSVR2-test-23/README.md) keeps native 90 Hz selected after a successful start and tests reduced TV updates. In Test 22 the PS5 Pro VR port ran at 89.9 Hz with a median 59.9 app submissions per second at 1024 per eye. Raising Minecraft’s FPS limit to Unlimited did not lift the cap. Compare TV acquisition and presentation time, headset polling, VR passes and limiter calls before assigning the cause.
+
 Use measured headroom to decide whether to test per-slot fences with explicit image lifetime checks, dynamic internal resolution with hysteresis or mild sharpening. Preserve a fixed-size fallback.
 
 ## v0.5 • Controls and gameplay

@@ -6,10 +6,36 @@ import java.util.Arrays;
 final class FrameStats {
     private static final int WINDOW = 300;
     private final int[] intervals = new int[WINDOW];
-    private final float[] report = new float[18];
+    private final float[] report = new float[30];
     private long last, copy, submit, idle, headset, mirror;
     private int count, late, mirrors;
-    private boolean batched;
+    private boolean batched, reduced;
+    private int tvPhase, skipped, presents, limiterCalls, lastLimit, acquires;
+    private long acquireNs, presentNs, limiterNs, pollNs, renderNs, intervalNs;
+
+    int rate() { return hz; }
+
+    boolean skipTV(boolean enabled, boolean tracked) {
+        boolean next = hz == 90 && enabled;
+        if (next != reduced) {
+            reset();
+            tvPhase = 0;
+            reduced = next;
+        }
+        if (!next || !tracked) { tvPhase = 0; return false; }
+        boolean skip = tvPhase != 0;
+        tvPhase = (tvPhase + 1) % 3;
+        if (skip && last != 0) skipped++;
+        return skip;
+    }
+
+    void acquire(long ns) { if (last != 0) { acquireNs += ns; acquires++; } }
+    void present(long ns) { if (last != 0) { presentNs += ns; presents++; } }
+    void limit(long ns, int fps) {
+        if (last != 0) { limiterNs += ns; limiterCalls++; lastLimit = fps; }
+    }
+    void poll(long ns) { if (last != 0) pollNs += ns; }
+    void render(long ns) { if (last != 0) renderNs += ns; }
     private int hz = 60, gpuCount;
     private final int[] gpuRender = new int[WINDOW];
     private long gpuCopy;
@@ -22,6 +48,8 @@ final class FrameStats {
 
     void mode(boolean native90) {
         hz = native90 ? 90 : 60;
+        reduced = false;
+        tvPhase = 0;
         reset();
     }
 
@@ -36,6 +64,8 @@ final class FrameStats {
         last = copy = submit = idle = headset = mirror = 0;
         count = late = mirrors = gpuCount = 0;
         gpuCopy = 0;
+        skipped = presents = limiterCalls = lastLimit = acquires = 0;
+        acquireNs = presentNs = limiterNs = pollNs = renderNs = intervalNs = 0;
     }
 
     void mirror(long elapsed) {
@@ -54,6 +84,7 @@ final class FrameStats {
         if (first) return null;
         intervals[count++] = (int) Math.min(delta / 1000, 60_000_000L);
         if (delta > (hz == 90 ? 11_111_111L : 16_666_667L)) late++;
+        intervalNs += delta;
         copy += recordNs;
         submit += submitNs;
         idle += idleNs;
@@ -81,6 +112,19 @@ final class FrameStats {
         report[15] = gpuCount == 0 ? 0 : gpuRender[(gpuCount - 1) / 2];
         report[16] = gpuCount == 0 ? 0 : gpuRender[(gpuCount * 95 + 99) / 100 - 1];
         report[17] = gpuCount == 0 ? 0 : gpuCopy / gpuCount;
+        report[18] = reduced ? 1 : 0;
+        // All stage means use the same denominator, including skipped TV updates.
+        report[19] = acquireNs / (WINDOW * 1000L);
+        report[20] = presentNs / (WINDOW * 1000L);
+        report[21] = limiterNs / (WINDOW * 1000L);
+        report[22] = pollNs / (WINDOW * 1000L);
+        report[23] = renderNs / (WINDOW * 1000L);
+        report[24] = skipped;
+        report[25] = presents;
+        report[26] = limiterCalls;
+        report[27] = lastLimit;
+        report[28] = intervalNs / (WINDOW * 1000L);
+        report[29] = acquires;
         reset();
         last = now;
         return report;

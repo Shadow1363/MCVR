@@ -19,10 +19,10 @@ c++ -Wall -Wextra -Werror -std=c++20 -fPIC -shared -I"$JAVA_HOME/include" \
 
 grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-test "$(grep -c 'T22 S00 early.begin' "$tmp/psvr2.log")" = 4
+test "$(grep -c 'T23 S00 early.begin' "$tmp/psvr2.log")" = 4
 grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
 grep -q 'output.eye 1440' "$tmp/psvr2.log"
-grep -q 'T22 S00 early.result 0' "$tmp/psvr2.log"
+grep -q 'T23 S00 early.result 0' "$tmp/psvr2.log"
 echo "Sense launcher, one-shot early initialization and error logging tests passed"
 grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"
@@ -30,3 +30,6 @@ grep -q 'output.render.hz 90 ' "$tmp/psvr2.log"
 grep -q 'output.panel.hz 120 ' "$tmp/psvr2.log"
 grep -q 'video.vblank.hz.x10 900 ' "$tmp/psvr2.log"
 grep -q 'frame.gpu.stereo.p95.us 9900 ' "$tmp/psvr2.log"
+grep -q 'frame.tvSkipped 200 ' "$tmp/psvr2.log"
+grep -q 'frame.acquires 100 ' "$tmp/psvr2.log"
+grep -q 'frame.present.us 302 ' "$tmp/psvr2.log"

@@ -53,12 +53,12 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     }
     if (op == 19) {
         if (!session.active) return -1;
-        if (!values || env->GetArrayLength(values) != 18) return -8;
-        float stats[18];
-        env->GetFloatArrayRegion(values, 0, 18, stats);
+        if (!values || env->GetArrayLength(values) != 30) return -8;
+        float stats[30];
+        env->GetFloatArrayRegion(values, 0, 30, stats);
         for (float v : stats) if (!(v >= 0 && v <= 60000000)) return -8;
         if (stats[0] > 1 || stats[3] > 300 || stats[14] > 300 ||
-            stats[13] != psvr2_frame_hz()) return -8;
+            stats[18] > 1 || (stats[18] && stats[13] != 90) || stats[13] != psvr2_frame_hz()) return -8;
         uint64_t count = 0, time = 0;
         if (psvr2_vblank(&count, &time) == 0) {
             if (blankTime && time > blankTime && count > blankCount && count-blankCount < 100000)

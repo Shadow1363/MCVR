@@ -27,7 +27,7 @@ static void append_log(const char *line) {
 }
 static void record(const char *name, int step, int value) {
     char line[160];
-    snprintf(line,sizeof line,"PSVR2 T22 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
+    snprintf(line,sizeof line,"PSVR2 T23 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
     append_log(line);
 }
 // Write each 300-frame summary together to avoid repeated file opens.
@@ -35,13 +35,15 @@ void pc_vr_timings(const float *values) {
     static const char *keys[] = {"batch","p50.us","p95.us","overBudget",
         "record.us","queueSubmit.us","idle.us","hmd.us","mirror.us","mirrors",
         "heap.used.mib","heap.committed.mib","heap.max.mib","target.hz",
-        "gpu.samples","gpu.stereo.p50.us","gpu.stereo.p95.us","gpu.copy.mean.us"};
-    char lines[2048];
+        "gpu.samples","gpu.stereo.p50.us","gpu.stereo.p95.us","gpu.copy.mean.us",
+        "tvReduced","acquire.us","present.us","limit.us","poll.us","vrPass.us",
+        "tvSkipped","presents","limitCalls","lastLimit","interval.us","acquires"};
+    char lines[3072];
     size_t used = 0;
     for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
         unsigned value = (unsigned)values[i];
         int n = snprintf(lines+used,sizeof(lines)-used,
-            "PSVR2 T22 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
+            "PSVR2 T23 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
         if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
         used += (size_t)n;
     }

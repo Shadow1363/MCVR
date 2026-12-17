@@ -73,7 +73,8 @@ public class ClientStartup25 {
         assert call(4) == 0 && data[7]==0 && data[15]==0 && data[18]==1;
         assert call(16)==-1;
         assert call(19)==-8;
-        float[] stats = {1,16000,20000,21,55,60,1500,110,150,300,1750,2500,4096,60,60,8100,9900,350};
+        float[] stats = {1,16000,20000,21,55,60,1500,110,150,300,1750,2500,4096,60,60,8100,9900,350,
+            0,301,302,1,2900,4021,0,300,0,0,16667,300};
         assert psvr2(19,stats,null,null,null)==0;
         stats[0] = Float.NaN;
         assert psvr2(19,stats,null,null,null)==-8;
@@ -100,6 +101,9 @@ public class ClientStartup25 {
             stats[13]=eye==1440?60:90;
             assert psvr2(19,stats,null,null,null)==-8;
             stats[13]=eye==1440?90:60;
+            stats[18]=eye==1440?1:0;
+            stats[24]=eye==1440?200:0;
+            stats[25]=stats[29]=eye==1440?100:300;
             assert psvr2(19,stats,null,null,null)==0;
             assert call(3)==0;
         }
