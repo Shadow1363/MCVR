@@ -4,6 +4,18 @@ import static org.vivecraft.client_vr.provider.psvr2.SenseHand.*;
 
 public class SenseHandTest {
     public static void main(String[] args) {
+        BiteCue cue = new BiteCue();
+        assert cue.phase(0) == 0;
+        cue.begin(0);
+        assert cue.startPulse(cue.phase(0));
+        assert !cue.startPulse(cue.phase(100_000_000));
+        assert cue.phase(130_000_000) == 0;
+        assert cue.startPulse(cue.phase(230_000_000));
+        assert !cue.startPulse(cue.phase(359_000_000));
+        assert cue.phase(360_000_000) == 0;
+        cue.begin(0);
+        cue.reset();
+        assert cue.phase(10) == 0;
         float[] frame = new float[FRAME];
         SenseHand left = new SenseHand(0), right = new SenseHand(1);
         frame[7] = frame[18] = 1;

@@ -54,6 +54,12 @@ public class ClientStartup25 {
         Thread.sleep(300);
         assert effectState()==0;
         assert psvr2(14,new float[]{0,32},null,null,null)==0;
+        assert psvr2(13,new float[]{0,-101,0,0,1},null,null,null)==-8;
+        assert psvr2(13,new float[]{0,-100,0,0,1},null,null,null)==0 && effectState()==-60;
+        assert psvr2(13,new float[5],null,null,null)==0 && effectState()==0;
+        assert psvr2(13,new float[]{0,0,-80,0,1},null,null,null)==0 && effectState()==-500;
+        Thread.sleep(300);
+        assert effectState()==0;
         float[] fx = {.25f, 40, 100, 1, 1};
         assert psvr2(13,new float[4],null,null,null)==-8;
         assert psvr2(13,new float[]{Float.NaN,0,0,0,1},null,null,null)==-8;

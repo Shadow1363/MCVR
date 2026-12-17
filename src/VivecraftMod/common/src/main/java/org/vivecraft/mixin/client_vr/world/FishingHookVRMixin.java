@@ -42,10 +42,8 @@ public abstract class FishingHookVRMixin extends Entity {
         Player player = this.getPlayerOwner();
         if (player != null && player.isLocalPlayer()) {
             if (MCVR.get() instanceof org.vivecraft.client_vr.provider.psvr2.PSVR2 ps) {
-                boolean bite = this.biting && !this.vivecraft$wasBiting;
-                if (bite || (getDeltaMovement().y < -0.01 && !this.vivecraft$wasNibble)) {
-                    ps.effects.fishing(player.getMainHandItem().getItem() instanceof FishingRodItem, bite);
-                    this.vivecraft$wasNibble = true;
+                if (this.biting && !this.vivecraft$wasBiting) {
+                    ps.effects.fishing(player.getMainHandItem().getItem() instanceof FishingRodItem, this);
                 }
             } else if (this.biting && !this.vivecraft$wasBiting) {
                 // bite, big feedback

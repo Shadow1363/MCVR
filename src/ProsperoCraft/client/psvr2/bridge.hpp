@@ -43,8 +43,8 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
             pc_vr_note("vulkan.foveation.extensions", int(cmd[0]));
             return 0;
         }
-        if (!(cmd[0] >= 0 && cmd[0] <= .401f && cmd[1] >= 0 && cmd[1] <= 100 &&
-              cmd[2] >= 0 && cmd[2] <= 100 && (cmd[3] == 0 || cmd[3] == 1) &&
+        if (!(cmd[0] >= 0 && cmd[0] <= .601f && cmd[1] >= -100 && cmd[1] <= 100 &&
+              cmd[2] >= -100 && cmd[2] <= 100 && (cmd[3] == 0 || cmd[3] == 1) &&
               (cmd[4] == 0 || cmd[4] == 1))) return -8;
         if (!session.tracked[0] || !session.tracked[1] || !cmd[4]) cmd[3] = cmd[4] = 0;
         effects.update(cmd);

@@ -118,8 +118,9 @@ int psvr2_headset_haptic(float value) {
     return 0;
 }
 int psvr2_set_trigger(int side, uint32_t mode, const uint8_t data[4]) {
-    assert(mode <= 1 && data[1] <= 6);
-    resistance[side] = mode ? data[1] : 0;
+    assert((mode <= 1 || mode == 3) && data[1] <= 6);
+    if (mode == 3) assert(data[2] == 40 && data[1] != 0);
+    resistance[side] = mode == 3 ? -data[1] : mode ? data[1] : 0;
     return 0;
 }
 int psvr2_gaze(psvr2_pose*) { ++gazeReads; return 1; }

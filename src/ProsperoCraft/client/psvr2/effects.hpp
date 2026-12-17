@@ -26,8 +26,11 @@ struct Effects {
 
     int set(int side, int value) {
         if (value == strength[side]) return 0;
-        uint8_t data[4]{1, uint8_t(value), 0, 0};
-        int rc = psvr2_set_trigger(side, value ? 1 : 0, data);
+        // Mode 3 vibrates the trigger. Its first three bytes are position, strength and frequency.
+        bool buzz = value < 0;
+        uint8_t data[4]{uint8_t(buzz ? 0 : 1), uint8_t(buzz ? -value : value), uint8_t(buzz ? 40 : 0), 0};
+        int rc = psvr2_set_trigger(side, buzz ? 3 : value ? 1 : 0, data);
+        if (buzz) pc_vr_note(side ? "trigger.buzz.right" : "trigger.buzz.left", rc);
         strength[side] = value;
         return rc;
     }
@@ -143,12 +146,13 @@ struct Effects {
         if (cmd[4] == 0) expire(UINT64_MAX);
         else {
             if (cmd[0] > 0 && !headEnd) {
-                headEnd = t + 60000;
+                headEnd = t + 160000;
                 psvr2_headset_haptic(cmd[0]);
             }
             for (int i = 0; i < 2; ++i) {
                 float value = cmd[i+1];
-                set(i, value > 0 ? 1 + int(value * .05f) : 0);
+                int level = 1 + int((value < 0 ? -value : value) * .05f);
+                set(i, value < 0 ? -level : value > 0 ? level : 0);
             }
             triggerEnd = strength[0] || strength[1] ? t + 200000 : 0;
         }

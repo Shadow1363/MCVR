@@ -224,7 +224,7 @@ public final class PSVR2 extends NullVR {
         effects.update(validFrame && context == 0 && !swapped && left.tracked && right.tracked,
             reversed, System.nanoTime());
         float[] cmd = effects.command;
-        boolean sending = cmd[0] > 0 || cmd[1] > 0 || cmd[2] > 0 || cmd[3] > 0;
+        boolean sending = cmd[0] > 0 || cmd[1] != 0 || cmd[2] != 0 || cmd[3] > 0;
         if (effectsActive || sending) call(13, cmd);
         effectsActive = sending;
         feedback(0, left.tracked && !swapped);

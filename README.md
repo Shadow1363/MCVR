@@ -18,13 +18,13 @@ See the [controls and diagnostics guide](PSVR2-test-10/README.md) and [checksum]
 
 ## Development build
 
-The [v0.3 Test 13 guide](PSVR2-test-13/README.md) covers the new feedback controls and optional eye tracking diagnostics. Console testing is pending.
+The [v0.3 Test 14 guide](PSVR2-test-14/README.md) covers the new feedback controls and optional eye tracking diagnostics. Console testing is pending.
 
 ## Source
 
 The [source overlay](src/) contains each modified file in full. The history replays 19 local changes across four projects and records the original commit IDs. [sources.json](sources.json) pins the upstream repositories, base revisions and final Git tree IDs. Each project retains its upstream licensing and attribution.
 
-From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](PSVR2-test-13/) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
+From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](PSVR2-test-14/) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
 
 ## Build reference
 
@@ -35,7 +35,7 @@ Run from the root after restoring sources and supplying those inputs. Keep downl
 ```sh
 export PATH="/opt/homebrew/opt/llvm/bin:$PATH"
 unzip -q inputs/PPSA99874.zip -d build-display
-(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric13.log 2>&1
+(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric14.log 2>&1
 bash build-display/compile.sh
 bash build-display/test.sh
 python3 build-display/link.py > build-display/link2.log 2>&1

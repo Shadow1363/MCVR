@@ -23,12 +23,13 @@ public final class SenseEffects {
     private final PSVR2 vr;
     private Object player;
     private float impact, thunder;
-    private long nextImpact, nextBeat, nextWater, nextMine, biteUntil, clickUntil;
+    private long nextImpact, nextBeat, nextWater, nextMine, clickUntil;
     private long chargeDeadline;
     private int chargeSlot;
     private boolean mainRod;
-    private float bite;
-    // Headset pulse, left and right resistance, gaze opt-in, active gameplay.
+    private final BiteCue bite = new BiteCue();
+    private Object hook;
+    // Headset pulse, left and right trigger levels (negative for vibration), gaze opt-in, active gameplay.
     final float[] command = new float[5];
 
     SenseEffects(Minecraft mc, ClientDataHolderVR dh, PSVR2 vr) {
@@ -60,10 +61,11 @@ public final class SenseEffects {
         }
     }
 
-    public void fishing(boolean main, boolean hooked) {
+    public void fishing(boolean main, Object bobber) {
+        if (settings.psFish <= 0 || mc.player == null || mc.player.fishing != bobber) return;
         mainRod = main;
-        if (hooked) biteUntil = System.nanoTime() + 180_000_000L;
-        bite = Math.max(bite, hooked ? 1f : .15f);
+        hook = bobber;
+        bite.begin(System.nanoTime());
     }
 
     boolean arrowOffhand() {
@@ -90,15 +92,17 @@ public final class SenseEffects {
         var p = mc.player;
         if (!active || p == null || p != player || !p.isAlive() || mc.isPaused()) {
             player = p;
-            impact = thunder = bite = 0;
+            impact = thunder = 0;
+            hook = null;
+            bite.reset();
             chargeDeadline = now;
-            nextImpact = nextBeat = nextWater = nextMine = biteUntil = clickUntil = now;
+            nextImpact = nextBeat = nextWater = nextMine = clickUntil = now;
             return;
         }
         command[4] = 1;
         command[3] = settings.psGaze ? 1 : 0;
         if (impact > 0 && now >= nextImpact) {
-            command[0] = Math.min(.4f, impact * .004f);
+            command[0] = Math.min(.6f, .25f + impact * .0035f);
             nextImpact = now + 400_000_000L;
         }
         impact = 0;
@@ -120,17 +124,25 @@ public final class SenseEffects {
             nextMine = now + 150_000_000L;
         }
         int main = reversed ? 1 : 2, use = 3 - main;
-        if (bowInput() && dh.bowTracker.isDrawing()) {
-            float draw = Math.clamp(dh.bowTracker.getDrawPercent(), 0f, 1f);
-            command[arrowOffhand() ? use : main] = settings.psBow * (.2f + .8f * draw);
+        // Apply resistance before the player's first squeeze, while the arrow is nocked.
+        if (bowInput()) {
+            float draw = dh.bowTracker.isDrawing() ? dh.bowTracker.getDrawPercent() : 0;
+            draw = Float.isFinite(draw) ? Math.clamp(draw, 0f, 1f) : 0;
+            command[arrowOffhand() ? use : main] = settings.psBow * (.65f + .35f * draw);
         }
         ItemStack used = p.getUseItem();
         boolean loading = settings.psCrossbow > 0 && used.getItem() instanceof CrossbowItem &&
             !CrossbowItem.isCharged(used);
+        ItemStack equipped = p.getMainHandItem().getItem() instanceof CrossbowItem ?
+            p.getMainHandItem() : p.getOffhandItem();
+        if (settings.psCrossbow > 0 && equipped.getItem() instanceof CrossbowItem &&
+            !CrossbowItem.isCharged(equipped) && !p.isUsingItem() && command[use] == 0) {
+            command[use] = settings.psCrossbow * .8f;
+        }
         if (loading) {
             chargeDeadline = now + 250_000_000L;
             chargeSlot = p.getUsedItemHand().ordinal();
-            command[use] = settings.psCrossbow * .45f;
+            command[use] = settings.psCrossbow * .9f;
         } else {
             ItemStack held = chargeSlot == 0 ? p.getMainHandItem() : p.getOffhandItem();
             if (!(held.getItem() instanceof CrossbowItem)) {
@@ -138,16 +150,24 @@ public final class SenseEffects {
             } else if (!CrossbowItem.isCharged(held)) {
                 clickUntil = now;
             } else if (now < chargeDeadline) {
-                clickUntil = now + 90_000_000L;
+                clickUntil = now + 160_000_000L;
                 chargeDeadline = now;
             }
-            if (now < clickUntil) command[use] = settings.psCrossbow;
+            if (now < clickUntil) command[use] = -settings.psCrossbow;
         }
 
-        if (p.fishing != null && (mainRod ? p.getMainHandItem() : p.getOffhandItem()).getItem() instanceof FishingRodItem) {
-            pulse(mainRod, bite * settings.psFish);
-            if (now < biteUntil) command[use] = settings.psFish * .65f;
-        } else biteUntil = now;
-        bite = 0;
+        if (hook != null && p.fishing == hook && settings.psFish > 0 &&
+            (mainRod ? p.getMainHandItem() : p.getOffhandItem()).getItem() instanceof FishingRodItem) {
+            int phase = bite.phase(now);
+            if (bite.startPulse(phase)) {
+                vr.triggerHapticPulse(mainRod ? ControllerType.RIGHT : ControllerType.LEFT,
+                    .13f, 160, settings.psFish / 100, 0);
+            }
+            // The controller motor is unavailable on some firmware. Give Use a matching buzz.
+            if (phase != 0) command[use] = -settings.psFish * settings.psRumble / 100;
+        } else {
+            hook = null;
+            bite.reset();
+        }
     }
 }
