@@ -38,10 +38,10 @@ Follow the [v0.9 plan](V0.9-PLAN.md) for calibration, wrist HUD experiments, ind
 
 Record game, loader and mod versions. Use Sodium as the initial comparison. Compare Lithium, FerriteCore, resource packs and entity culling individually. Optional shader tests belong in a separate profile. Check stereo alignment, depth, reflections, temporal history and menus before reporting a pack as compatible.
 
-### Optional mod preset after shader testing
+### Fabric PSVR2 mod preset
 
 - [ ] Test shader compatibility first using the [reported working mods](COMPATIBILITY.md) as a baseline. Record exact versions and dependencies, and compare both eyes with shaders off and on.
-- [ ] Later, offer an opt-in Fabric PSVR2 preset with Sodium, Sodium Extra and ImmediatelyFast. Verify compatible versions, download permissions and clean installation before enabling it. Offer proximity chat separately once the mod and server requirements are confirmed. Preserve existing instances and keep shader packs player-selected.
+- [ ] Validate the [Test 26 preset](../PSVR2-test-26/README.md) on PS5 with fresh and existing instances. Confirm the Approved list, shader activation, removal and rollback. Offer proximity chat separately once the mod and server requirements are confirmed. Preserve existing instances and keep shader packs player-selected.
 
 ## v1.0 • Stability
 

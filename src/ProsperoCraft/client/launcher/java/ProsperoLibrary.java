@@ -155,7 +155,7 @@ public final class ProsperoLibrary {
   if(psvr2&&(!"fabric".equals(loader)||!VR_VERSION.equals(version)))throw new IOException("Fabric PSVR2 requires Minecraft "+VR_VERSION);
   if(!Set.of("vanilla","fabric").contains(loader))throw new IOException("This loader is coming soon");
   if(state.instances.size()>=256)throw new IOException("This library is full");if(!ProsperoVersions.valid(version)||icon<0||icon>=ICONS.length)throw new IOException("Invalid instance choice");
-  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.defaultContentPending=!psvr2&&Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
+  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.defaultContentPending=Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
  }
  static Path instanceDir(Path library,Instance i){return library.resolve("instances").resolve(i.id);}
  Path gameRoot(Instance i){return legacyInstances.contains(i.id)?legacy:root;}

@@ -16,6 +16,10 @@ MCVR targets Minecraft Java 26.3 with Fabric and bundled Vivecraft. The followin
 
 For headset delivery, divide `submit.fps.x10` by 10 in the PS VR2 log. For panel refresh, divide `video.vblank.hz.x10` by 10. The [Test 25](../PSVR2-test-25/README.md) capture averaged 113.9 stereo submissions/s across 26,700 intervals, rising to 119.7 over the final 11,700 intervals with 119.8 Hz measured refresh. This is one run with occasional dips. It does not isolate the effect of any mod.
 
+### Test 26 preset
+
+[New Fabric PSVR2 instances](../PSVR2-test-26/README.md) automatically install Fabric API, Sodium, Sodium Extra, ImmediatelyFast and experimental Vitrail. Open **Mods → Approved** from Browse or Installed to see player-tested performance mods. Choose **Apply VR preset** to switch an existing VR installation. Approved describes prior player reports, not a hardware certification of these exact versions.
+
 ### Installation and reporting
 
 The launcher skips Controlify and its keyboard add-on for the bundled VR instance. Avoid duplicate Vivecraft installations. **Keep shaders disabled for normal play.** A player reported crashes and a partially blocked VR view with shaders. The cause and affected packs are unconfirmed.

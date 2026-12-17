@@ -339,20 +339,21 @@ inline void compose_content(Canvas& c) noexcept {
  }else if(page==12){
   const bool local=!std::strcmp(fields[103].data(),"INSTALLED");
   const bool grid=!std::strcmp(fields[123].data(),"GRID"),mods=local&&fields[124][0];
-  const bool shader=!std::strcmp(fields[82].data(),"Shaders");
+  const bool extraButton=fields[95][0]!=0,approved=!std::strcmp(fields[103].data(),"APPROVED");
   const int cols=grid?4:1,pitch=grid?184:69,first=number(84)/cols;
-  char heading[120];std::snprintf(heading,sizeof heading,"%s   /   %s",fields[82].data(),local?"Installed":"Modrinth");
+  char heading[120];std::snprintf(heading,sizeof heading,"%s   /   %s",fields[82].data(),local?"Installed":approved?"Approved":"Browse");
   title(c,70,178,heading,56,1430);
   char count[64];std::snprintf(count,sizeof count,"%d %s",number(83),local?(number(83)==1?"file":"files"):(number(83)==1?"result":"results"));
   label(c,1840-int(Canvas::text_width(count,25)),202,count,25,0x9cb9a7);
   if(local){
-   action(c,70,258,mods?765:1095,fields[92].data(),row==0);
+   action(c,70,258,mods?(extraButton?445:765):1095,fields[92].data(),row==0);
+   if(mods&&extraButton)action(c,535,258,300,"Approved",row==16);
    if(mods)action(c,855,258,310,fields[124].data(),row==1);
    action(c,1185,258,310,grid?"List view":"Grid view",row==2);
    action(c,1515,258,325,"Browse",row==3,true);
   }else{
    char queue[64];std::snprintf(queue,sizeof queue,"Download all (%d)",number(91));
-   for(auto item:search_toolbar(shader)){
+   for(auto item:search_toolbar(extraButton)){
     if(!item.width)continue;
     const char* text=item.row==0?fields[92].data():item.row==1?queue:item.row==3?(grid?"List view":"Grid view"):item.row==16?fields[95].data():"Installed";
     action(c,item.x,258,item.width,text,row==item.row,item.row==1&&number(91)>0);
@@ -409,7 +410,7 @@ inline void compose_content(Canvas& c) noexcept {
   int slot=row>=20?row-20:row-4;
   if(slot>=0&&slot<number(93))title(c,76,914,fields[111+slot].data()+4,22,1210,0x9cb9a7);
 
-  if(slot<0&&!local)title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
+  if((slot<0||row==16||row==17)&&!local)title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
  }else if(page==18){
   const bool confirm=!std::strcmp(fields[82].data(),"CONFIRM");
   const bool ready=confirm||!std::strcmp(fields[82].data(),"READY");
@@ -924,7 +925,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
   if(page==2)settings_offset=int(settings_scroll.value(now_ms()));
 #endif
   const std::string_view server_status=page==16?fields[83].data():"";
-  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):page==12?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,std::strcmp(fields[82].data(),"Shaders")==0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
+  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):page==12?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
       server_status=="SELECT"||server_status=="EULA"||server_status=="RUNNING"||server_status=="STOPPED"||server_status=="FAILED",!std::strcmp(fields[103].data(),"VANILLA"),
       !std::strcmp(fields[123].data(),"GRID"),fields[124][0]);
 #ifdef PROSPERO_TOOLKIT

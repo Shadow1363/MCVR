@@ -15,7 +15,8 @@ public class LauncherTest {
     var flat=library.add("psvr2","26.3",1,"fabric");
     var vr=library.add("Adventure","26.3",32,"fabric",true);
     assert !flat.psvr2&&flat.defaultContentPending;
-    assert vr.psvr2&&!vr.defaultContentPending&&vr.loaderLabel().equals("Fabric PSVR2");
+    assert vr.psvr2&&vr.defaultContentPending&&vr.loaderLabel().equals("Fabric PSVR2");
+    library.defaultContentInstalled(vr);
     library.rename(vr,"Sky");
     var copy=library.duplicate(vr,(text,done,size)->{},()->false);
     assert copy.psvr2&&copy.icon==32&&!copy.defaultContentPending;

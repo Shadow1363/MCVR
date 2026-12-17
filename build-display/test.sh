@@ -16,3 +16,12 @@ java -ea -cp "$w/test:$mod" org.vivecraft.client_vr.provider.psvr2.FrameStatsTes
 c++ -std=c++20 -Wall -Wextra -Werror ProsperoCraft/tests/psvr2/heap.cpp -o "$w/test/heap"
 javac -cp "$w/classes" -d "$w/test" ProsperoCraft/tests/psvr2/HeapTest.java
 java -ea -cp "$w/test:$w/classes" HeapTest "$PWD/$w/test/heap"
+cp26="$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*"
+javac -cp "$cp26" -d "$w/test" ProsperoCraft/tests/psvr2/{PresetTest,ApprovedMenuTest}.java
+java -ea -cp "$cp26" ApprovedMenuTest
+java -ea -cp "$cp26" PresetTest
+if [ -f "$w/modcheck/loader.jar" ]; then
+ java -ea -cp "$cp26" PresetTest "$w/modcheck" "$mod"
+fi
+c++ -std=c++20 ProsperoCraft/tests/psvr2/approved.cpp -o "$w/test/approved"
+"$w/test/approved"
