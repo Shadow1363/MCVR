@@ -83,7 +83,7 @@ public final class ProsperoLauncher {
   current=new ProsperoLauncher(auth,storage);
   current.migrationClosed=true;
   current.heap=new ProsperoHeap(Path.of(System.getProperty("ps5.report.root","/download0")),
-      System.getProperty("mcvr.heap","3"),Runtime.getRuntime().maxMemory());
+      System.getProperty("mcvr.heap","4"),Runtime.getRuntime().maxMemory());
   var reportRoot=System.getProperty("ps5.report.root");
   if(reportRoot!=null)current.lastFailure=ProsperoFailure.read(Path.of(reportRoot));
   String serving=System.getenv("PROSPERO_SERVER_VERSION");
@@ -1204,7 +1204,7 @@ public final class ProsperoLauncher {
    f[7]="L1 / R1  Tabs     X  Select     CIRCLE  Back     OPTIONS  Controls";
    settingsFirst=Math.min(settingsFirst,row);
    if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
-   f[85]=heap==null?"Standard  3 GB":ProsperoHeap.LABELS.get(heap.selected);
+   f[85]=heap==null?ProsperoHeap.LABELS.get(1):ProsperoHeap.LABELS.get(heap.selected);
    f[86]=heap==null?"Restart MCVR after changing the preset.":heap.detail();
    f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);
    f[107]=library.settings().serverBeta?"ON":"OFF";

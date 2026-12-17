@@ -4,7 +4,7 @@ import java.nio.file.*;
 import java.util.List;
 
 final class ProsperoHeap {
-    static final List<String> LABELS = List.of("Standard  3 GB", "Enhanced  4 GB (test)", "Extended  5 GB (experimental)");
+    static final List<String> LABELS = List.of("Compact  3 GB", "Standard  4 GB", "Extended  5 GB (experimental)");
     private final Path saved, pending;
     private final int active;
     int selected;
@@ -20,7 +20,7 @@ final class ProsperoHeap {
         if (requested != active) recovered = true;
         try {
             if (recovered) {
-                Files.deleteIfExists(saved);
+                persist(0);
                 Files.deleteIfExists(pending);
             } else if (requested > 3) {
                 Files.move(pending, saved, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -31,18 +31,20 @@ final class ProsperoHeap {
         }
     }
 
+    // Persist all three choices, including Compact after an interrupted boot.
+    private void persist(int choice) throws IOException {
+        Path tmp = Files.createTempFile(saved.getParent(), ".mcvr-heap-", ".tmp");
+        try {
+            Files.writeString(tmp, Integer.toString(choice + 3), StandardOpenOption.TRUNCATE_EXISTING);
+            Files.move(tmp, saved, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally { Files.deleteIfExists(tmp); }
+    }
+
     void save(int choice) throws IOException {
         if (choice < 0 || choice >= LABELS.size()) throw new IOException("Unknown memory preset");
         try {
+            persist(choice);
             Files.deleteIfExists(pending);
-            if (choice == 0) Files.deleteIfExists(saved);
-            else {
-                Path tmp = Files.createTempFile(saved.getParent(), ".mcvr-heap-", ".tmp");
-                try {
-                    Files.writeString(tmp, Integer.toString(choice + 3), StandardOpenOption.TRUNCATE_EXISTING);
-                    Files.move(tmp, saved, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                } finally { Files.deleteIfExists(tmp); }
-            }
         } catch (IOException failure) {
             warning = "Memory change failed. Check storage.";
             throw new IOException(warning, failure);

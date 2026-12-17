@@ -6,6 +6,12 @@ public class HeapTest {
         Path root=Files.createTempDirectory("mcvr-memory-test");
         try {
             if (args.length==1) {
+                // Fresh installs default to Standard, even with no prior config.
+                run(root, args[0], "4", "3");
+                run(root, args[0], "3", "3");
+                Files.delete(root.resolve("mcvr-heap.cfg"));
+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=4");
+                run(root, args[0], "recovered", "3");
                 run(root, args[0], "3", "4");
                 run(root, args[0], "4", "4");
                 run(root, args[0], "4", "5");
@@ -26,12 +32,17 @@ public class HeapTest {
                 assert max==((long)active<<30):max;
                 var heap=new ProsperoHeap(dir,status,max);
                 assert heap.selected==active-3;
-                if (status.equals("recovered")) assert heap.detail().contains("Restored");
+                assert ProsperoHeap.LABELS.get(1).equals("Standard  4 GB");
+                if (status.equals("recovered")) {
+                    assert heap.detail().contains("Restored");
+                    assert Files.readString(dir.resolve("mcvr-heap.cfg")).equals("3");
+                }
+                assert Files.notExists(dir.resolve("mcvr-heap.boot"));
                 int next=Integer.parseInt(args[2]);
                 heap.save(next-3);
                 assert heap.selected==next-3;
                 assert heap.detail().contains("Close and reopen")== (next!=active);
-                assert Files.exists(dir.resolve("mcvr-heap.cfg"))==(next!=3);
+                assert Files.readString(dir.resolve("mcvr-heap.cfg")).equals(Integer.toString(next));
                 try {heap.save(3);throw new AssertionError();} catch(java.io.IOException ok) {}
             }
         } finally {

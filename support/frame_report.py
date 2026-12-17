@@ -1,4 +1,4 @@
-"""Summarize complete Test 19 or 20 windows from one local PS VR2 log."""
+"""Summarize complete Test 19 through 21 windows from one local PS VR2 log."""
 import re
 import sys
 from statistics import median
@@ -9,7 +9,7 @@ FIELDS = 'batch p50.us p95.us over16ms67 record.us queueSubmit.us idle.us hmd.us
 def windows(lines):
     row = {}
     for line in lines:
-        match = re.match(r'^PSVR2 T(?:19|20) S00 frame\.([\w.]+) (\d+) ', line)
+        match = re.match(r'^PSVR2 T(?:19|20|21) S00 frame\.([\w.]+) (\d+) ', line)
         if not match or match[1] not in FIELDS:
             continue
         key = match[1]
@@ -43,9 +43,9 @@ if __name__ == '__main__':
         rows = list(windows(lines))
         for key in ('used','committed','max'):
             values = [int(m[1]) for line in lines if (m := re.match(
-                rf'^PSVR2 T20 S00 frame\.heap\.{key}\.mib (\d+) ',line))]
+                rf'^PSVR2 T(?:20|21) S00 frame\.heap\.{key}\.mib (\d+) ',line))]
             if values:
                 print(f'Java heap {key} (MiB): {min(values)} to {max(values)} across {len(values)} samples')
     if not rows:
-        sys.exit('No complete Test 19 or 20 windows in this log.')
+        sys.exit('No complete Test 19 through 21 windows in this log.')
     summarize(rows)
