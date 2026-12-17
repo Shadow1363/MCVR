@@ -41,7 +41,7 @@ Record game, loader and mod versions. Use Sodium as the initial comparison. Comp
 ### Fabric PSVR2 mod preset
 
 - [ ] Test shader compatibility first using the [reported working mods](COMPATIBILITY.md) as a baseline. Record exact versions and dependencies, and compare both eyes with shaders off and on.
-- [ ] Validate the [Test 27 preset](../PSVR2-test-27/README.md) on PS5 with fresh and existing instances. Confirm the Approved list, shader activation, removal and rollback. Offer proximity chat separately once the mod and server requirements are confirmed. Preserve existing instances and keep shader packs player-selected.
+- [ ] Validate the [Test 27 preset](MOD-PRESET.md) on PS5 with fresh and existing instances. Confirm the Approved list, shader activation, removal and rollback. Offer proximity chat separately once the mod and server requirements are confirmed. Preserve existing instances and keep shader packs player-selected.
 
 ## v1.0 • Stability
 
@@ -78,18 +78,18 @@ These exclude render targets, depth, tracker, reprojection and memory alignment.
 
 ### v0.3 • MCVR and PS VR2 feedback
 
-The [Test 15 candidate](../history/PSVR2-test-15/README.md) introduces MCVR branding and fixes the slider formatting errors. The [original plan](V0.3-PLAN.md) records the experiments. Eye tracking is disabled. Controller motor vibration is unverified. Shader packs remain player-managed.
+The Test 15 candidate introduces MCVR branding and fixes the slider formatting errors. The [original plan](V0.3-PLAN.md) records the experiments. Eye tracking is disabled. Controller motor vibration is unverified. Shader packs remain player-managed.
 
 - [x] Add GPU timestamps and memory counters. Keep CPU submission timing distinct from display refresh and GPU time.
 
 ### v0.4 • Frame pacing and optimization
 
-[Test 20](../PSVR2-test-20/README.md) adds launcher memory presets and heap samples. [Test 21](../PSVR2-test-21/README.md) defaults to 4 GB, keeps 3 GB for recovery and retains the experimental 5 GB option. Check the default on a base PS5.
+Test 20 adds launcher memory presets and heap samples. Test 21 defaults to 4 GB, keeps 3 GB for recovery and retains the experimental 5 GB option. Check the default on a base PS5.
 
-[Test 19](../PSVR2-test-19/README.md) adds optional batched eye copies and CPU timing for queue idle, copy recording, submissions and TV mirror setup. Compare both modes on hardware before choosing a default.
+Test 19 adds optional batched eye copies and CPU timing for queue idle, copy recording, submissions and TV mirror setup. Compare both modes on hardware before choosing a default.
 
-[Test 22](../PSVR2-test-22/README.md) adds optional graphics queue timestamps and a one-session native 90 Hz experiment. Compare the measured VR port cadence, successful submissions and p95 frame intervals at 1280 before evaluating 1440. Keep 60 FPS with 120 Hz reprojection as the default.
+Test 22 adds optional graphics queue timestamps and a one-session native 90 Hz experiment. Compare the measured VR port cadence, successful submissions and p95 frame intervals at 1280 before evaluating 1440. Keep 60 FPS with 120 Hz reprojection as the default.
 
-[Test 23](../PSVR2-test-23/README.md) keeps native 90 Hz selected after a successful start and tests reduced TV updates. In Test 22 the PS5 Pro VR port ran at 89.9 Hz with a median 59.9 app submissions per second at 1024 per eye. Raising Minecraft’s FPS limit to Unlimited did not lift the cap. On PS5 Pro at 1024 pixels per eye with a 5 GB heap, the median submission rate was 59.9 FPS across 12 full TV update windows and 89.8 FPS across 30 reduced TV update windows. Occasional dips remained. Base PS5 results are pending.
+Test 23 keeps native 90 Hz selected after a successful start and tests reduced TV updates. In Test 22 the PS5 Pro VR port ran at 89.9 Hz with a median 59.9 app submissions per second at 1024 per eye. Raising Minecraft’s FPS limit to Unlimited did not lift the cap. On PS5 Pro at 1024 pixels per eye with a 5 GB heap, the median submission rate was 59.9 FPS across 12 full TV update windows and 89.8 FPS across 30 reduced TV update windows. Occasional dips remained. Base PS5 results are pending.
 
 Use measured headroom to decide whether to test per-slot fences with explicit image lifetime checks, dynamic internal resolution with hysteresis or mild sharpening. Preserve a fixed-size fallback.

@@ -8,7 +8,6 @@ __pycache__/
 /ProsperoCraft/
 /VivecraftMod/
 /ps5-java25-homebrew/
-/PSVR2-test-0[1-5]/
 /build-*
 !/build-display/
 /build-display/*
@@ -18,5 +17,5 @@ __pycache__/
 !/build-display/test.sh
 !/build-display/test_cursor.py
 
-/PSVR2-test-08/
-/PSVR2-test-*/PPSA*
+# Local PS VR2 test builds, including archived runs
+PSVR2-test-*/

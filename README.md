@@ -5,7 +5,7 @@
   <p><a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v0.5 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.5/PPSA73642.zip)** — [Test 28 guide](PSVR2-test-28/README.md) · [SHA-256](PSVR2-test-28/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.5 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.5/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.5/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
 MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods and support.
 
@@ -24,7 +24,7 @@ You need a PS5 configured for compatible native homebrew, PS VR2, both Sense con
 
 ### Shaders (experimental)
 
-New Fabric PSVR2 instances download Vitrail and its preset mods. For existing instances choose **Mods → Approved → Apply VR preset → Confirm VR preset**. The [preset](PSVR2-test-27/README.md) checks compatibility when downloading mods and may change managed versions.
+New Fabric PSVR2 instances download Vitrail and its preset mods. For existing instances choose **Mods → Approved → Apply VR preset → Confirm VR preset**. The [preset](docs/MOD-PRESET.md) checks compatibility when downloading mods and may change managed versions.
 
 Upload a shader pack ZIP under **Shaders** through the browser manager. Join your world with shaders off, then select the pack in Vitrail. On a keyboard use **I** for selection and **K** to toggle. Turn shaders off before quitting to reduce the risk of a startup freeze. See [pack results and limitations](docs/COMPATIBILITY.md#test-28-shader-reports).
 
@@ -46,7 +46,7 @@ Press **Options** in the launcher for the illustrated guide. In flat menus, use 
 
 <details><summary>Sense controller reference</summary>
 
-![Sense controls](history/PSVR2-test-10/Sense-guide.png)
+![Sense controls](branding/Sense-guide.png)
 
 </details>
 

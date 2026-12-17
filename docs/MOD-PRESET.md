@@ -1,6 +1,6 @@
-# MCVR v0.5 • Test 27
+# Fabric PSVR2 mod preset
 
-Back up worlds, close MCVR and install the full extracted PPSA73642 folder, content version 00.005.027. This is a local PS5 test candidate.
+Back up your worlds before applying the full preset to an existing instance. See the [installation guide](../README.md#first-launch) for new installations.
 
 ## When it checks
 
@@ -11,7 +11,7 @@ Back up worlds, close MCVR and install the full extracted PPSA73642 folder, cont
 
 ## Selection policy
 
-The launcher requests listed Fabric 26.3 releases in descending publication order. It accepts stable builds plus Vitrail betas. It considers up to four recent releases per project plus the installed and [Test 26 baseline](../PSVR2-test-26/README.md) when still listed at or above that baseline. It tries combinations in order of Vitrail, Sodium, Sodium Extra, Fabric API and ImmediatelyFast, then retries the reviewed combination if the bounded search runs out.
+The launcher requests listed Fabric 26.3 releases in descending publication order. It accepts stable builds plus Vitrail betas. It considers up to four recent releases per project plus the installed and reviewed baseline when still listed at or above that baseline. It tries combinations in order of Vitrail, Sodium, Sodium Extra, Fabric API and ImmediatelyFast, then retries the reviewed combination if the bounded search runs out.
 
 The Vitrail 0.13.0-beta exception remains specific to that release. Newer releases can use newer Sodium pairs. The launcher checks downloaded hashes, Fabric requirements, top-level breaks, project pins, enabled local mods and the existing graphics restrictions. It stages files before publishing. A failed network request or checksum check stops installation. A complete incompatible set leaves the existing files in place.
 
@@ -19,6 +19,4 @@ The live host installation selected Fabric API 0.169.4, Sodium 0.9.2, Sodium Ext
 
 ## Hardware check
 
-Confirm the versions in Installed and launch with shaders off. Test each eye, controller input and world loading before following the [shader plan](../docs/V0.5-PLAN.md). Mod declarations cannot prove runtime or headset compatibility. Record the exact versions and report regressions.
-
-[Host validation](validation.json) · [Checksum](SHA256SUMS)
+Confirm the versions in Installed and launch with shaders off. Test each eye, controller input and world loading before following the [shader plan](V0.5-PLAN.md). Mod declarations cannot prove runtime or headset compatibility. Record the exact versions and report regressions.
