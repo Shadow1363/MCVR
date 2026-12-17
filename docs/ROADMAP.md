@@ -2,7 +2,7 @@
 
 ## Baseline and release policy
 
-Keep [v0.1beta](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.1beta) as the known working rollback. Test 06 on Fabric 26.3 needed L3 + R3 before Play. The tester reported working VR and Sodium. Record firmware, exact mods and settings on future tests. A successful package build alone does not establish headset compatibility.
+Keep [v0.1beta](https://github.com/Shadow1363/MCVR/releases/tag/v0.1beta) as the known working rollback. Test 06 on Fabric 26.3 needed L3 + R3 before Play. The tester reported working VR and Sodium. Record firmware, exact mods and settings on future tests. A successful package build alone does not establish headset compatibility.
 
 ## v0.2 • Clarity and controls
 
@@ -40,7 +40,7 @@ The [Test 15 candidate](../history/PSVR2-test-15/README.md) introduces MCVR bran
 
 [Test 22](../PSVR2-test-22/README.md) adds optional graphics queue timestamps and a one-session native 90 Hz experiment. Compare the measured VR port cadence, successful submissions and p95 frame intervals at 1280 before evaluating 1440. Keep 60 FPS with 120 Hz reprojection as the default.
 
-[Test 23](../PSVR2-test-23/README.md) keeps native 90 Hz selected after a successful start and tests reduced TV updates. In Test 22 the PS5 Pro VR port ran at 89.9 Hz with a median 59.9 app submissions per second at 1024 per eye. Raising Minecraft’s FPS limit to Unlimited did not lift the cap. Compare TV acquisition and presentation time, headset polling, VR passes and limiter calls before assigning the cause.
+[Test 23](../PSVR2-test-23/README.md) keeps native 90 Hz selected after a successful start and tests reduced TV updates. In Test 22 the PS5 Pro VR port ran at 89.9 Hz with a median 59.9 app submissions per second at 1024 per eye. Raising Minecraft’s FPS limit to Unlimited did not lift the cap. On PS5 Pro at 1024 pixels per eye with a 5 GB heap, the median submission rate was 59.9 FPS across 12 full TV update windows and 89.8 FPS across 30 reduced TV update windows. Occasional dips remained. Base PS5 results are pending.
 
 Use measured headroom to decide whether to test per-slot fences with explicit image lifetime checks, dynamic internal resolution with hysteresis or mild sharpening. Preserve a fixed-size fallback.
 

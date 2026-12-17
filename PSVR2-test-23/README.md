@@ -20,6 +20,10 @@ Local PS5 build 00.004.023 for PPSA73642. Back up your worlds and install the en
 
 Compare submissions per second, interval p95 and the per-frame averages. A complete steady tracked window at reduced TV cadence should show around 100 TV acquisitions and 200 skipped acquisitions per 300 headset intervals. The limiter call count can be zero with Unlimited. A nonzero count by itself does not mean the limiter slept. Vivecraft normally cancels the work inside the limiter for this provider. The last limiter argument is a setting, not a measurement.
 
-Host tests cover cadence, the return to full updates, simulated headset fallback and counter reporting. The 90 FPS target and in-game TV presentation still require hardware validation.
+Host tests cover cadence, the return to full updates, simulated headset fallback and counter reporting.
+
+## Console results after packaging
+
+On PS5 Pro at 1024 pixels per eye with a 5 GB heap, the median submission rate was 59.9 FPS across 12 full TV update windows and 89.8 FPS across 30 reduced TV update windows. Occasional dips remained. Base PS5 results are pending.
 
 [Validation](validation.json) · [SHA-256](SHA256SUMS)

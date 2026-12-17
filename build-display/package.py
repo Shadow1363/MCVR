@@ -165,7 +165,7 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'FrameStats' in provider and b'psBatch' in vr.read('org/vivecraft/client_vr/provider/psvr2/PSVR2$1.class')
   assert b'vkCmdCopyImageToBuffer' in vr.read('org/vivecraft/client_vr/provider/psvr2/StereoBuffers.class')
  record={'build':'MCVR v0.4 Test 23','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
- # Keep the public store metadata on v0.3.1 until this experiment is promoted.
+ # Promote root metadata from the tested ZIP separately after hardware approval.
  (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n')
  (out/'SHA256SUMS').write_text(record['zip_sha256']+'  PPSA73642.zip\n')
  print(record)

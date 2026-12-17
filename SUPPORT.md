@@ -14,6 +14,6 @@ Enter the mod name, exact version, original HTTPS project link, dependencies and
 
 - **Save report** works without GitHub access. Send the saved file to the maintainer through your agreed private channel.
 - **Review on GitHub** opens an issue draft containing your entered text in the URL. This can appear in browser history. The log excerpt stays out of that URL. Attach the reviewed text file yourself if needed and submit the issue on GitHub. Private repository access is required.
-- With repository access, you can also [report a bug](https://github.com/Shadow1363/ProsperoCraft-PSVR2/issues/new?template=bug.md) or [recommend a mod](https://github.com/Shadow1363/ProsperoCraft-PSVR2/issues/new?template=mod.md) directly.
+- With repository access, you can also [report a bug](https://github.com/Shadow1363/MCVR/issues/new?template=bug.md) or [recommend a mod](https://github.com/Shadow1363/MCVR/issues/new?template=mod.md) directly.
 
 The existing diagnostics server is read-only and accessible on the local network without a pairing code. Use a trusted network. Never forward port 8765 to the internet. Leave pairing codes, tokens, account details, world files, server addresses and full startup logs out of reports. Report a possible security issue privately to the maintainer.

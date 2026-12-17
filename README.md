@@ -5,22 +5,26 @@
   <p><a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v0.3.1 · Download for PS5](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/download/v0.3.1/PPSA73642.zip)** — [Test 18 checklist](PSVR2-test-18/README.md) · [SHA-256](PSVR2-test-18/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.4 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.4/PPSA73642.zip)** — [Test 23 results](PSVR2-test-23/README.md) · [SHA-256](PSVR2-test-23/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
 MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods and support.
 
 > [!IMPORTANT]
-> Test 18 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.3.1) for this build.
+> MCVR v0.4 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.4) for this build.
 
 ## First launch
 
 You need a PS5 configured for compatible native homebrew, PS VR2, both Sense controllers and your own Minecraft Java Edition account. Minecraft game files are not included.
 
-1. Extract the entire test ZIP. Install the **PPSA73642** folder with its `sce_sys` directory intact. Never rename it to the earlier title ID.
+1. Extract the entire ZIP. Install the **PPSA73642** folder with its `sce_sys` directory intact. Never rename it to the earlier title ID.
 2. Turn on the headset and both controllers, then open **MCVR**. Sign in through the launcher.
 3. Create an instance and select **Loader → Fabric PSVR2**. Choose any name. The launcher selects Minecraft 26.3 and the MCVR icon, and supplies Vivecraft. Leave additional Vivecraft JARs out.
 4. Choose **Play**. If a previous startup was interrupted, press **L3 + R3** in the launcher before retrying.
 5. In Minecraft choose **PS VR2 (MCVR)** and enable VR. Start with the balanced 1440 preset under **VR Settings → PS VR2 & Sense**.
+
+### Performance
+
+MCVR defaults to a 4 GB Java heap and 60 FPS with 120 Hz reprojection. For higher headset frame rates, enable **Native 90 Hz** under **VR Settings → PS VR2 & Sense**, keep **Reduce TV updates** enabled and restart VR. Try 1024 pixels per eye first. The TV mirror updates once every three tracked frames. Check F3 for actual FPS.
 
 ### Existing instances
 

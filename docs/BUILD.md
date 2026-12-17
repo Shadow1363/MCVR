@@ -29,7 +29,7 @@ python3 build-display/test_cursor.py
 (cd PSVR2-test-23 && shasum -a 256 -c SHA256SUMS)
 ```
 
-Test 23 keeps the store metadata and root sce_sys on v0.3.1. The test ZIP has its own updated param.json.
+After hardware testing, copy sce_sys/param.json and sce_sys/icon0.png from the approved ZIP to the repository’s sce_sys directory. Update the tag and test folder in store/prepare.py and follow the [catalog checks](../store/README.md).
 
 The source package and relink control use upstream PPSA99874. The output directory, native diagnostics and Java title identity use PPSA73642. Keep the Java compatibility property app_version at 01.000.316 because the inherited launcher gates Fabric features on it. MCVR's separate contentVersion is set in build-display/package.py. The native launcher version is set in build-display/compile.sh.
 

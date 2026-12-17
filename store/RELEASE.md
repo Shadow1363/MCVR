@@ -1,21 +1,26 @@
-# MCVR v0.3.1
+# MCVR v0.4
 
-Use **PPSA73642.zip** to install or update MCVR. This patch keeps title ID **PPSA73642** and advances the PS5 content version to **00.003.018**.
+**Native 90 Hz is now available for PS VR2.** In Minecraft, open **VR Settings → PS VR2 & Sense**, enable **Native 90 Hz**, leave **Reduce TV updates** on and restart VR. The instance remembers the mode after a successful start. If the headset rejects the mode, MCVR retries the default 60 FPS with 120 Hz reprojection.
 
-## Changes
+## What to expect
 
-- Removed the Windows treadmill SDKs, Microsoft debug runtimes and desktop OpenVR native packages from Vivecraft for PS5.
-- Added checks for desktop binaries in the Vivecraft JAR and excluded Windows DLLs and executables from the source archive.
-- All 833 compiled Vivecraft classes match v0.3 byte for byte.
+With reduced TV updates, MCVR sends the TV one image every three tracked frames. That means about 30 TV updates per second when the headset receives 90. Normal TV updates resume outside VR, at 60 FPS or when tracking drops.
 
-## Installation
+In one PS5 Pro run at 1024 pixels per eye with a 5 GB heap, median headset submissions rose from **59.9 FPS** with full TV updates to **89.8 FPS** with reduced updates. Frame rates dipped during the run. Base PS5 performance is unverified. Check F3 for FPS. The settings heading shows the selected mode.
 
-Back up your worlds. Extract the complete PPSA73642 folder and install it over v0.3. Your existing MCVR library uses the same storage location. Older PPSA99874 installations have a separate library.
+## Other changes
 
-For a new instance, select **Fabric PSVR2**, choose any name and enable VR in Minecraft. The launcher supplies Vivecraft for Minecraft 26.3. You need your own Minecraft Java Edition account.
+- The default Java heap is now 4 GB. Choose 3 GB for recovery or try 5 GB in the launcher.
+- Optional batched eye copies and GPU timing help compare performance. The [frame report tool](https://github.com/Shadow1363/MCVR/blob/v0.4/support/frame_report.py) summarizes timing logs locally.
 
-## Verification and limitations
+## Install or update
 
-Host tests and package checks passed. This patch still needs a PS5 hardware check. Haptic feedback varies by firmware. Eye tracking and foveated rendering remain disabled.
+Back up your worlds. Extract **PPSA73642.zip** and install the complete **PPSA73642** folder over v0.3.1. The PS5 content version is **00.004.023**. Existing MCVR instances stay in the same library. Older PPSA99874 installations use separate storage.
 
-Developers can download the source archive, OpenAL source and relink kit, and build validation JSON. See [build instructions](https://github.com/Shadow1363/ProsperoCraft-PSVR2/blob/v0.3.1/docs/BUILD.md) and [credits](https://github.com/Shadow1363/ProsperoCraft-PSVR2/blob/v0.3.1/CREDITS.md).
+For a new instance, select **Fabric PSVR2** and choose any name. MCVR supplies Vivecraft for Minecraft 26.3. You need your own Minecraft Java Edition account.
+
+## Known limitations
+
+An earlier test build reported a single-player protocol error after the Vivecraft archive changed. It did not recur in this run. Back up your worlds and [report repeat failures](https://github.com/Shadow1363/MCVR/blob/v0.4/SUPPORT.md). Haptics vary by firmware. Eye tracking and foveated rendering remain disabled.
+
+Developers can download **MCVR-v0.4-sources.tar.gz**, the OpenAL source and relink kit, build validation JSON and SHA256SUMS. See [build instructions](https://github.com/Shadow1363/MCVR/blob/v0.4/docs/BUILD.md) and [credits](https://github.com/Shadow1363/MCVR/blob/v0.4/CREDITS.md).
