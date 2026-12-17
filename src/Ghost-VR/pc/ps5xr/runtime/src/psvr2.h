@@ -149,7 +149,7 @@ int psvr2_headset_haptic(float amplitude);
 /* Sense adaptive trigger: libScePad's trigger effect mode (0 off, 1 feedback,
  * 2 weapon, ...) and its first four bytes. Kept and given again when the
  * controller comes back; off on psvr2_shutdown. */
-void psvr2_set_trigger(int side, uint32_t mode, const uint8_t data[4]);
+int psvr2_set_trigger(int side, uint32_t mode, const uint8_t data[4]);
 /* Weapon trigger effects on the Sense controllers: bit 0 left hand, bit 1 right. */
 void psvr2_set_weapon_triggers(int hands);
 

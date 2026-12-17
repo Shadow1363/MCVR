@@ -42,9 +42,16 @@ public class ClientStartup25 {
         assert call(4) == 0 && data[1] == 1.6f && data[6] == 1;
         assert data[7]==1 && data[8]==-.3f && data[15]==2 && data[17]==.75f;
         assert data[18]==1 && data[19]==.3f && data[26]==1;
+        assert psvr2(15,new float[]{Float.NaN},null,null,null)==-8;
+        assert call(16)==0 && effectState()==50;
+        assert call(16)==-2;
+        assert call(17)==0 && effectState()==0;
+        assert call(16)==0 && effectState()==50;
+        Thread.sleep(2150);
+        assert effectState()==0;
         assert call(15)==0 && effectState()==1;
         assert call(15)==-2;
-        Thread.sleep(200);
+        Thread.sleep(300);
         assert effectState()==0;
         assert psvr2(14,new float[]{0,32},null,null,null)==0;
         float[] fx = {.25f, 40, 100, 1, 1};
@@ -58,6 +65,7 @@ public class ClientStartup25 {
         assert psvr2(13,fx,null,null,null)==0;
         assert psvr2(13,new float[5],null,null,null)==0 && effectState()==0;
         assert call(4) == 0 && data[7]==0 && data[15]==0 && data[18]==1;
+        assert call(16)==-1;
         float[] pulse = {.4f,.1f};
         assert psvr2(5,pulse,null,null,null)==-1;
         assert psvr2(6,new float[]{1,Float.NaN},null,null,null)==-8;

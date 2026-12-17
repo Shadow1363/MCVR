@@ -21,7 +21,16 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     if (op == 0 || op == 3 || op == 7) pads.close();
     static Effects effects;
     if (op == 3) { effects.close(); session.close(); return 0; }
-    if (op == 15) return session.active ? effects.test() : -1;
+    if (op == 15) {
+        if (!session.active) return -1;
+        if (!values || env->GetArrayLength(values) < 1) return -8;
+        float pct;
+        env->GetFloatArrayRegion(values, 0, 1, &pct);
+        return pct >= 0 && pct <= 100 ? effects.test(pct) : -8;
+    }
+    if (op == 16) return session.active && session.tracked[0] && session.tracked[1] ?
+        effects.testLeft() : -1;
+    if (op == 17) { effects.cancel(); return 0; }
     if (op == 13 || op == 14) {
         if (!session.active) return -1;
         const int n = op == 13 ? 5 : 2;
@@ -114,6 +123,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         result = session.begin(data, op == 4);
         static int previous=-1;
         int mask = op == 12 ? 5 : op == 1 ? 4 : (data[7] ? 1 : 0) | (data[18] ? 2 : 0);
+        if (mask != 3) effects.cancel();
         if (session.active && (session.frame==1 || (mask!=previous && session.frame%30==0))) {
             pc_vr_note("frame.sense", mask);
             previous=mask;

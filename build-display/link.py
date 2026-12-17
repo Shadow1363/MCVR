@@ -69,7 +69,7 @@ def build(vr):
  if not vr: assert sha(out)==release['eboot_sha256'],'Unmodified eboot mismatch'
  else:
   symbols=subprocess.check_output(['llvm-nm','-C',pie],text=True)
-  for target in ['prospero_vr::dispatch','psvr2_init_output','psvr2_begin_frame','psvr2_submit','psvr2_shutdown','psvr2_get_controller','psvr2_poll','psvr2_haptic','scePadVrControllerReadState']:
+  for target in ['prospero_vr::dispatch','psvr2_init_output','psvr2_begin_frame','psvr2_submit','psvr2_shutdown','psvr2_get_controller','psvr2_poll','psvr2_haptic','scePadVrControllerReadState','scePadVrControllerSetTriggerEffects']:
    assert target in symbols,target
   assert b'psvr2\0' in out.read_bytes()
 build(False)

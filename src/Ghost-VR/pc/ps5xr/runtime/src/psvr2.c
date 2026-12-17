@@ -1128,6 +1128,10 @@ static void bind_vr_vibration(void)
         vr_vib_mode = pad_vr_export(pad, "scePadVrControllerSetVibrationMode", "Wf6-PNCyY20", 0x100b0, &rc_mode, &base);
         vr_vib = pad_vr_export(pad, "scePadVrControllerSetVibration", "DGCwN1Lmmys", 0x5610, &rc_vib, &base);
     }
+    pc_vr_note("sense.pad.loaded", found);
+    pc_vr_note("sense.mode.lookup", rc_mode);
+    pc_vr_note("sense.vibration.lookup", rc_vib);
+    pc_vr_note("sense.vibration.available", vr_vib != NULL);
     XRLOG("psvr2: Sense vibration setters: mode %s, intensity %s (libScePad %s, dlsym 0x%08x 0x%08x, base %p)",
           vr_vib_mode ? "found" : "not found", vr_vib ? "found" : "not found", found ? "loaded" : "missing",
           rc_mode, rc_vib, (void *)base);
@@ -1235,6 +1239,12 @@ typedef struct {
 _Static_assert(sizeof(trigger_effect_t) == 120, "libScePad's trigger effect layout");
 enum { TRIGGER_OFF = 0, TRIGGER_WEAPON = 2 };
 
+#ifdef PROSPERO_PSVR2
+// Same linked libScePad as the Sense input reader.
+extern int scePadVrControllerSetTriggerEffects(int left, int right, const trigger_effect_t *effect);
+#define set_vr_trigger_effects scePadVrControllerSetTriggerEffects
+static int bind_trigger_effects(void) { return 0; }
+#else
 static int (*set_vr_trigger_effects)(int left, int right, const trigger_effect_t *effect);
 
 static int bind_trigger_effects(void)
@@ -1281,6 +1291,8 @@ static int bind_trigger_effects(void)
           (unsigned long)bound_at);
     return set_vr_trigger_effects ? 0 : -1;
 }
+
+#endif
 
 /* What each trigger should do, and the controller each was last given to
  * (-1: not yet, or the controller went away). Under pad_lock. */
@@ -1342,10 +1354,10 @@ static void triggers_poll(void)
         triggers_apply();
 }
 
-void psvr2_set_trigger(int side, uint32_t mode, const uint8_t data[4])
+int psvr2_set_trigger(int side, uint32_t mode, const uint8_t data[4])
 {
     if (side < 0 || side > 1)
-        return;
+        return -8;
     trigger_command_t c;
     memset(&c, 0, sizeof c);
     c.mode = mode;
@@ -1357,7 +1369,9 @@ void psvr2_set_trigger(int side, uint32_t mode, const uint8_t data[4])
         T.dirty[side] = 1;
     }
     triggers_apply();
+    int rc = T.dirty[side] ? -1 : T.last_rc;
     pthread_mutex_unlock(&pad_lock);
+    return rc;
 }
 
 /* hands: bit 0 left, bit 1 right. A hand that holds a weapon gets a trigger
@@ -1375,6 +1389,7 @@ int psvr2_headset_haptic(float amplitude)
     int rc = -4;
     if (H.loaded && sceHmd2SetVibration) {
         int s = (int)(amplitude * 25.0f + 0.5f);
+        if (s > 0) pc_vr_note("headset.level", s);
         rc = sceHmd2SetVibration(H.hmd, s < 0 ? 0 : s > 25 ? 25 : s);
     }
     pc_vr_note(amplitude > 0 ? "headset.on" : "headset.off", rc);

@@ -137,8 +137,13 @@ public final class PSVR2 extends NullVR {
         return true;
     }
 
-    public int testHeadset() {
-        return opened && VRState.VR_RUNNING ? call(15, optics) : -1;
+    public int testFeedback(boolean trigger) {
+        if (!opened || !VRState.VR_RUNNING) return -1;
+        return call(trigger ? 16 : 15, new float[]{dh.vrSettings.psHit});
+    }
+
+    public void cancelFeedbackTest() {
+        if (opened) call(17, optics);
     }
 
     @Override public float getIPD() { return optics[4]; }

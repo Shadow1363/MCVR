@@ -24,11 +24,12 @@ struct Effects {
         return uint64_t(t.tv_sec) * 1000000 + t.tv_nsec / 1000;
     }
 
-    void set(int side, int value) {
-        if (value == strength[side]) return;
+    int set(int side, int value) {
+        if (value == strength[side]) return 0;
         uint8_t data[4]{1, uint8_t(value), 0, 0};
-        psvr2_set_trigger(side, value ? 1 : 0, data);
+        int rc = psvr2_set_trigger(side, value ? 1 : 0, data);
         strength[side] = value;
+        return rc;
     }
 
     void expire(uint64_t t) {
@@ -98,19 +99,40 @@ struct Effects {
         }
     }
 
-    int test() {
+    int test(float percent) {
         if (!running) return -3;
         pthread_mutex_lock(&mutex);
         const uint64_t t = now();
         int rc = -2;
         if (t >= testAfter && !headEnd) {
             testAfter = t + 1000000;
-            headEnd = t + 100000;
-            rc = psvr2_headset_haptic(.25f);
+            headEnd = t + 160000;
+            rc = psvr2_headset_haptic(.25f + .0035f * percent);
         }
         pthread_mutex_unlock(&mutex);
         pc_vr_note("headset.test", rc);
         return rc;
+    }
+
+    int testLeft() {
+        if (!running) return -3;
+        pthread_mutex_lock(&mutex);
+        int rc = -2;
+        if (!triggerEnd) {
+            triggerEnd = now() + 2000000;
+            rc = set(0, 5);
+            if (rc) expire(UINT64_MAX);
+        }
+        pthread_mutex_unlock(&mutex);
+        pc_vr_note("trigger.test.left", rc);
+        return rc;
+    }
+
+    void cancel() {
+        if (!running) return;
+        pthread_mutex_lock(&mutex);
+        expire(UINT64_MAX);
+        pthread_mutex_unlock(&mutex);
     }
 
     void update(const float* cmd) {

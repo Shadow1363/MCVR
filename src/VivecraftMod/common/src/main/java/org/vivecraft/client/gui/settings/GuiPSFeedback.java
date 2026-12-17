@@ -22,14 +22,26 @@ public final class GuiPSFeedback extends GuiVROptionsBase {
         }, true);
         unavailable("psfixed", width / 2 - 155);
         unavailable("psdynamic", width / 2 + 5);
-        Button test = Button.builder(Component.translatable("vivecraft.options.pstest"), b -> {
-            int rc = this.dataHolder.vr instanceof PSVR2 ps ? ps.testHeadset() : -1;
-            b.setMessage(Component.translatable(rc == 0 ? "vivecraft.options.pssent" :
+        testButton(false, width / 2 - 155);
+        testButton(true, width / 2 + 5);
+        super.addDefaultButtons();
+    }
+
+    private void testButton(boolean trigger, int x) {
+        Button test = Button.builder(Component.translatable(trigger ? "vivecraft.options.psleft" :
+            "vivecraft.options.pstest"), b -> {
+            int rc = this.dataHolder.vr instanceof PSVR2 ps ? ps.testFeedback(trigger) : -1;
+            b.setMessage(Component.translatable(rc == 0 ?
+                (trigger ? "vivecraft.options.psleftsent" : "vivecraft.options.pssent") :
                 rc == -2 ? "vivecraft.options.pswait" : "vivecraft.options.psfailed", rc));
-        }).bounds(width / 2 - 100, height / 6 + 130, 200, 20).build();
+        }).bounds(x, height / 6 + 130, 150, 20).build();
         test.active = VRState.VR_RUNNING && this.dataHolder.vr instanceof PSVR2;
         addRenderableWidget(test);
-        super.addDefaultButtons();
+    }
+
+    @Override public void removed() {
+        if (this.dataHolder.vr instanceof PSVR2 ps) ps.cancelFeedbackTest();
+        super.removed();
     }
 
     private void unavailable(String key, int x) {
