@@ -23,7 +23,7 @@ public class FrameStatsTest {
         }
         assert FrameStats.elapsedUs((1L<<36)-1000,500,36,2)==3;
         assert FrameStats.elapsedUs(1,1001,64,1)==1;
-        stats.mode(true);
+        stats.mode(90);
         assert stats.frame(false,t,0,0,0,0)==null;
         for(int i=1;i<=300;i++) {
             if(i%5==0) stats.gpu(i*10,200);
@@ -51,7 +51,17 @@ public class FrameStatsTest {
         assert !stats.skipTV(true,false);
         assert !stats.skipTV(true,true);
         for(int i=0;i<5;i++) assert !stats.skipTV(false,true);
-        stats.mode(false);
+        stats.mode(120);
+        assert !stats.skipTV(true,true);
+        assert stats.frame(false,t,0,0,0,0)==null;
+        for(int i=1;i<=300;i++) {
+            assert stats.skipTV(true,true)==(i%4!=0);
+            float[] row=stats.frame(false,t+=i<=250?8_333_333L:8_333_334L,0,0,0,0);
+            if(i==300) assert row[3]==50 && row[13]==120 && row[24]==225;
+        }
+        assert !stats.skipTV(true,false) && !stats.skipTV(true,true);
+        System.out.println("PASS native 120 Hz timing and 4:1 TV cadence");
+        stats.mode(60);
         assert stats.rate()==60;
         for(int i=0;i<5;i++) assert !stats.skipTV(true,true);
         System.out.println("PASS TV cadence, restore on tracking loss, 60 Hz gating and per-stage times");

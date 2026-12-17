@@ -90,13 +90,18 @@ public final class PSVR2 extends NullVR {
             initStatus = "Requires a PS VR2 build of MCVR";
             return false;
         }
-        boolean native90 = dh.vrSettings.psNext90;
-        if (native90) {
+        boolean try120 = dh.vrSettings.psTry120;
+        boolean native90 = !try120 && dh.vrSettings.psNext90;
+        if (try120) {
+            // Consume before allocation so an interrupted test cannot loop at launch.
+            dh.vrSettings.psTry120 = false;
+            dh.vrSettings.saveOptions();
+        } else if (native90) {
             // Arm a safe restart while initializing. Restore the preference on success.
             dh.vrSettings.psNext90 = false;
             dh.vrSettings.saveOptions();
         }
-        timings.mode(native90);
+        timings.mode(try120 ? 120 : native90 ? 90 : 60);
         output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
         try {
             output.allocate();
@@ -106,10 +111,10 @@ public final class PSVR2 extends NullVR {
             initStatus = failure.getMessage() + ". Try PS VR2 eye size 1024.";
             return false;
         }
-        int status = call(native90 ? 22 : 0, optics);
-        if (native90 && status == -5) {
+        int status = call(try120 ? 24 : native90 ? 22 : 0, optics);
+        if ((try120 || native90) && status == -5) {
             // The failed output session has been shut down. Reopen at the known rate.
-            timings.mode(false);
+            timings.mode(60);
             status = call(0, optics);
         }
         if (status != 0) {

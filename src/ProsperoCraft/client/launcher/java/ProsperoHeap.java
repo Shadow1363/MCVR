@@ -4,7 +4,8 @@ import java.nio.file.*;
 import java.util.List;
 
 final class ProsperoHeap {
-    static final List<String> LABELS = List.of("Compact  3 GB", "Standard  4 GB", "Extended  5 GB (experimental)");
+    static final List<String> LABELS = List.of("Compact  3 GB", "Standard  4 GB", "Extended  5 GB (experimental)",
+        "High  6 GB (experimental)");
     private final Path saved, pending;
     private final int active;
     int selected;
@@ -16,7 +17,7 @@ final class ProsperoHeap {
         pending = root.resolve("mcvr-heap.boot");
         active = (int)(maxBytes >> 30);
         recovered = "recovered".equals(status);
-        int requested = "5".equals(status) ? 5 : "4".equals(status) ? 4 : 3;
+        int requested = "6".equals(status) ? 6 : "5".equals(status) ? 5 : "4".equals(status) ? 4 : 3;
         if (requested != active) recovered = true;
         try {
             if (recovered) {
@@ -31,7 +32,7 @@ final class ProsperoHeap {
         }
     }
 
-    // Persist all three choices, including Compact after an interrupted boot.
+    // Persist all choices, including Compact after an interrupted boot.
     private void persist(int choice) throws IOException {
         Path tmp = Files.createTempFile(saved.getParent(), ".mcvr-heap-", ".tmp");
         try {

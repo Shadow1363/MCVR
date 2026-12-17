@@ -1,26 +1,23 @@
-# MCVR v0.4
+# MCVR v0.45
 
-**Native 90 Hz is now available for PS VR2.** In Minecraft, open **VR Settings → PS VR2 & Sense**, enable **Native 90 Hz**, leave **Reduce TV updates** on and restart VR. The instance remembers the mode after a successful start. If the headset rejects the mode, MCVR retries the default 60 FPS with 120 Hz reprojection.
+**Try native 120 Hz on PS VR2** and choose an optional 6 GB Java heap. This release uses the console-tested Test 25 build, PPSA73642 version 00.004.525.
 
-## What to expect
+## Try 120 Hz
 
-With reduced TV updates, MCVR sends the TV one image every three tracked frames. That means about 30 TV updates per second when the headset receives 90. Normal TV updates resume outside VR, at 60 FPS or when tracking drops.
+In **VR Settings → PS VR2 & Sense**, start at 1024 pixels per eye, enable **Reduce TV updates** and **Try 120 Hz once**, then restart VR. The TV updates every fourth tracked frame. The next VR start returns to your saved mode. If output setup rejects 120 Hz, MCVR retries at 60 FPS with 120 Hz reprojection.
 
-In one PS5 Pro run at 1024 pixels per eye with a 5 GB heap, median headset submissions rose from **59.9 FPS** with full TV updates to **89.8 FPS** with reduced updates. Frame rates dipped during the run. Base PS5 performance is unverified. Check F3 for FPS. The settings heading shows the selected mode.
+A PS5 Pro run with batched eye copies, reduced TV updates and 6 GB averaged 113.9 stereo submissions per second over 26,700 intervals and 119.7 over the final 11,700. Measured panel refresh was 119.8 Hz. Results vary by world, mods and hardware. Base PS5 performance remains unverified. Sodium Extra can count multiple render passes per headset frame.
 
-## Other changes
+## Memory and mods
 
-- The default Java heap is now 4 GB. Choose 3 GB for recovery or try 5 GB in the launcher.
-- Optional batched eye copies and GPU timing help compare performance. The [frame report tool](https://github.com/Shadow1363/MCVR/blob/v0.4/support/frame_report.py) summarizes timing logs locally.
+In launcher **Settings → Java memory**, choose **High 6 GB (experimental)** and fully close and reopen MCVR. This applies to all instances. Standard 4 GB remains the default. The 3 GB and 5 GB choices remain available.
 
-## Install or update
+Players reported Sodium, Sodium Extra, ImmediatelyFast and proximity voice chat working. Exact versions are unconfirmed. **Leave shader packs off for now.** A player reported crashes and an obstructed headset view. See [mod compatibility](https://github.com/Shadow1363/MCVR/blob/v0.45/docs/COMPATIBILITY.md).
 
-Back up your worlds. Extract **PPSA73642.zip** and install the complete **PPSA73642** folder over v0.3.1. The PS5 content version is **00.004.023**. Existing MCVR instances stay in the same library. Older PPSA99874 installations use separate storage.
+## Install
 
-For a new instance, select **Fabric PSVR2** and choose any name. MCVR supplies Vivecraft for Minecraft 26.3. You need your own Minecraft Java Edition account.
+Back up your worlds. Extract **PPSA73642.zip** and install the complete PPSA73642 folder over v0.4. Keep your existing instances. For a new instance choose **Fabric PSVR2**. MCVR supplies Vivecraft for Minecraft 26.3. You need your own Minecraft Java Edition account.
 
-## Known limitations
+[Setup and tests](https://github.com/Shadow1363/MCVR/blob/v0.45/PSVR2-test-25/README.md) · [Support](https://github.com/Shadow1363/MCVR/blob/v0.45/SUPPORT.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.45/docs/BUILD.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.45/CREDITS.md)
 
-An earlier test build reported a single-player protocol error after the Vivecraft archive changed. It did not recur in this run. Back up your worlds and [report repeat failures](https://github.com/Shadow1363/MCVR/blob/v0.4/SUPPORT.md). Haptics vary by firmware. Eye tracking and foveated rendering remain disabled.
-
-Developers can download **MCVR-v0.4-sources.tar.gz**, the OpenAL source and relink kit, build validation JSON and SHA256SUMS. See [build instructions](https://github.com/Shadow1363/MCVR/blob/v0.4/docs/BUILD.md) and [credits](https://github.com/Shadow1363/MCVR/blob/v0.4/CREDITS.md).
+Developers should use **MCVR-v0.45-sources.tar.gz** for the complete source trees. The OpenAL source and relink kit, validation JSON and SHA256SUMS are attached.

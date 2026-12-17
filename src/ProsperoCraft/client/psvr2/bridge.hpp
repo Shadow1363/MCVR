@@ -19,7 +19,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     static unsigned submitted, slow;
     static FlatPads pads;
     if (op == 10) return requested.load() ? 1 : 0;
-    if (op == 0 || op == 22 || op == 3 || op == 7) pads.close();
+    if (op == 0 || op == 22 || op == 24 || op == 3 || op == 7) pads.close();
     static Effects effects;
     if (op == 3) { effects.close(); session.close(); return 0; }
     if (op == 15) {
@@ -58,7 +58,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         env->GetFloatArrayRegion(values, 0, 30, stats);
         for (float v : stats) if (!(v >= 0 && v <= 60000000)) return -8;
         if (stats[0] > 1 || stats[3] > 300 || stats[14] > 300 ||
-            stats[18] > 1 || (stats[18] && stats[13] != 90) || stats[13] != psvr2_frame_hz()) return -8;
+            stats[18] > 1 || (stats[18] && stats[13] == 60) || stats[13] != psvr2_frame_hz()) return -8;
         uint64_t count = 0, time = 0;
         if (psvr2_vblank(&count, &time) == 0) {
             if (blankTime && time > blankTime && count > blankCount && count-blankCount < 100000)
@@ -119,7 +119,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         if (!result) effects.start();
         pc_vr_note("early.result",result);
         pc_vr_result(result,data);
-    } else if (op == 0 || op == 22) {
+    } else if (op == 0 || op == 22 || op == 24) {
         jobject refs[] = {a,b,c};
         if (!a) return -2;
         unsigned eye = eyeSize(env->GetDirectBufferCapacity(a));
@@ -135,8 +135,9 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_note("output.stereo.bytes", bytes * 3);
         start = last = worst = submitted = slow = 0;
         blankCount = blankTime = 0;
-        pc_vr_note("output.request.hz", op == 22 ? 90 : 60);
-        result = session.open(buffers, data, eye, op == 22);
+        const int target = op == 24 ? 120 : op == 22 ? 90 : 60;
+        pc_vr_note("output.request.hz", target);
+        result = session.open(buffers, data, eye, target);
         if (!result) {
             pc_vr_note("output.render.hz", int(psvr2_frame_hz()));
             pc_vr_note("output.panel.hz", int(psvr2_refresh_hz()));

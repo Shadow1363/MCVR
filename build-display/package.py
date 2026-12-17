@@ -4,10 +4,10 @@ from hashlib import sha256
 from io import BytesIO
 import json,shutil,subprocess
 w=Path('build-display')
-out=Path('PSVR2-test-23')
+out=Path('PSVR2-test-25')
 out.mkdir(exist_ok=True)
 title='PPSA73642'
-version='00.004.023'
+version='00.004.525'
 app=w/title
 j=app/'assets/java25'
 candidate=out/(title+'.zip')
@@ -16,7 +16,7 @@ if not app.exists(): shutil.copytree(w/'PPSA99874',app)
 # ProsperoBuild.VERSION gates 316-only Fabric startup. Keep the upstream compatibility version.
 identity=f'app_version=01.000.316\ntitle_id={title}\n'.encode()
 (j/'classes/prosperocraft-build.properties').write_bytes(identity)
-assert 'BUILD SUCCESSFUL' in (w/'fabric23.log').read_text()
+assert 'BUILD SUCCESSFUL' in (w/'fabric24.log').read_text()
 assert 'integrity: valid' in (w/'link2.log').read_text()
 
 base=Path('inputs/PPSA99874.zip')
@@ -27,7 +27,7 @@ assert digest(w/'psvr2.bin')!=digest(w/'baseline.bin')
 assert digest(j/'lib/modules')=='ab25d50269f303a4d2f6718e610f80afd8d512916ce3fee1e654b28cd258305e'
 binary=(w/'psvr2.bin').read_bytes()
 assert b'PPSA99874' not in binary and b'Forest\0' not in binary
-for tag in [b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T23',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
+for tag in [b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T25',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
  assert tag in binary,tag
 shutil.copyfile(w/'psvr2.bin',app/'eboot.bin')
 classes={p.name:p.read_bytes() for p in (w/'classes').glob('*.class')}
@@ -80,8 +80,9 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
  expected['localizedParameters']['en-US']['titleName']='MCVR'
  expected.update(attribute=0x62000000, attribute3=0x4080c40,titleId=title,conceptId=title[4:],contentId="IV9999-"+title+"_00-MCVRPSVR20000001",contentVersion=version)
  assert installed==expected
- for flag in (b'-Xmx3072m',b'-Xmx4096m',b'-Xmx5120m',b'-XX:SoftMaxHeapSize=2304m',b'-XX:SoftMaxHeapSize=3072m',b'-XX:SoftMaxHeapSize=4096m',b'mcvr-heap.boot',b'heap.max.mib'):
+ for flag in (b'-Xmx3072m',b'-Xmx4096m',b'-Xmx5120m',b'-Xmx6144m',b'-Dmcvr.heap=6',b'-XX:SoftMaxHeapSize=5120m',b'-XX:SoftMaxHeapSize=2304m',b'-XX:SoftMaxHeapSize=3072m',b'-XX:SoftMaxHeapSize=4096m',b'mcvr-heap.boot',b'heap.max.mib'):
   assert flag in binary,flag
+ assert b'High  6 GB (experimental)' in classes['ProsperoHeap.class']
  assert b'frame.%s' in binary and b'queueSubmit.us' in binary
  for name,path in art.items(): assert z.read('PPSA73642/sce_sys/'+name)==path.read_bytes()
  assert b'MCVR' in classes['ProsperoWebPage.class'] and b'MCVR' in classes['ProsperoTheme.class']
@@ -153,7 +154,8 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'activeRate' in provider and b'tvSkipped' in binary
   assert labels['vivecraft.options.PSVR_NEXT90']=='Native 90 Hz'
   assert '90 Hz' in labels['vivecraft.options.screen.psvr.90']
-  for opt in ('PSVR_NEXT90','PSVR_GPU','PSVR_SLOW_TV'):
+  assert '120 Hz' in labels['vivecraft.options.screen.psvr.120']
+  for opt in ('PSVR_TRY120','PSVR_NEXT90','PSVR_GPU','PSVR_SLOW_TV'):
    assert opt.encode() in vr.read('org/vivecraft/client/gui/settings/GuiPSVRSettings.class')
    assert labels['vivecraft.options.'+opt+'.tooltip']
   assert b'writeTimestamp' in vr.read('org/vivecraft/client_vr/provider/psvr2/GpuTimings.class')
@@ -164,7 +166,7 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'recordMirror' in vr.read('org/vivecraft/mixin/client_vr/MinecraftVRMixin.class')
   assert b'FrameStats' in provider and b'psBatch' in vr.read('org/vivecraft/client_vr/provider/psvr2/PSVR2$1.class')
   assert b'vkCmdCopyImageToBuffer' in vr.read('org/vivecraft/client_vr/provider/psvr2/StereoBuffers.class')
- record={'build':'MCVR v0.4 Test 23','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
+ record={'build':'MCVR v0.45 Test 25','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
  # Promote root metadata from the tested ZIP separately after hardware approval.
  (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n')
  (out/'SHA256SUMS').write_text(record['zip_sha256']+'  PPSA73642.zip\n')

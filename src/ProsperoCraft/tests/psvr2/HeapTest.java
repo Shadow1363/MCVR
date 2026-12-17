@@ -16,13 +16,21 @@ public class HeapTest {
                 run(root, args[0], "4", "4");
                 run(root, args[0], "4", "5");
                 run(root, args[0], "5", "5");
+                run(root, args[0], "5", "6");
+                run(root, args[0], "6", "6");
+                run(root, args[0], "6", "4");
+                run(root, args[0], "4", "6");
+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=6");
+                run(root, args[0], "recovered", "5");
                 // Consume the setting but never enter Java, as in an interrupted startup.
                 assert flags(root,args[0])[2].equals("-Dmcvr.heap=5");
                 run(root, args[0], "recovered", "3");
                 run(root, args[0], "3", "3");
-                Files.writeString(root.resolve("mcvr-heap.cfg"),"5 -XX:bad");
+                Files.writeString(root.resolve("mcvr-heap.cfg"),"7");
                 run(root, args[0], "recovered", "3");
-                System.out.println("PASS memory selection, Java 25 limits, persistence, interruption and invalid config");
+                Files.writeString(root.resolve("mcvr-heap.cfg"),"6 -XX:bad");
+                run(root, args[0], "recovered", "3");
+                System.out.println("PASS 3/4/5/6 GB memory selection, Java 25 limits, persistence, interruption and invalid config");
             } else {
                 Path dir=Path.of(args[0]);
                 String status=System.getProperty("mcvr.heap");
@@ -43,7 +51,7 @@ public class HeapTest {
                 assert heap.selected==next-3;
                 assert heap.detail().contains("Close and reopen")== (next!=active);
                 assert Files.readString(dir.resolve("mcvr-heap.cfg")).equals(Integer.toString(next));
-                try {heap.save(3);throw new AssertionError();} catch(java.io.IOException ok) {}
+                try {heap.save(4);throw new AssertionError();} catch(java.io.IOException ok) {}
             }
         } finally {
             try(var files=Files.list(root)){for(var file:files.toList()) Files.delete(file);}
@@ -59,7 +67,7 @@ public class HeapTest {
     }
     static void run(Path root,String binary,String expected,String next)throws Exception {
         String[] options=flags(root,binary);
-        String soft=switch(expected){case "4"->"3072";case "5"->"4096";default->"2304";};
+        String soft=switch(expected){case "4"->"3072";case "5"->"4096";case "6"->"5120";default->"2304";};
         assert options[1].equals("-XX:SoftMaxHeapSize="+soft+"m"):Arrays.toString(options);
         var java=new ProcessBuilder(System.getProperty("java.home")+"/bin/java","-ea","-Xms128m","-XX:+UseZGC",
             options[0],options[1],options[2],"-cp",System.getProperty("java.class.path"),"HeapTest",

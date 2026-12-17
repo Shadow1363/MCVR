@@ -142,6 +142,8 @@ public class VRSettings {
     public boolean psBatch = false;
     @SettingField(VrOptions.PSVR_NEXT90)
     public boolean psNext90 = false;
+    @SettingField(VrOptions.PSVR_TRY120)
+    public boolean psTry120 = false;
     @SettingField(VrOptions.PSVR_SLOW_TV)
     public boolean psSlowTV = true;
     @SettingField(VrOptions.PSVR_GPU)
@@ -1655,6 +1657,7 @@ public class VRSettings {
         PSVR_EYE,
         PSVR_BATCH(OptionType.BOOLEAN),
         PSVR_NEXT90(OptionType.BOOLEAN),
+        PSVR_TRY120(OptionType.BOOLEAN),
         PSVR_SLOW_TV(OptionType.BOOLEAN),
         PSVR_GPU(OptionType.BOOLEAN),
         PSVR_INVENTORY(OptionType.BOOLEAN),

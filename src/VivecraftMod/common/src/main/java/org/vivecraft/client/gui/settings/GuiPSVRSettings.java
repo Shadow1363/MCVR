@@ -24,7 +24,8 @@ public final class GuiPSVRSettings extends GuiVROptionsBase {
             new VROptionLayout(VrOptions.PSVR_BATCH, VROptionLayout.Position.POS_RIGHT, 4f, true, null),
             new VROptionLayout(VrOptions.PSVR_NEXT90, VROptionLayout.Position.POS_LEFT, 5f, true, null),
             new VROptionLayout(VrOptions.PSVR_GPU, VROptionLayout.Position.POS_RIGHT, 5f, true, null),
-            new VROptionLayout(VrOptions.PSVR_SLOW_TV, VROptionLayout.Position.POS_CENTER, 6f, true, null)
+            new VROptionLayout(VrOptions.PSVR_SLOW_TV, VROptionLayout.Position.POS_LEFT, 6f, true, null),
+            new VROptionLayout(VrOptions.PSVR_TRY120, VROptionLayout.Position.POS_RIGHT, 6f, true, null)
         }, false);
         super.addDefaultButtons();
     }

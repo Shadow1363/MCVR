@@ -96,14 +96,14 @@ public class ClientStartup25 {
             assert psvr2(0,data,eyes[0],eyes[1],a)==-2;
             data[0]=1;
             assert call(7)==0;
-            assert psvr2(eye==1440?22:0,data,eyes[0],eyes[1],eyes[2])==0;
+            assert psvr2(eye==1600?24:eye==1440?22:0,data,eyes[0],eyes[1],eyes[2])==0;
             stats[0]=0;
             stats[13]=eye==1440?60:90;
             assert psvr2(19,stats,null,null,null)==-8;
-            stats[13]=eye==1440?90:60;
-            stats[18]=eye==1440?1:0;
-            stats[24]=eye==1440?200:0;
-            stats[25]=stats[29]=eye==1440?100:300;
+            stats[13]=eye==1600?120:eye==1440?90:60;
+            stats[18]=eye>=1440?1:0;
+            stats[24]=eye==1600?225:eye==1440?200:0;
+            stats[25]=stats[29]=eye==1600?75:eye==1440?100:300;
             assert psvr2(19,stats,null,null,null)==0;
             assert call(3)==0;
         }

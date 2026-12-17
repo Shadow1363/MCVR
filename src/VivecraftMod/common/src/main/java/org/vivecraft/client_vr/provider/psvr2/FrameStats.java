@@ -16,7 +16,7 @@ final class FrameStats {
     int rate() { return hz; }
 
     boolean skipTV(boolean enabled, boolean tracked) {
-        boolean next = hz == 90 && enabled;
+        boolean next = hz > 60 && enabled;
         if (next != reduced) {
             reset();
             tvPhase = 0;
@@ -24,7 +24,7 @@ final class FrameStats {
         }
         if (!next || !tracked) { tvPhase = 0; return false; }
         boolean skip = tvPhase != 0;
-        tvPhase = (tvPhase + 1) % 3;
+        tvPhase = (tvPhase + 1) % (hz / 30);
         if (skip && last != 0) skipped++;
         return skip;
     }
@@ -46,8 +46,9 @@ final class FrameStats {
         return us >= 0 && us <= 60_000_000 ? Math.round(us) : -1;
     }
 
-    void mode(boolean native90) {
-        hz = native90 ? 90 : 60;
+    void mode(int target) {
+        if (target != 60 && target != 90 && target != 120) throw new IllegalArgumentException();
+        hz = target;
         reduced = false;
         tvPhase = 0;
         reset();
@@ -83,7 +84,7 @@ final class FrameStats {
         last = now;
         if (first) return null;
         intervals[count++] = (int) Math.min(delta / 1000, 60_000_000L);
-        if (delta > (hz == 90 ? 11_111_111L : 16_666_667L)) late++;
+        if (delta > Math.round(1_000_000_000.0 / hz)) late++;
         intervalNs += delta;
         copy += recordNs;
         submit += submitNs;

@@ -17,6 +17,8 @@ inline constexpr Profile fallback{"-Xmx3072m", "-XX:SoftMaxHeapSize=2304m", "-Dm
 inline constexpr Profile standard{"-Xmx4096m", "-XX:SoftMaxHeapSize=3072m", "-Dmcvr.heap=4"};
 inline constexpr Profile extended{"-Xmx5120m", "-XX:SoftMaxHeapSize=4096m", "-Dmcvr.heap=5"};
 
+inline constexpr Profile high{"-Xmx6144m", "-XX:SoftMaxHeapSize=5120m", "-Dmcvr.heap=6"};
+
 // Consume the saved setting before starting HotSpot. The launcher restores it
 // only after Java, the library and launcher have initialized successfully.
 inline Profile begin(const char *saved, const char *pending) noexcept {
@@ -34,11 +36,12 @@ inline Profile begin(const char *saved, const char *pending) noexcept {
     }
     char choice[2]{};
     bool valid = ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_size == 1 &&
-                 ::read(fd, choice, sizeof(choice)) == 1 && (choice[0] >= '3' && choice[0] <= '5');
+                 ::read(fd, choice, sizeof(choice)) == 1 && (choice[0] >= '3' && choice[0] <= '6');
     ::close(fd);
     if (!valid) return fallback;
     if (choice[0] == '3') return compact;
     if (::rename(saved, pending) != 0) return fallback;
+    if (choice[0] == '6') return high;
     return choice[0] == '4' ? standard : extended;
 }
 }

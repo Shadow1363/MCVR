@@ -92,7 +92,7 @@ struct Session {
         return 0;
     }
 
-    int open(void *buffers[3], float *data, unsigned eye, bool native90) {
+    int open(void *buffers[3], float *data, unsigned eye, int target) {
         if (active) return -1;
         for (int i = 0; i < 3; ++i) {
             if (!buffers[i] || (reinterpret_cast<uintptr_t>(buffers[i]) & 255)) return -2;
@@ -112,7 +112,8 @@ struct Session {
             right[i] = info.fov[i < 2 ? 1-i : i];
         }
         data[4] = info.ipd;
-        if (psvr2_output_start(eye, eye, buffers, 3, native90 ? PSVR2_MODE_90 : PSVR2_MODE_120_HALF)) {
+        if (psvr2_output_start(eye, eye, buffers, 3,
+                target == 120 ? PSVR2_MODE_120 : target == 90 ? PSVR2_MODE_90 : PSVR2_MODE_120_HALF)) {
             close();
             return -5;
         }
