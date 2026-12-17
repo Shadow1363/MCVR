@@ -128,13 +128,17 @@ public final class PSVR2 extends NullVR {
             for (String name : new String[]{"VK_EXT_fragment_density_map", "VK_KHR_fragment_shading_rate"}) {
                 mask = (mask << 2) | (available.contains(name) ? 1 : 0) | (enabled.contains(name + " (D)") ? 2 : 0);
             }
-            call(14, new float[]{mask});
+            call(14, new float[]{mask, available.size()});
         }
         super.init();
         hmdPoseLeftEye.translation(-getIPD() / 2, 0, 0);
         hmdPoseRightEye.translation(getIPD() / 2, 0, 0);
         headIsTracking = false;
         return true;
+    }
+
+    public int testHeadset() {
+        return opened && VRState.VR_RUNNING ? call(15, optics) : -1;
     }
 
     @Override public float getIPD() { return optics[4]; }

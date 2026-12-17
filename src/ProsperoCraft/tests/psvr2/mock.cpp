@@ -112,9 +112,10 @@ extern "C" JNIEXPORT void JNICALL Java_ClientStartup25_verify(JNIEnv *,jclass) {
 #include <atomic>
 static std::atomic<int> motor, resistance[2];
 static int gazeReads, gazeStops;
-void psvr2_headset_haptic(float value) {
+int psvr2_headset_haptic(float value) {
     assert(value == 0 || value == .25f);
     motor = value > 0;
+    return 0;
 }
 void psvr2_set_trigger(int side, uint32_t mode, const uint8_t data[4]) {
     assert(mode <= 1 && data[1] <= 6);

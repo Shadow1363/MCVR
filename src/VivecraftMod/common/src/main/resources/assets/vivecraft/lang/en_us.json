@@ -1,4 +1,8 @@
 {
+  "vivecraft.options.pstest": "Test headset pulse",
+  "vivecraft.options.pssent": "Pulse sent • Test again",
+  "vivecraft.options.pswait": "Wait a second • Retry",
+  "vivecraft.options.psfailed": "Pulse failed (%s) • Retry",
   "vivecraft.options.PSVR_HIT": "Hit & fall (%)",
   "vivecraft.options.PSVR_HIT.tooltip": "Headset pulse for direct damage and falls. Repeated hits are filtered. Set to zero to disable.",
   "vivecraft.options.PSVR_BLAST": "Explosions (%)",

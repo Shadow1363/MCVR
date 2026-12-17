@@ -42,6 +42,11 @@ public class ClientStartup25 {
         assert call(4) == 0 && data[1] == 1.6f && data[6] == 1;
         assert data[7]==1 && data[8]==-.3f && data[15]==2 && data[17]==.75f;
         assert data[18]==1 && data[19]==.3f && data[26]==1;
+        assert call(15)==0 && effectState()==1;
+        assert call(15)==-2;
+        Thread.sleep(200);
+        assert effectState()==0;
+        assert psvr2(14,new float[]{0,32},null,null,null)==0;
         float[] fx = {.25f, 40, 100, 1, 1};
         assert psvr2(13,new float[4],null,null,null)==-8;
         assert psvr2(13,new float[]{Float.NaN,0,0,0,1},null,null,null)==-8;

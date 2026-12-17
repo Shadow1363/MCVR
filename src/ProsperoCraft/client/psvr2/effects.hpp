@@ -10,11 +10,13 @@ namespace prospero_vr {
 struct Effects {
     pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
     pthread_t thread{};
-    bool running = false, failed = false;
+    bool running = false;
     uint64_t headEnd = 0, triggerEnd = 0;
     int strength[2]{};
     int samples = 0, valid = 0;
-    bool gaze = false;
+    bool gaze = false, moved = false;
+    float first[4]{};
+    uint64_t testAfter = 0;
 
     static uint64_t now() {
         timespec t{};
@@ -57,19 +59,30 @@ struct Effects {
     void sample(bool enabled) {
         if (enabled) {
             psvr2_pose direction{};
-            valid += psvr2_gaze(&direction) == 1;
+            if (psvr2_gaze(&direction) == 1) {
+                float dot = 0;
+                for (int i = 0; i < 4; ++i) {
+                    if (!valid) first[i] = direction.quat[i];
+                    dot += first[i] * direction.quat[i];
+                }
+                // Report only whether orientation changed by about five degrees.
+                moved |= valid && dot > -.999048f && dot < .999048f;
+                ++valid;
+            }
             ++samples;
         } else if (gaze) psvr2_stop_gaze();
         gaze = enabled;
         if (samples && (!enabled || samples >= 300)) {
             pc_vr_note("gaze.valid.percent", 100 * valid / samples);
+            pc_vr_note("gaze.changed", moved);
             samples = valid = 0;
+            moved = false;
+            for (float &v : first) v = 0;
         }
     }
 
-    void update(const float* cmd) {
-        sample(cmd[3] == 1);
-        if (!running && !failed && (cmd[0] || cmd[1] || cmd[2])) {
+    void start() {
+        if (!running) {
             pthread_attr_t attr;
             int rc = pthread_attr_init(&attr);
             if (!rc) {
@@ -80,10 +93,28 @@ struct Effects {
             }
             if (rc) {
                 running = false;
-                failed = true;
             }
             pc_vr_note("feedback.thread", rc);
         }
+    }
+
+    int test() {
+        if (!running) return -3;
+        pthread_mutex_lock(&mutex);
+        const uint64_t t = now();
+        int rc = -2;
+        if (t >= testAfter && !headEnd) {
+            testAfter = t + 1000000;
+            headEnd = t + 100000;
+            rc = psvr2_headset_haptic(.25f);
+        }
+        pthread_mutex_unlock(&mutex);
+        pc_vr_note("headset.test", rc);
+        return rc;
+    }
+
+    void update(const float* cmd) {
+        sample(cmd[3] == 1);
         if (!running) return;
         pthread_mutex_lock(&mutex);
         const uint64_t t = now();
@@ -104,7 +135,7 @@ struct Effects {
 
     void close() {
         sample(false);
-        failed = false;
+        testAfter = 0;
         if (!running) return;
         pthread_mutex_lock(&mutex);
         running = false;

@@ -21,14 +21,16 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     if (op == 0 || op == 3 || op == 7) pads.close();
     static Effects effects;
     if (op == 3) { effects.close(); session.close(); return 0; }
+    if (op == 15) return session.active ? effects.test() : -1;
     if (op == 13 || op == 14) {
         if (!session.active) return -1;
-        const int n = op == 13 ? 5 : 1;
+        const int n = op == 13 ? 5 : 2;
         if (!values || env->GetArrayLength(values) < n) return -8;
         float cmd[5]{};
         env->GetFloatArrayRegion(values, 0, n, cmd);
         if (op == 14) {
-            if (!(cmd[0] >= 0 && cmd[0] <= 15)) return -8;
+            if (!(cmd[0] >= 0 && cmd[0] <= 15 && cmd[1] >= 0 && cmd[1] <= 65535)) return -8;
+            pc_vr_note("vulkan.extensions.count", int(cmd[1]));
             pc_vr_note("vulkan.foveation.extensions", int(cmd[0]));
             return 0;
         }
@@ -85,6 +87,8 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_begin();
         pc_vr_note("early.begin",1);
         result = session.prepare();
+        // Reserve the timer thread after tracker initialization, before game startup.
+        if (!result) effects.start();
         pc_vr_note("early.result",result);
         pc_vr_result(result,data);
     } else if (op == 0) {
@@ -103,6 +107,8 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_note("output.stereo.bytes", bytes * 3);
         start = last = worst = submitted = slow = 0;
         result = session.open(buffers, data, eye);
+        if (!result) effects.start();
+        else if (!session.active) effects.close();
         pc_vr_result(result, data);
     } else if (op == 1 || op == 4 || op == 12) {
         result = session.begin(data, op == 4);

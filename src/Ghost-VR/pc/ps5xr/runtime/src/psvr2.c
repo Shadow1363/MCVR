@@ -1199,9 +1199,11 @@ void psvr2_haptic(int side, float amplitude, float seconds)
         static unsigned nfail, nok;
         if (rc != 0 && nfail < 4) {
             nfail++;
+            pc_vr_note("sense.rumble", rc);
             XRLOG("psvr2: vibration (%s pad 0x%x, %u) -> 0x%08x", sense ? "Sense" : "DualSense", h, v, rc);
         } else if (rc == 0 && v && nok < 2) {
             nok++;
+            pc_vr_note("sense.rumble", rc);
             XRLOG("psvr2: vibration (%s pad 0x%x, %u, %.0f ms) -> 0", sense ? "Sense" : "DualSense", h, v,
                   seconds * 1000.0f);
         }
@@ -1305,8 +1307,12 @@ static void triggers_apply(void)
     for (int side = 0; side < 2; side++)
         if (T.dirty[side] || T.given[side] != (side ? right : left))
             mask |= 1 << side;
-    if (!mask || bind_trigger_effects() != 0)
+    if (!mask) return;
+    int bind_rc = bind_trigger_effects();
+    if (bind_rc != 0) {
+        if (!T.logged++) pc_vr_note("trigger.bind", bind_rc);
         return;
+    }
     trigger_effect_t e;
     memset(&e, 0, sizeof e);
     e.mask = (uint8_t)mask;
@@ -1315,6 +1321,7 @@ static void triggers_apply(void)
     const int rc = set_vr_trigger_effects(left, right, &e);
     if (T.logged < 60 || rc != T.last_rc) {
         T.logged++;
+        pc_vr_note("trigger.apply", rc);
         XRLOG("psvr2: triggers %s%s left %u %u %u %u right %u %u %u %u -> 0x%08x", mask & 1 ? "L" : "",
               mask & 2 ? "R" : "", T.want[0].mode, T.want[0].data[0], T.want[0].data[1], T.want[0].data[2],
               T.want[1].mode, T.want[1].data[0], T.want[1].data[1], T.want[1].data[2], rc);
@@ -1363,12 +1370,15 @@ void psvr2_set_weapon_triggers(int hands)
         psvr2_set_trigger(side, hands & (1 << side) ? TRIGGER_WEAPON : TRIGGER_OFF, hands & (1 << side) ? gun : none);
 }
 
-void psvr2_headset_haptic(float amplitude)
+int psvr2_headset_haptic(float amplitude)
 {
+    int rc = -4;
     if (H.loaded && sceHmd2SetVibration) {
         int s = (int)(amplitude * 25.0f + 0.5f);
-        sceHmd2SetVibration(H.hmd, s < 0 ? 0 : s > 25 ? 25 : s);
+        rc = sceHmd2SetVibration(H.hmd, s < 0 ? 0 : s > 25 ? 25 : s);
     }
+    pc_vr_note(amplitude > 0 ? "headset.on" : "headset.off", rc);
+    return rc;
 }
 
 /* -- headset ---------------------------------------------------------------- */

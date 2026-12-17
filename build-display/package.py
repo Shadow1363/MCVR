@@ -4,13 +4,13 @@ from hashlib import sha256
 from io import BytesIO
 import json,shutil,subprocess
 w=Path('build-display')
-out=Path('PSVR2-test-11')
+out=Path('PSVR2-test-12')
 out.mkdir(exist_ok=True)
 app=w/'PPSA99874'
 j=app/'assets/java25'
 candidate=out/'PPSA99874.zip'
 assert not candidate.exists()
-assert 'BUILD SUCCESSFUL' in (w/'fabric11.log').read_text()
+assert 'BUILD SUCCESSFUL' in (w/'fabric12.log').read_text()
 assert 'integrity: valid' in (w/'link2.log').read_text()
 
 base=Path('inputs/PPSA99874.zip')
@@ -20,7 +20,7 @@ assert digest(w/'baseline.bin')=='493dbd6f1098b6726b0221b46edeede5a07aaa1d54c2cc
 assert digest(w/'psvr2.bin')!=digest(w/'baseline.bin')
 assert digest(j/'lib/modules')=='ab25d50269f303a4d2f6718e610f80afd8d512916ce3fee1e654b28cd258305e'
 binary=(w/'psvr2.bin').read_bytes()
-for tag in [b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T11',b'feedback.thread',b'gaze.valid.percent',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
+for tag in [b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T12',b'feedback.thread',b'headset.test',b'gaze.changed',b'gaze.valid.percent',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
  assert tag in binary,tag
 shutil.copyfile(w/'psvr2.bin',app/'eboot.bin')
 classes={p.name:p.read_bytes() for p in (w/'classes').glob('*.class')}
@@ -36,7 +36,7 @@ shutil.copyfile(next(Path('VivecraftMod/build/libs').glob('*fabric.jar')),mod)
 param=app/'sce_sys/param.json'
 metadata=json.loads(ZipFile(base).read('PPSA99874/sce_sys/param.json'))
 metadata.update(attribute=0x62000000, attribute3=0x4080c40)
-metadata['localizedParameters']['en-US']['titleName']='ProsperoCraft PS VR2 v0.3 Test 11'
+metadata['localizedParameters']['en-US']['titleName']='ProsperoCraft PS VR2 v0.3 Test 12'
 param.write_text(json.dumps(metadata,indent=2)+'\n')
 for path,name in [('Ghost-VR/LICENSE','Ghost-VR-LICENSE.txt'),('Ghost-VR/THIRD_PARTY_NOTICES.md','Ghost-VR-NOTICES.md'),('VivecraftMod/LICENSE.md','Vivecraft-LICENSE.md')]:
  shutil.copyfile(path,app/'licenses'/name)
@@ -59,7 +59,7 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
  assert not z.testzip()
  installed=json.loads(z.read('PPSA99874/sce_sys/param.json'))
  expected=json.loads(original.read('PPSA99874/sce_sys/param.json'))
- expected['localizedParameters']['en-US']['titleName']='ProsperoCraft PS VR2 v0.3 Test 11'
+ expected['localizedParameters']['en-US']['titleName']='ProsperoCraft PS VR2 v0.3 Test 12'
  expected.update(attribute=0x62000000, attribute3=0x4080c40)
  assert installed==expected
  assert len(z.namelist())==len(set(z.namelist()))
@@ -96,7 +96,7 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'blocked' in vr.read('org/vivecraft/client_vr/provider/psvr2/SenseHand.class')
   assert b'provider/psvr2/PSVR2' in vr.read('org/vivecraft/client_vr/provider/openvr_lwjgl/VRInputAction.class')
   assert b'vkCmdCopyImageToBuffer' in vr.read('org/vivecraft/client_vr/provider/psvr2/StereoBuffers.class')
- record={'build':'PS VR2 v0.3 Test 11','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':metadata['contentVersion'],'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
+ record={'build':'PS VR2 v0.3 Test 12','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':metadata['contentVersion'],'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
  (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n')
  (out/'SHA256SUMS').write_text(record['zip_sha256']+'  PPSA99874.zip\n')
  print(record)
