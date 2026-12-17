@@ -6,14 +6,36 @@ import java.util.Arrays;
 final class FrameStats {
     private static final int WINDOW = 300;
     private final int[] intervals = new int[WINDOW];
-    private final float[] report = new float[13];
+    private final float[] report = new float[18];
     private long last, copy, submit, idle, headset, mirror;
     private int count, late, mirrors;
     private boolean batched;
+    private int hz = 60, gpuCount;
+    private final int[] gpuRender = new int[WINDOW];
+    private long gpuCopy;
+
+    static long elapsedUs(long a, long b, int bits, double periodNs) {
+        long ticks = (b - a) & (-1L >>> (64 - bits));
+        double us = ticks * periodNs / 1000.0;
+        return us >= 0 && us <= 60_000_000 ? Math.round(us) : -1;
+    }
+
+    void mode(boolean native90) {
+        hz = native90 ? 90 : 60;
+        reset();
+    }
+
+    void gpu(long renderUs, long copyUs) {
+        if (last != 0 && gpuCount < WINDOW) {
+            gpuRender[gpuCount++] = (int)renderUs;
+            gpuCopy += copyUs;
+        }
+    }
 
     void reset() {
         last = copy = submit = idle = headset = mirror = 0;
-        count = late = mirrors = 0;
+        count = late = mirrors = gpuCount = 0;
+        gpuCopy = 0;
     }
 
     void mirror(long elapsed) {
@@ -31,7 +53,7 @@ final class FrameStats {
         last = now;
         if (first) return null;
         intervals[count++] = (int) Math.min(delta / 1000, 60_000_000L);
-        if (delta > 16_666_667L) late++;
+        if (delta > (hz == 90 ? 11_111_111L : 16_666_667L)) late++;
         copy += recordNs;
         submit += submitNs;
         idle += idleNs;
@@ -53,6 +75,12 @@ final class FrameStats {
         report[10] = Math.max(0L, committed - runtime.freeMemory()) >> 20;
         report[11] = committed >> 20;
         report[12] = runtime.maxMemory() >> 20;
+        report[13] = hz;
+        report[14] = gpuCount;
+        Arrays.sort(gpuRender, 0, gpuCount);
+        report[15] = gpuCount == 0 ? 0 : gpuRender[(gpuCount - 1) / 2];
+        report[16] = gpuCount == 0 ? 0 : gpuRender[(gpuCount * 95 + 99) / 100 - 1];
+        report[17] = gpuCount == 0 ? 0 : gpuCopy / gpuCount;
         reset();
         last = now;
         return report;

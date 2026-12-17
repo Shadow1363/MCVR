@@ -17,6 +17,7 @@ final class StereoBuffers {
     private final int bytes;
     private final VulkanHelper helper;
     private final VkDevice device;
+    final GpuTimings gpu;
     private final long[] buffer = new long[3];
     private final long[] memory = new long[3];
     final ByteBuffer[] mapped = new ByteBuffer[3];
@@ -26,6 +27,7 @@ final class StereoBuffers {
         bytes = eye * eye * 8;
         this.helper = helper;
         device = helper.getVulkanDevice().vkDevice();
+        gpu = new GpuTimings(helper.getVulkanDevice());
     }
 
     private static void check(int result) {
@@ -73,6 +75,7 @@ final class StereoBuffers {
             left.getWidth(0) != eye || left.getHeight(0) != eye ||
             right.getWidth(0) != eye || right.getHeight(0) != eye)
             throw new IllegalStateException("Invalid PS VR2 stereo target");
+        gpu.mark(1);
         long start = System.nanoTime();
         if (!batch) RenderSystem.getDevice().createCommandEncoder().submit();
         long recording = System.nanoTime();
@@ -99,18 +102,21 @@ final class StereoBuffers {
             // In 26.3 execute ends the shared encoder's current command buffer
             // before appending this copy. Both barriers still apply in batch mode.
             backend.createCommandEncoder().execute(cmd);
+            gpu.mark(2);
             long recorded = System.nanoTime();
             RenderSystem.getDevice().createCommandEncoder().submit();
             long waiting = System.nanoTime();
             // Hmd2 must never consume a slot while the GPU is writing to it.
             check(vkQueueWaitIdle(backend.graphicsQueue().vkQueue()));
             idleNs = System.nanoTime() - waiting;
+            gpu.read();
             recordNs = recorded - recording;
             submitNs = (recording - start) + (waiting - recorded);
         }
     }
 
     void close() {
+        gpu.close();
         for (int i = 0; i < 3; ++i) {
             if (mapped[i] != null) vkUnmapMemory(device, memory[i]);
             if (buffer[i] != 0) vkDestroyBuffer(device, buffer[i], null);

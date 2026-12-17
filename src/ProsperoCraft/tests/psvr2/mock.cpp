@@ -71,8 +71,18 @@ void psvr2_get_info(psvr2_info *info) {
     info->fov[1] = 1.1f;
     info->fov[2] = info->fov[3] = 1.f;
 }
+static int rate;
+float psvr2_frame_hz(){return float(rate);}
+float psvr2_refresh_hz(){return rate==90?90.f:120.f;}
+int psvr2_vblank(uint64_t *count,uint64_t *time){
+    static uint64_t ticks=0, us=0;
+    *count=(ticks+=rate); *time=(us+=1000000);
+    return 0;
+}
 int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
-    assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3 && mode == PSVR2_MODE_120_HALF);
+    assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3);
+    assert(mode == ((starts==2 || starts==5) ? PSVR2_MODE_90 : PSVR2_MODE_120_HALF));
+    rate = mode == PSVR2_MODE_90 ? 90 : 60;
     if(starts==2) pc_vr_step(19,"video.enable",static_cast<int>(0x80290019u));
     return starts == 2 ? -1 : 0;
 }

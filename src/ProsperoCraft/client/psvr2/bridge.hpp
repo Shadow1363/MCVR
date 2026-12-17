@@ -15,11 +15,11 @@ namespace prospero_vr {
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                              jobject a, jobject b, jobject c) {
     static Session session;
-    static uint64_t start, last, worst;
+    static uint64_t start, last, worst, blankCount, blankTime;
     static unsigned submitted, slow;
     static FlatPads pads;
     if (op == 10) return requested.load() ? 1 : 0;
-    if (op == 0 || op == 3 || op == 7) pads.close();
+    if (op == 0 || op == 22 || op == 3 || op == 7) pads.close();
     static Effects effects;
     if (op == 3) { effects.close(); session.close(); return 0; }
     if (op == 15) {
@@ -53,11 +53,19 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     }
     if (op == 19) {
         if (!session.active) return -1;
-        if (!values || env->GetArrayLength(values) != 13) return -8;
-        float stats[13];
-        env->GetFloatArrayRegion(values, 0, 13, stats);
+        if (!values || env->GetArrayLength(values) != 18) return -8;
+        float stats[18];
+        env->GetFloatArrayRegion(values, 0, 18, stats);
         for (float v : stats) if (!(v >= 0 && v <= 60000000)) return -8;
-        if (stats[0] > 1 || stats[3] > 300) return -8;
+        if (stats[0] > 1 || stats[3] > 300 || stats[14] > 300 ||
+            stats[13] != psvr2_frame_hz()) return -8;
+        uint64_t count = 0, time = 0;
+        if (psvr2_vblank(&count, &time) == 0) {
+            if (blankTime && time > blankTime && count > blankCount && count-blankCount < 100000)
+                pc_vr_note("video.vblank.hz.x10", int((count-blankCount)*10000000ull/(time-blankTime)));
+            blankCount = count;
+            blankTime = time;
+        }
         pc_vr_timings(stats);
         return 0;
     }
@@ -111,7 +119,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         if (!result) effects.start();
         pc_vr_note("early.result",result);
         pc_vr_result(result,data);
-    } else if (op == 0) {
+    } else if (op == 0 || op == 22) {
         jobject refs[] = {a,b,c};
         if (!a) return -2;
         unsigned eye = eyeSize(env->GetDirectBufferCapacity(a));
@@ -126,7 +134,14 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_note("output.eye", eye);
         pc_vr_note("output.stereo.bytes", bytes * 3);
         start = last = worst = submitted = slow = 0;
-        result = session.open(buffers, data, eye);
+        blankCount = blankTime = 0;
+        pc_vr_note("output.request.hz", op == 22 ? 90 : 60);
+        result = session.open(buffers, data, eye, op == 22);
+        if (!result) {
+            pc_vr_note("output.render.hz", int(psvr2_frame_hz()));
+            pc_vr_note("output.panel.hz", int(psvr2_refresh_hz()));
+            psvr2_vblank(&blankCount, &blankTime);
+        }
         if (!result) effects.start();
         else if (!session.active) effects.close();
         pc_vr_result(result, data);

@@ -366,6 +366,8 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
         boolean renderLevel, CallbackInfo ci)
     {
         if (VRState.VR_RUNNING) {
+            if (ClientDataHolderVR.getInstance().vr instanceof org.vivecraft.client_vr.provider.psvr2.PSVR2 ps)
+                ps.startGpuTiming();
             VRPassHelper.renderAndSubmit(renderLevel, this.deltaTracker);
         }
     }

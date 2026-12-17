@@ -1,51 +1,81 @@
-"""Summarize complete Test 19 through 21 windows from one local PS VR2 log."""
+"""Summarize complete Test 19–22 PS VR2 timing windows without mixing modes."""
+from collections import defaultdict
 import re
 import sys
 from statistics import median
 
-FIELDS = 'batch p50.us p95.us over16ms67 record.us queueSubmit.us idle.us hmd.us mirror.us mirrors'.split()
+FIELDS = 'batch p50.us p95.us overBudget record.us queueSubmit.us idle.us hmd.us mirror.us mirrors'.split()
+HEAP = 'heap.used.mib heap.committed.mib heap.max.mib'.split()
+GPU = 'gpu.stereo.p50.us gpu.stereo.p95.us gpu.copy.mean.us'.split()
+NEW = FIELDS + HEAP + ['target.hz','gpu.samples'] + GPU
+LINE = re.compile(r'^PSVR2 T(19|20|21|22) S00 ([\w.]+) (\d+) ')
 
 
 def windows(lines):
     row = {}
+    eye = 0
+    build = None
     for line in lines:
-        match = re.match(r'^PSVR2 T(?:19|20|21) S00 frame\.([\w.]+) (\d+) ', line)
-        if not match or match[1] not in FIELDS:
+        match = LINE.match(line)
+        if not match:
             continue
-        key = match[1]
-        if key == 'batch' or key != FIELDS[len(row)]:
+        version, event, value = match.groups()
+        if build != version or event == 'init.begin':
             row = {}
-        if key == FIELDS[len(row)]:
-            row[key] = int(match[2])
-        if len(row) == len(FIELDS):
-            if row['batch'] in (0, 1) and row['over16ms67'] <= 300:
-                yield row
+            eye = 0
+            build = version
+        if event == 'output.eye':
+            eye = int(value)
+        if not event.startswith('frame.'):
+            continue
+        key = event[6:]
+        if key == 'over16ms67':
+            key = 'overBudget'
+        fields = NEW if build == '22' else FIELDS
+        if key not in fields:
+            continue
+        if key != fields[len(row)]:
+            row = {}
+        if key == fields[len(row)]:
+            row[key] = int(value)
+        if len(row) == len(fields):
+            row.setdefault('target.hz',60)
+            if row['batch'] in (0,1) and row['overBudget'] <= 300 and row['target.hz'] in (60,90):
+                yield dict(row, build=build, eye=eye)
             row = {}
 
 
 def summarize(rows):
-    for mode in (0, 1):
-        samples = [row for row in rows if row['batch'] == mode]
-        if not samples:
-            continue
+    groups = defaultdict(list)
+    for r in rows:
+        groups[r['build'],r['eye'],r['target.hz'],r['batch'],r.get('heap.max.mib'),bool(r.get('gpu.samples'))].append(r)
+    for (build, eye, hz, mode, heap, gpu), samples in groups.items():
         def ms(key):
             values = [r[key] for r in samples if key != 'mirror.us' or r['mirrors']]
             return f'{median(values)/1000:.3f}' if values else 'n/a'
-        late = sum(r['over16ms67'] for r in samples)
-        print('ON' if mode else 'OFF', len(samples), f'windows, {late}/{300*len(samples)} over budget')
+        late = sum(r['overBudget'] for r in samples)
+        print(f'T{build} | {eye or "?"} px | {hz} FPS target | batch {"on" if mode else "off"} |',
+              f'{late}/{300*len(samples)} over {1000/hz:.2f} ms')
         print('Median of window values (ms)', '  '.join(
             k[:-3]+'='+ms(k) for k in FIELDS if k.endswith('.us')))
+        if heap:
+            print(f'Heap {heap} MiB, peak sampled use', max(r['heap.used.mib'] for r in samples),'MiB')
+        if gpu:
+            print('GPU timeline (ms)', '  '.join(k[:-3]+'='+ms(k) for k in GPU),
+                  'samples', sum(r['gpu.samples'] for r in samples))
+        elif build == '22':
+            print('GPU timing off or unavailable')
 
 
 if __name__ == '__main__':
     with open(sys.argv[1], errors='replace') as log:
         lines = log.readlines()
-        rows = list(windows(lines))
-        for key in ('used','committed','max'):
-            values = [int(m[1]) for line in lines if (m := re.match(
-                rf'^PSVR2 T(?:20|21) S00 frame\.heap\.{key}\.mib (\d+) ',line))]
-            if values:
-                print(f'Java heap {key} (MiB): {min(values)} to {max(values)} across {len(values)} samples')
+    rows = list(windows(lines))
     if not rows:
-        sys.exit('No complete Test 19 through 21 windows in this log.')
+        sys.exit('No complete Test 19–22 windows in this log.')
     summarize(rows)
+    for key in HEAP:
+        values = [int(m[1]) for line in lines if (m := re.match(
+            rf'^PSVR2 T(?:20|21) S00 frame\.{re.escape(key)} (\d+) ',line))]
+        if values:
+            print(f'Legacy {key}: {min(values)} to {max(values)} across {len(values)} samples')

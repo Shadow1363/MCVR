@@ -140,6 +140,10 @@ public class VRSettings {
     public EyeProfile psEye = EyeProfile.BALANCED;
     @SettingField(VrOptions.PSVR_BATCH)
     public boolean psBatch = false;
+    @SettingField(VrOptions.PSVR_NEXT90)
+    public boolean psNext90 = false;
+    @SettingField(VrOptions.PSVR_GPU)
+    public boolean psGpuTiming = false;
     @SettingField(VrOptions.PSVR_INVENTORY)
     public boolean psSwapInventory = false;
     @SettingField(VrOptions.PSVR_REACH)
@@ -1648,6 +1652,8 @@ public class VRSettings {
         PSVR_WATER(0f, 100f, 10f, 0),
         PSVR_EYE,
         PSVR_BATCH(OptionType.BOOLEAN),
+        PSVR_NEXT90(OptionType.BOOLEAN),
+        PSVR_GPU(OptionType.BOOLEAN),
         PSVR_INVENTORY(OptionType.BOOLEAN),
         PSVR_REACH(4f, 12f, 1f, 0),
         PSVR_PITCH(0f, 60f, 1f, 0),

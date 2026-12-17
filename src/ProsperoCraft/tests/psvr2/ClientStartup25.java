@@ -27,7 +27,7 @@ public class ClientStartup25 {
         assert psvr2(0,data,a,b,ByteBuffer.allocate(1)) == -2;
         assert psvr2(0,data,a,b,c)==-3;
         assert data[0]==8 && data[1]==0x8a72 && data[2]==7 && data[3]==0x1360;
-        int status = psvr2(0,data,a,b,c);
+        int status = psvr2(22,data,a,b,c);
         assert status == -5 : "PS VR2 initialization failed (" + status + ")";
         assert data[0]==19 && data[1]==0x8029 && data[2]==0x19;
         data[0]=0;
@@ -73,7 +73,7 @@ public class ClientStartup25 {
         assert call(4) == 0 && data[7]==0 && data[15]==0 && data[18]==1;
         assert call(16)==-1;
         assert call(19)==-8;
-        float[] stats = {1,16000,20000,21,55,60,1500,110,150,300,1750,2500,4096};
+        float[] stats = {1,16000,20000,21,55,60,1500,110,150,300,1750,2500,4096,60,60,8100,9900,350};
         assert psvr2(19,stats,null,null,null)==0;
         stats[0] = Float.NaN;
         assert psvr2(19,stats,null,null,null)==-8;
@@ -95,7 +95,12 @@ public class ClientStartup25 {
             assert psvr2(0,data,eyes[0],eyes[1],a)==-2;
             data[0]=1;
             assert call(7)==0;
-            assert psvr2(0,data,eyes[0],eyes[1],eyes[2])==0;
+            assert psvr2(eye==1440?22:0,data,eyes[0],eyes[1],eyes[2])==0;
+            stats[0]=0;
+            stats[13]=eye==1440?60:90;
+            assert psvr2(19,stats,null,null,null)==-8;
+            stats[13]=eye==1440?90:60;
+            assert psvr2(19,stats,null,null,null)==0;
             assert call(3)==0;
         }
         System.out.println("PS VR2 mock JNI tests passed");

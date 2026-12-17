@@ -13,13 +13,25 @@ public class FrameStatsTest {
             if (i<300) assert result==null;
             else {
                 assert java.util.Arrays.equals(java.util.Arrays.copyOf(result,10),new float[]{1,16000,21000,20,40,50,60,70,77,300});
-                assert result.length==13 && result[10]>=0 && result[10]<=result[11] && result[11]<=result[12];
+                assert result.length==18 && result[13]==60 && result[14]==0 && result[10]>=0 && result[10]<=result[11] && result[11]<=result[12];
                 assert result[12]==(Runtime.getRuntime().maxMemory()>>20);
             }
         }
         for(int i=1;i<=300;i++) {
             float[] result=stats.frame(true,t+=16_666_667L,0,0,0,0);
             if(i==300) assert result[3]==0 && result[8]==0 && result[9]==0;
+        }
+        assert FrameStats.elapsedUs((1L<<36)-1000,500,36,2)==3;
+        assert FrameStats.elapsedUs(1,1001,64,1)==1;
+        stats.mode(true);
+        assert stats.frame(false,t,0,0,0,0)==null;
+        for(int i=1;i<=300;i++) {
+            if(i%5==0) stats.gpu(i*10,200);
+            float[] result=stats.frame(false,t+=i<=270?11_111_111L:11_111_112L,0,0,0,0);
+            if(i==300) {
+                assert result[3]==30 && result[13]==90 && result[14]==60;
+                assert result[15]==1500 && result[16]==2850 && result[17]==200;
+            }
         }
         stats.reset();
         assert stats.frame(false,t,0,0,0,0)==null;

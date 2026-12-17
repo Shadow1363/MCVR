@@ -41,6 +41,10 @@ public final class PSVR2 extends NullVR {
     private int slot = -1;
     private final FrameStats timings = new FrameStats();
 
+    public void startGpuTiming() {
+        if (opened && slot >= 0 && slot < 3) output.gpu.start(dh.vrSettings.psGpuTiming);
+    }
+
     public void recordMirror(long ns) { timings.mirror(ns); }
 
     public final SenseEffects effects;
@@ -77,7 +81,13 @@ public final class PSVR2 extends NullVR {
             initStatus = "Requires a PS VR2 build of MCVR";
             return false;
         }
-        timings.reset();
+        boolean native90 = dh.vrSettings.psNext90;
+        if (native90) {
+            // Consume before the first native call so a failed experiment cannot loop.
+            dh.vrSettings.psNext90 = false;
+            dh.vrSettings.saveOptions();
+        }
+        timings.mode(native90);
         output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
         try {
             output.allocate();
@@ -87,7 +97,12 @@ public final class PSVR2 extends NullVR {
             initStatus = failure.getMessage() + ". Try PS VR2 eye size 1024.";
             return false;
         }
-        int status = call(0, optics);
+        int status = call(native90 ? 22 : 0, optics);
+        if (native90 && status == -5) {
+            // The failed output session has been shut down. Reopen at the known rate.
+            timings.mode(false);
+            status = call(0, optics);
+        }
         if (status != 0) {
             initStatus = "PS VR2 initialization failed (" + status + ")";
             if (status == -3 || status == -5) {
@@ -372,6 +387,7 @@ public final class PSVR2 extends NullVR {
                 int status = call(2, pose);
                 long now = System.nanoTime();
                 if (status != 0) { stop(status); return; }
+                output.gpu.collect(timings);
                 float[] report = timings.frame(batch, now, output.recordNs, output.submitNs, output.idleNs, now - before);
                 if (report != null) call(19, report);
             }

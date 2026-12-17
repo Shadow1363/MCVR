@@ -38,7 +38,9 @@ The [Test 15 candidate](../history/PSVR2-test-15/README.md) introduces MCVR bran
 
 [Test 19](../PSVR2-test-19/README.md) adds optional batched eye copies and CPU timing for queue idle, copy recording, submissions and TV mirror setup. Compare both modes on hardware before choosing a default.
 
-Test per-slot fences with explicit image lifetime checks. Explore dynamic internal resolution with hysteresis, mild sharpening and native 90 Hz only after measuring headroom. Preserve a fixed-size fallback.
+[Test 22](../PSVR2-test-22/README.md) adds optional graphics queue timestamps and a one-session native 90 Hz experiment. Compare the measured VR port cadence, successful submissions and p95 frame intervals at 1280 before evaluating 1440. Keep 60 FPS with 120 Hz reprojection as the default.
+
+Use measured headroom to decide whether to test per-slot fences with explicit image lifetime checks, dynamic internal resolution with hysteresis or mild sharpening. Preserve a fixed-size fallback.
 
 ## v0.5 • Controls and gameplay
 
