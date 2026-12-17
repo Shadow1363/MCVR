@@ -37,4 +37,4 @@ clang++ "${flags[@]}" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti
  -I"${VK_INCLUDE:-$HOME/Downloads/longshot_oberon/deps/cpm/vulkanheaders/v1.4.345/include}" \
  -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" \
  -c ProsperoCraft/client/save_headroom/bootstrap.cpp -o "$w/main-vr.o"
-"$JAVA_HOME/bin/javac" --release 25 -cp "$java/ports/lwjgl-3.4.3-ps5-modules.jar:$java/ports/lwjgl-3.4.3-ps5-platform.jar:$java/ports/lwjgl-glfw-3.4.1-ps5-callback343.jar:$java/ports/lwjgl-tinyfd-3.4.1.jar:$java/client/jars/*:$java/client-probe.jar" -d "$w/classes" ProsperoCraft/client/startup/ClientStartup25.java ProsperoCraft/client/launcher/java/{ProsperoLauncher,ProsperoVR}.java
+"$JAVA_HOME/bin/javac" --release 25 -cp "$java/ports/lwjgl-3.4.3-ps5-modules.jar:$java/ports/lwjgl-3.4.3-ps5-platform.jar:$java/ports/lwjgl-glfw-3.4.1-ps5-callback343.jar:$java/ports/lwjgl-tinyfd-3.4.1.jar:$java/client/jars/*:$java/client-probe.jar" -d "$w/classes" ProsperoCraft/client/startup/ClientStartup25.java ProsperoCraft/client/launcher/java/{ProsperoLauncher,ProsperoVR,ProsperoTheme,ProsperoWebPage}.java

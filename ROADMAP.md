@@ -1,4 +1,4 @@
-# ProsperoCraft PS VR2 roadmap
+# MCVR roadmap
 
 ## Baseline and release policy
 
@@ -26,9 +26,9 @@ Use a backed-up disposable world, one fixed route, the same time of day and weat
 
 These exclude render targets, depth, tracker, reprojection and memory alignment. After isolating resolution, evaluate 6/4, 8/4 and 10/5 render/simulation distances. Never silently overwrite player video settings.
 
-## v0.3 • PS VR2 feedback and eye tracking
+## v0.3 • MCVR and PS VR2 feedback
 
-Follow the [v0.3 test plan](V0.3-PLAN.md). Start with headset damage pulses, Sense trigger effects and optional gaze diagnostics. Measure fixed foveation before enabling gaze-driven rendering. Keep shader packs and their settings user-managed.
+The [Test 15 candidate](PSVR2-test-15/README.md) introduces MCVR branding and fixes the slider formatting errors. The [original plan](V0.3-PLAN.md) records the experiments. Eye tracking is disabled. Controller motor vibration is unverified. Shader packs remain player-managed.
 
 - [ ] Investigate GPU timestamps and memory counters. Keep CPU submission timing distinct from display refresh and GPU time.
 
@@ -42,6 +42,10 @@ Profile the Vulkan queue idle wait, stereo copies and spectator mirror. Test per
 - [ ] Prototype a wrist inventory button with hover feedback. Keep Square as a reliable alternative. Check handedness, arm offset, trigger release and tracking recovery.
 
 Explore touch sensing independently. Keep the existing Sense guide in sync with any changed bindings.
+
+## v0.6 • Eye tracking and feedback adjustments
+
+Follow the [v0.6 plan](V0.6-PLAN.md) for calibration, wrist HUD experiments, independent motor diagnostics and the conditions for revisiting foveation.
 
 ## Compatibility across releases
 

@@ -64,9 +64,9 @@ public class ClientStartup25 {
         assert psvr2(13,new float[4],null,null,null)==-8;
         assert psvr2(13,new float[]{Float.NaN,0,0,0,1},null,null,null)==-8;
         assert psvr2(13,fx,null,null,null)==0;
-        assert effectState()==1631;
+        assert effectState()==631;
         Thread.sleep(320); // No frame polls. Both deadlines must still expire.
-        assert effectState()==1000;
+        assert effectState()==0;
         assert psvr2(13,new float[5],null,null,null)==0 && effectState()==0;
         assert psvr2(13,fx,null,null,null)==0;
         assert psvr2(13,new float[5],null,null,null)==0 && effectState()==0;

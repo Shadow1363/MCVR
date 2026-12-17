@@ -18,10 +18,11 @@ public final class GuiPSFeedback extends GuiVROptionsBase {
             VrOptions.PSVR_BOW, VrOptions.PSVR_CROSSBOW,
             VrOptions.PSVR_MINING, VrOptions.PSVR_FISH,
             VrOptions.PSVR_HEART, VrOptions.PSVR_THUNDER,
-            VrOptions.PSVR_WATER, VrOptions.PSVR_GAZE
+            VrOptions.PSVR_WATER
         }, true);
-        unavailable("psfixed", width / 2 - 155);
-        unavailable("psdynamic", width / 2 + 5);
+        unavailable("PSVR_GAZE", width / 2 + 5, 74);
+        unavailable("psfixed", width / 2 - 155, 106);
+        unavailable("psdynamic", width / 2 + 5, 106);
         testButton(false, width / 2 - 155);
         testButton(true, width / 2 + 5);
         super.addDefaultButtons();
@@ -44,9 +45,9 @@ public final class GuiPSFeedback extends GuiVROptionsBase {
         super.removed();
     }
 
-    private void unavailable(String key, int x) {
+    private void unavailable(String key, int x, int y) {
         Button button = Button.builder(Component.translatable("vivecraft.options." + key), b -> {})
-            .bounds(x, height / 6 + 106, 150, 20).build();
+            .bounds(x, height / 6 + y, 150, 20).build();
         button.active = false;
         addRenderableWidget(button);
     }

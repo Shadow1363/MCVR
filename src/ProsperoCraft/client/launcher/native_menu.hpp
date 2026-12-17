@@ -445,7 +445,7 @@ inline void compose_content(Canvas& c) noexcept {
    {"Reduced motion","Reduces motion in launcher transitions.",fields[30].data(),0},
    {"Show snapshots","Includes preview builds when you create an instance.",fields[27].data(),1},
    {"Server [BETA]","Shows the dedicated Vanilla hosting tab.",fields[107].data(),8},
-   {"Startup notice","Shows the notice when ProsperoCraft opens.",fields[68].data(),2},
+   {"Startup notice","Shows the notice when MCVR opens.",fields[68].data(),2},
    {"Controller keybinds","Change in-game button mappings.","Configure"},
    {"Color theme","Applies to the launcher and controller light.",themes[prospero_palette::selected]},
    {"Background","Choose the animation behind the launcher.",fields[76].data()},
@@ -724,7 +724,7 @@ inline void compose_library_progress(Canvas& c) noexcept {
  const bool determinate=std::strcmp(fields[21].data(),"MEASURED")==0;
  const int percent=std::clamp(number(20),0,1000);
  c.rounded(430,337,1060,352,32,ink(0x10251d));
- label(c,490,391,"PROSPEROCRAFT  /  LIBRARY",24,0x9bc8a9);
+ label(c,490,391,"MCVR  /  LIBRARY",24,0x9bc8a9);
  title(c,490,449,fields[2].data(),46,940);
  if(fields[7][0])label(c,490,507,"Your library only needs to move once.",24,0xaac8b2);
  constexpr int x=490,y=550,width=940,height=18;
@@ -795,9 +795,15 @@ inline void compose(Canvas& c) noexcept {
  const int page=number(11),tab=number(12);const bool top=std::strcmp(fields[28].data(),"TOP")==0;
  float elapsed=float(now_ms()-transition_start)/180.0f;if(elapsed<0)elapsed=0;if(elapsed>1)elapsed=1;
  const int slide=0;layout_slide=0;(void)slide;(void)elapsed;
- c.rounded(40,32,1840,108,24,ink(0x10221c));block(c,66,53,64,0);label(c,149,66,"ProsperoCraft",30);
+ c.rounded(40,32,1840,108,24,ink(0x10221c));
+#ifdef PROSPERO_TOOLKIT
+ c.logo(61,50,72);
+#else
+ for(int y=0;y<72;y++)for(int x=0;x<72;x++)c.rectangle(61+x,50+y,1,1,static_cast<ps5::demo::Color>(logo_pixels[72*y+x]));
+#endif
+ label(c,149,66,"MCVR",30);
  const bool locked=server_locked(fields);
- if(hosting(fields)){const int px=149+int(Canvas::text_width("ProsperoCraft",30))+22;c.rounded(px,68,140,40,20,ink(0x2c5a3e));auto t=centered_text(px,68,140,40,"HOSTING",20);label(c,t.x,t.y,"HOSTING",20,0xc7f4cf);}
+ if(hosting(fields)){const int px=149+int(Canvas::text_width("MCVR",30))+22;c.rounded(px,68,140,40,20,ink(0x2c5a3e));auto t=centered_text(px,68,140,40,"HOSTING",20);label(c,t.x,t.y,"HOSTING",20,0xc7f4cf);}
  const bool signed_in=fields[81][0]&&std::strcmp(fields[5].data(),"Not signed in")!=0;
  const char* tabs[]={"Instances","Settings",signed_in?fields[81].data():"Accounts","Servers"};
  const bool servers=std::strcmp(fields[1].data(),"ON")==0;

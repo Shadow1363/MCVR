@@ -1,8 +1,10 @@
-# ProsperoCraft PS VR2
+# MCVR
+
+![MCVR blue visor and voxel skyline](branding/preview.png)
 
 **[Download v0.2 for PS5](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v0.2)** · [Release notes](RELEASE.md) · [Roadmap](ROADMAP.md)
 
-Native PS VR2 and Sense support for ProsperoCraft using Ghost-VR and Vivecraft. This release preserves the console-tested Test 10 ZIP unchanged.
+MCVR is a PS VR2 and Sense fork of ProsperoCraft using Ghost-VR and Vivecraft. The last stable release is v0.2 under the original name. The [MCVR v0.3 candidate](PSVR2-test-15/README.md) retains the existing title ID and instance layout.
 
 ![Sense controller guide preview](PSVR2-test-10/Sense-guide.png)
 
@@ -18,24 +20,25 @@ See the [controls and diagnostics guide](PSVR2-test-10/README.md) and [checksum]
 
 ## Development build
 
-The [v0.3 Test 14 guide](PSVR2-test-14/README.md) covers the new feedback controls and optional eye tracking diagnostics. Console testing is pending.
+See [Test 15](PSVR2-test-15/README.md) for feedback controls and the new launcher theme. Eye tracking is disabled pending [v0.6 research](V0.6-PLAN.md). Console testing is pending.
 
 ## Source
 
 The [source overlay](src/) contains each modified file in full. The history replays 19 local changes across four projects and records the original commit IDs. [sources.json](sources.json) pins the upstream repositories, base revisions and final Git tree IDs. Each project retains its upstream licensing and attribution.
 
-From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](PSVR2-test-14/) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
+From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](PSVR2-test-15/) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
 
 ## Build reference
 
-The [build scripts](build-display/) target macOS with JDK 25, LLVM 23, Python 3.11+, Vulkan headers and the PS5 homebrew toolchain. Set `VK_INCLUDE` to the Vulkan include directory. Supply the original 316 release ZIP as `inputs/PPSA99874.zip`, the matching `inputs/client316-build-validation.json` and `inputs/client316-openal-source-relink.zip`, the SDK under `inputs/ps5-payload-sdk` and the compatible converter at `build-display/ps5-native-tool`. The control executable matched upstream exactly, though intermediate debug symbols differed.
+The [build scripts](build-display/) target macOS with JDK 25, LLVM 23, Cairo, pkg-config, ImageMagick 7, Python 3.11+, Vulkan headers and the PS5 homebrew toolchain. Set `VK_INCLUDE` to the Vulkan include directory. Supply the original 316 release ZIP as `inputs/PPSA99874.zip`, the matching `inputs/client316-build-validation.json` and `inputs/client316-openal-source-relink.zip`, the SDK under `inputs/ps5-payload-sdk` and the compatible converter at `build-display/ps5-native-tool`. The control executable matched upstream exactly, though intermediate debug symbols differed.
 
 Run from the root after restoring sources and supplying those inputs. Keep downloaded release ZIPs separate. Packaging requires a fresh output path and regenerates the local validation record and checksum.
 
 ```sh
 export PATH="/opt/homebrew/opt/llvm/bin:$PATH"
 unzip -q inputs/PPSA99874.zip -d build-display
-(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric14.log 2>&1
+(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric15.log 2>&1
+bash branding/render.sh
 bash build-display/compile.sh
 bash build-display/test.sh
 python3 build-display/link.py > build-display/link2.log 2>&1

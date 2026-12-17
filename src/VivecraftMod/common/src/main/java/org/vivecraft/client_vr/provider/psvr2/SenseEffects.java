@@ -66,6 +66,7 @@ public final class SenseEffects {
         mainRod = main;
         hook = bobber;
         bite.begin(System.nanoTime());
+        mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("vivecraft.options.psbite"));
     }
 
     boolean arrowOffhand() {
@@ -100,7 +101,7 @@ public final class SenseEffects {
             return;
         }
         command[4] = 1;
-        command[3] = settings.psGaze ? 1 : 0;
+        // Slot 3 stays zero even when older instances saved gaze as enabled.
         if (impact > 0 && now >= nextImpact) {
             command[0] = Math.min(.6f, .25f + impact * .0035f);
             nextImpact = now + 400_000_000L;
@@ -164,7 +165,11 @@ public final class SenseEffects {
                     .13f, 160, settings.psFish / 100, 0);
             }
             // The controller motor is unavailable on some firmware. Give Use a matching buzz.
-            if (phase != 0) command[use] = -settings.psFish * settings.psRumble / 100;
+            if (phase != 0) {
+                float level = settings.psFish * settings.psRumble / 100;
+                command[use] = -level;
+                if (command[main] == 0) command[main] = level;
+            }
         } else {
             hook = null;
             bite.reset();

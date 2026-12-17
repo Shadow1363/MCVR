@@ -53,7 +53,7 @@ public final class PSVR2 extends NullVR {
         try {
             return (int) bridge.invokeExact(op, state, buffers[0], buffers[1], buffers[2]);
         } catch (Throwable error) {
-            throw new IllegalStateException("ProsperoCraft PS VR2 bridge unavailable", error);
+            throw new IllegalStateException("MCVR PS VR2 bridge unavailable", error);
         }
     }
 
@@ -71,7 +71,7 @@ public final class PSVR2 extends NullVR {
                 MethodType.methodType(int.class, int.class, float[].class, ByteBuffer.class,
                     ByteBuffer.class, ByteBuffer.class));
         } catch (ReflectiveOperationException error) {
-            initStatus = "Requires a PS VR2 build of ProsperoCraft";
+            initStatus = "Requires a PS VR2 build of MCVR";
             return false;
         }
         output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
@@ -148,7 +148,7 @@ public final class PSVR2 extends NullVR {
 
     @Override public float getIPD() { return optics[4]; }
     @Override public String getName() { return "PS VR2"; }
-    @Override public String getRuntimeName() { return "ProsperoCraft Hmd2"; }
+    @Override public String getRuntimeName() { return "MCVR Hmd2"; }
     @Override public boolean handleKeyboardInputs(int key, int keyCode, int action, int modifiers) {
         return false;
     }

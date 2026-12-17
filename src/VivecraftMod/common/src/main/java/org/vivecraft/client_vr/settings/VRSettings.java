@@ -166,8 +166,6 @@ public class VRSettings {
     public float psThunder = 0;
     @SettingField(VrOptions.PSVR_WATER)
     public float psWater = 0;
-    @SettingField(VrOptions.PSVR_GAZE)
-    public boolean psGaze = false;
 
 
     public enum HUDLock implements OptionEnum<HUDLock> {
@@ -1427,6 +1425,14 @@ public class VRSettings {
                 obj = this.overrides.getSetting(vrOption).getValue();
             }
 
+            // Minecraft formats translated names before this point. Append units only to values.
+            switch (vrOption) {
+                case PSVR_HIT, PSVR_BLAST, PSVR_BOW, PSVR_CROSSBOW, PSVR_MINING, PSVR_FISH,
+                    PSVR_HEART, PSVR_THUNDER, PSVR_WATER, PSVR_RUMBLE, PSVR_DEADZONE -> {
+                    return label + Math.round(((Number) obj).floatValue()) + "%";
+                }
+                default -> {}
+            }
             String str = vrOption.getDisplayString(label, obj);
             if (str != null) {
                 return str;
@@ -1638,7 +1644,6 @@ public class VRSettings {
         PSVR_HEART(0f, 100f, 10f, 0),
         PSVR_THUNDER(0f, 100f, 10f, 0),
         PSVR_WATER(0f, 100f, 10f, 0),
-        PSVR_GAZE(OptionType.BOOLEAN),
         PSVR_EYE,
         PSVR_INVENTORY(OptionType.BOOLEAN),
         PSVR_REACH(4f, 12f, 1f, 0),

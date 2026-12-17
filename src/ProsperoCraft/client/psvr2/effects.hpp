@@ -13,9 +13,6 @@ struct Effects {
     bool running = false;
     uint64_t headEnd = 0, triggerEnd = 0;
     int strength[2]{};
-    int samples = 0, valid = 0;
-    bool gaze = false, moved = false;
-    float first[4]{};
     uint64_t testAfter = 0;
 
     static uint64_t now() {
@@ -57,31 +54,6 @@ struct Effects {
             pthread_mutex_unlock(&self.mutex);
             if (!live) return nullptr;
             nanosleep(&delay, nullptr);
-        }
-    }
-
-    void sample(bool enabled) {
-        if (enabled) {
-            psvr2_pose direction{};
-            if (psvr2_gaze(&direction) == 1) {
-                float dot = 0;
-                for (int i = 0; i < 4; ++i) {
-                    if (!valid) first[i] = direction.quat[i];
-                    dot += first[i] * direction.quat[i];
-                }
-                // Report only whether orientation changed by about five degrees.
-                moved |= valid && dot > -.999048f && dot < .999048f;
-                ++valid;
-            }
-            ++samples;
-        } else if (gaze) psvr2_stop_gaze();
-        gaze = enabled;
-        if (samples && (!enabled || samples >= 300)) {
-            pc_vr_note("gaze.valid.percent", 100 * valid / samples);
-            pc_vr_note("gaze.changed", moved);
-            samples = valid = 0;
-            moved = false;
-            for (float &v : first) v = 0;
         }
     }
 
@@ -139,7 +111,7 @@ struct Effects {
     }
 
     void update(const float* cmd) {
-        sample(cmd[3] == 1);
+        // JNI slot 3 is reserved. Gaze is disabled in MCVR v0.3.
         if (!running) return;
         pthread_mutex_lock(&mutex);
         const uint64_t t = now();
@@ -160,7 +132,6 @@ struct Effects {
     }
 
     void close() {
-        sample(false);
         testAfter = 0;
         if (!running) return;
         pthread_mutex_lock(&mutex);
