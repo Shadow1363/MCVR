@@ -19,8 +19,8 @@ c++ -Wall -Wextra -Werror -std=c++20 -fPIC -shared -I"$JAVA_HOME/include" \
 
 grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-test "$(grep -c 'T15 S00 early.begin' "$tmp/psvr2.log")" = 4
+test "$(grep -c 'T16 S00 early.begin' "$tmp/psvr2.log")" = 4
 grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
 grep -q 'output.eye 1440' "$tmp/psvr2.log"
-grep -q 'T15 S00 early.result 0' "$tmp/psvr2.log"
+grep -q 'T16 S00 early.result 0' "$tmp/psvr2.log"
 echo "Sense launcher, one-shot early initialization and error logging tests passed"

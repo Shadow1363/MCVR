@@ -186,7 +186,7 @@ FILE *startup_log=nullptr;
 constexpr const char* build_version=PROSPERO_APP_VERSION;
 char run_id[96]="No client run initialized";
 void session_status(const char* state) {
- char note[512];std::snprintf(note,sizeof(note),"Title: PPSA99874\nBuild: %s\nRun: %s\nState: %s\n",build_version,run_id,state);
+ char note[512];std::snprintf(note,sizeof(note),"Title: PPSA73642\nBuild: %s\nRun: %s\nState: %s\n",build_version,run_id,state);
  ps5::log_share::write_note(PROSPERO_REPORT_PATH("probe-session.txt"),note);
 }
 char exception_detail[1536]{};
@@ -503,8 +503,8 @@ void run_test(int i) {
    {const_cast<char *>("-XX:ReservedCodeCacheSize=96m"),nullptr},
 #endif
    {const_cast<char *>("-XX:SweeperThreshold=50.0"),nullptr},
-   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Xlog:jit+compilation=debug,codecache=info:file=/data/ProsperoCraft/reports/java25-jit.log:uptime,level,tags:filecount=1,filesize=4M","-Xlog:jit+compilation=debug,codecache=info:file=/download0/java25-jit.log:uptime,level,tags:filecount=1,filesize=4M")),nullptr},
-   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Dps5.probe.jitLog=/data/ProsperoCraft/reports/java25-jit.log","-Dps5.probe.jitLog=/download0/java25-jit.log")),nullptr},
+   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Xlog:jit+compilation=debug,codecache=info:file=/data/MCVR/reports/java25-jit.log:uptime,level,tags:filecount=1,filesize=4M","-Xlog:jit+compilation=debug,codecache=info:file=/download0/java25-jit.log:uptime,level,tags:filecount=1,filesize=4M")),nullptr},
+   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Dps5.probe.jitLog=/data/MCVR/reports/java25-jit.log","-Dps5.probe.jitLog=/download0/java25-jit.log")),nullptr},
    {const_cast<char *>("--enable-native-access=ALL-UNNAMED"),nullptr},
    {const_cast<char *>("--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED"),nullptr},
    {const_cast<char *>("-XX:+UseCompactObjectHeaders"),nullptr},
@@ -534,7 +534,7 @@ void run_test(int i) {
    // Bootstrap class metadata needs far less than the default 1 GiB reservation.
    {const_cast<char *>("-XX:CompressedClassSpaceSize=64m"),nullptr},
    {const_cast<char *>("-Xshare:off"),nullptr},
-   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Xlog:gc=info,safepoint=info:file=/data/ProsperoCraft/reports/java25-gc.log:uptimemillis,level,tags:filecount=1,filesize=4M","-Xlog:gc=info,safepoint=info:file=/download0/java25-gc.log:uptimemillis,level,tags:filecount=1,filesize=4M")),nullptr},
+   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Xlog:gc=info,safepoint=info:file=/data/MCVR/reports/java25-gc.log:uptimemillis,level,tags:filecount=1,filesize=4M","-Xlog:gc=info,safepoint=info:file=/download0/java25-gc.log:uptimemillis,level,tags:filecount=1,filesize=4M")),nullptr},
 #ifdef PROSPERO_ZGC
    {const_cast<char *>("-XX:+UseZGC"),nullptr},
    {const_cast<char *>("-XX:ParallelGCThreads=4"),nullptr},
@@ -572,7 +572,7 @@ void run_test(int i) {
    {const_cast<char *>("-XX:ActiveProcessorCount=4"),nullptr},
 #endif
    {const_cast<char *>("-XX:-UsePerfData"),nullptr},
-   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-XX:ErrorFile=/data/ProsperoCraft/reports/hs_err_java25.log","-XX:ErrorFile=/download0/hs_err_java25.log")),nullptr},
+   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-XX:ErrorFile=/data/MCVR/reports/hs_err_java25.log","-XX:ErrorFile=/download0/hs_err_java25.log")),nullptr},
    {const_cast<char *>("-Dps5.startupObserver=" PROSPERO_STARTUP_OBSERVER),nullptr},
 #ifdef PROSPERO_FABRIC261_OBSERVER
    {const_cast<char *>("-Dps5.fabric261Observer=true"),nullptr},
@@ -584,9 +584,9 @@ void run_test(int i) {
    {const_cast<char *>("-Dps5.save263Observer=true"),nullptr},
 #endif
    {const_cast<char *>(CLIENT_CLASSPATH_OPTION),nullptr},
-   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Djava.io.tmpdir=/data/ProsperoCraft/tmp","-Djava.io.tmpdir=/download0")),nullptr},
-   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Duser.home=/data/ProsperoCraft","-Duser.home=/download0")),nullptr},
-   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Duser.dir=/data/ProsperoCraft/reports/mc-client","-Duser.dir=/download0/mc-client")),nullptr},
+   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Djava.io.tmpdir=/data/MCVR/tmp","-Djava.io.tmpdir=/download0")),nullptr},
+   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Duser.home=/data/MCVR","-Duser.home=/download0")),nullptr},
+   {const_cast<char *>(PROSPERO_STORAGE_OPTION("-Duser.dir=/data/MCVR/reports/mc-client","-Duser.dir=/download0/mc-client")),nullptr},
    {const_cast<char *>("-Dlog4j.configurationFile=/app0/assets/java25/log4j2-startup.xml"),nullptr},
    {const_cast<char *>("-Dlog4j2.disableJmx=true"),nullptr},
    // Always resolve relative paths against user.dir. UnixFileSystem then
@@ -783,11 +783,11 @@ int main(int argc,char** argv) {
   resume_library=true;
  }else if(unsetenv("PROSPERO_SERVER_VERSION")!=0)return 1;
 #endif
- ps5::log_share::write_note(PROSPERO_REPORT_PATH("probe-build.txt"),PROSPERO_CLIENT_FIXTURE_TITLE " " PROSPERO_APP_VERSION " / PPSA99874\n");
+ ps5::log_share::write_note(PROSPERO_REPORT_PATH("probe-build.txt"),PROSPERO_CLIENT_FIXTURE_TITLE " " PROSPERO_APP_VERSION " / PPSA73642\n");
  ps5::log_share::start();
  read_previous_log();
  prospero_menu::hardware::initialize();
- char model_status[320];std::snprintf(model_status,sizeof(model_status),PROSPERO_CLIENT_FIXTURE_TITLE " %s / PPSA99874\nPS5_HARDWARE model=%s source=launcher_soc soc_id=0x%llx\n",PROSPERO_APP_VERSION,ps5::console::name(prospero_menu::hardware::identity().model),prospero_menu::hardware::identity().id);
+ char model_status[320];std::snprintf(model_status,sizeof(model_status),PROSPERO_CLIENT_FIXTURE_TITLE " %s / PPSA73642\nPS5_HARDWARE model=%s source=launcher_soc soc_id=0x%llx\n",PROSPERO_APP_VERSION,ps5::console::name(prospero_menu::hardware::identity().model),prospero_menu::hardware::identity().id);
  ps5::log_share::write_note(PROSPERO_REPORT_PATH("probe-build.txt"),model_status);
 
  sceUserServiceInitialize(nullptr);std::int32_t user=-1;

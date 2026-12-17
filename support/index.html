@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MCVR · Reports</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#102962,transparent 650px),#040915;color:#edf5ff;font:16px/1.5 system-ui,sans-serif}
+main{margin:auto;width:min(680px,94%);padding:32px 6px 64px}header{display:flex;align-items:center;gap:14px;color:#94cfff}strong{font-size:25px;letter-spacing:.08em;color:white}strong span{color:#5abaff}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.17;letter-spacing:-.04em;margin:34px 0 10px}
+p,small{color:#b4c6e1}section{padding:clamp(14px,4vw,26px);border:1px solid #244170;border-radius:20px;background:#0b1428}
+nav,.actions{display:flex;flex-wrap:wrap;gap:9px;margin:22px 0 14px}button,a{font:inherit;font-weight:600;padding:12px 16px;border-radius:12px;color:#d6edff;background:#172d50;border:1px solid #355687;text-decoration:none;cursor:pointer}
+button[aria-pressed=true],.primary{background:#1571ec;color:white;border-color:#4496ff}button:focus-visible,a:focus-visible{outline:3px solid #7ce8ff}label{font-weight:600;display:block;margin:14px 0 5px}
+input,textarea{font:inherit;background:#050c1c;color:white;padding:12px;width:100%;border:1px solid #365383;border-radius:10px;resize:vertical}textarea{min-height:110px}#logs{font:13px/1.6 monospace}#error{color:#ffd293}summary{cursor:pointer;color:#84cbff}details{margin-top:16px}small{display:block;margin:6px 0}[hidden]{display:none}
+</style>
+<main>
+<header><strong>MC<span>VR</span></strong> PS VR2 &nbsp; / &nbsp; v0.3 · Test 16</header>
+<h1>Share a test result</h1>
+<p>Keep MCVR open. Your draft stays on this device until you choose where to share it.</p>
+<nav><button id="bug" aria-pressed="true">Report a bug</button><button id="mod" aria-pressed="false">Share a working mod</button></nav>
+<section>
+<label for="title" id="subject">What went wrong?</label><input maxlength="90" id="title" placeholder="Short summary">
+<div id="modFields" hidden>
+<label for="version">Mod version</label><input id="version" maxlength="55">
+<label for="url">Mod page</label><input id="url" type="url" maxlength="220" placeholder="https://modrinth.com/mod/…">
+<small>Share a link to the original project. No JAR upload is needed.</small></div>
+<label for="details" id="prompt">Steps, expected behavior and what happened</label>
+<textarea maxlength="650" id="details" rows="5"></textarea>
+<small>Omit account names, addresses, tokens and pairing codes.</small>
+<div id="diagnostics">
+<button id="load">Preview recent VR log</button>
+<small>Optional. Reads up to 40 recent MCVR diagnostic lines from this PS5. No game chat or account files.</small>
+<div hidden id="review"><label for="logs">Log excerpt</label>
+<textarea id="logs" rows="6" spellcheck="false"></textarea>
+<small>Review or remove lines before saving. Attach the saved text file to GitHub yourself. Logs stay out of the GitHub link.</small>
+<button id="clear">Remove log</button></div>
+</div>
+<div id="error" role="status"></div>
+<div class="actions"><button id="save">Save report</button><button class="primary" id="open">Review on GitHub ↗</button></div>
+<small>GitHub receives the form text when you open the draft. Sign in and select Submit new issue to send it. While the repository is private, only invited testers have access. Others can save a text file to share manually.</small>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), val=id=>$(id).value.trim();
+let mod=false, request=0;
+const drafts=[{},{}];
+function clearLog(){request++;$('logs').value='';$('review').hidden=true}
+function selectMode(next){
+ if(mod===next)return;
+ drafts[+mod]={title:$('title').value,details:$('details').value};
+ mod=next;clearLog();$('error').textContent='';
+ $('bug').setAttribute('aria-pressed',String(!mod));$('mod').setAttribute('aria-pressed',String(mod));
+ $('diagnostics').hidden=mod;$('modFields').hidden=!mod;
+ $('subject').textContent=mod?'Mod name':'What went wrong?';
+ $('title').placeholder=mod?'Example: Sodium':'Short summary';
+ $('prompt').textContent=mod?'What worked in VR? Include dependencies and limitations.':'Steps, expected behavior and what happened';
+ for(const k of ['title','details'])$(k).value=drafts[+mod][k]||'';
+}
+$('bug').onclick=()=>selectMode(false);$('mod').onclick=()=>selectMode(true);$('clear').onclick=clearLog;
+function excerpt(text){
+ return text.split(/\r?\n/).filter(s=>/^PSVR2 T16 S\d{2} (?:firmware|(?:init|feedback|headset|sense|menu|trigger|early|tracker|reproj|video|output|submit|frame|vulkan|Hmd2|VrTracker2|sysmodule|flat)[._][A-Za-z0-9._]{1,50}) -?\d{1,11} \(0x[0-9A-Fa-f]{8}\)$/.test(s)).slice(-40).join('\n');
+}
+$('load').onclick=async()=>{
+ clearLog();let token=request;$('error').textContent='Reading the console log…';
+ try{
+  const r=await fetch('/psvr2.log',{cache:'no-store'});if(!r.ok)throw Error();
+  const lines=excerpt(await r.text());if(token!==request)return;if(!lines)throw Error();
+  $('logs').value=lines;$('review').hidden=false;$('error').textContent='';
+ }catch{if(token===request)$('error').textContent='No matching log yet. Try after launching VR or continue without a log.'}
+};
+function report(){
+ const title=(mod?'[Mod] ':'[Bug] ')+val('title');
+ const info='MCVR v0.3 · Test 16 / PPSA73642 / Minecraft 26.3 / Fabric / PS VR2';
+ const body=[info,mod?'Version: '+val('version')+'\nProject: '+val('url'):'',val('details')].filter(Boolean).join('\n\n');
+ return {title,body};
+}
+$('save').onclick=()=>{
+ const r=report(),log=mod?'':val('logs');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[r.title,r.body,log].filter(Boolean).join('\n\n')],{type:'text/plain;charset=utf-8'}));
+ a.download=mod?'MCVR-mod.txt':'MCVR-bug.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+};
+$('open').onclick=()=>{
+ if(!val('title')||!val('details')||(mod&&(!val('version')||!/^https:\/\//i.test(val('url'))||!$('url').checkValidity()))){
+ $('error').textContent='Complete the report first. For mods, add a version and an HTTPS project link.';return}
+ const r=report();const u=new URL('https://github.com/Shadow1363/ProsperoCraft-PSVR2/issues/new');
+ u.searchParams.set('title',r.title);u.searchParams.set('body',r.body);
+ if(u.href.length>7500){$('error').textContent='Please shorten the description or save the report.';return}
+ window.open(u.href,'_blank','noopener,noreferrer')
+};
+</script></html>

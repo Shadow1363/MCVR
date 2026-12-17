@@ -317,15 +317,15 @@ inline void compose_content(Canvas& c) noexcept {
   c.rounded(70,338+slide,620,548,28,ink(0x10221c));block(c,275,402+slide,204,page==1?number(24):number(18));title(c,105,690+slide,page==1?fields[22].data():fields[16].data(),42,540);label(c,108,761+slide,"JAVA EDITION / INSTANCE",24,0x8db69a);
   if(page==1){row_control(c,320+slide,"VERSION",fields[23].data(),row==0);row_control(c,430+slide,"LOADER",fields[82].data(),row==1,true);row_control(c,540+slide,"NAME",fields[22].data(),row==2);row_control(c,650+slide,"ICON","Choose instance icon",row==3);action(c,760,774+slide,1080,"CREATE & DOWNLOAD",row==4,true);wrap(c,790,884+slide,fields[70].data(),1000,1);}
   else{row_control(c,310+slide,"INSTANCE NAME",fields[16].data(),row==0);row_control(c,420+slide,"INSTANCE ICON","Choose instance icon",row==1);if(!std::strcmp(fields[103].data(),"VANILLA"))action(c,760,535+slide,1080,"SHADERS",row==3);
-  else{action(c,760,535+slide,520,"MODS",row==2);action(c,1320,535+slide,520,"SHADERS",row==3);}action(c,760,630+slide,520,"RESOURCE PACKS",row==4);action(c,1320,630+slide,520,"DUPLICATE INSTANCE",row==7);action(c,760,820+slide,520,"DONE",row==5,true);action(c,1320,820+slide,520,"DELETE INSTANCE",row==6);action(c,760,725+slide,1080,"BROWSER UPLOADS",row==8);}
+  else{action(c,760,535+slide,520,"MODS",row==2);action(c,1320,535+slide,520,"SHADERS",row==3);}action(c,760,630+slide,520,"RESOURCE PACKS",row==4);action(c,1320,630+slide,520,"DUPLICATE INSTANCE",row==7);action(c,760,820+slide,520,"DONE",row==5,true);action(c,1320,820+slide,520,"DELETE INSTANCE",row==6);action(c,760,725+slide,1080,"BROWSER UPLOADS  /  REPORTS",row==8);}
  }else if(page==15){
-  label(c,70,185,"Browser management",54);title(c,75,265,fields[16].data(),30,1700);
+  label(c,70,185,"MCVR browser & reports",54);title(c,75,265,fields[16].data(),30,1700);
   label(c,75,345,fields[107].data(),30,0xa9eab6);
   if(fields[108][0]){
    const char* matrix=fields[102].data();int size=std::atoi(matrix);const char* bits=std::strchr(matrix,':');
    if(bits&&size>=21&&size<=85&&std::strlen(bits+1)==size_t(size*size)){++bits;int scale=std::min(8,440/size);c.rectangle(75,410,size*scale,size*scale,static_cast<ps5::demo::Color>(prospero_palette::raw_ink(0xffffff)));for(int y=0;y<size;y++)for(int x=0;x<size;x++)if(bits[y*size+x]=='1')c.rectangle(75+x*scale,410+y*scale,scale,scale,static_cast<ps5::demo::Color>(prospero_palette::raw_ink(0)));}
    label(c,640,390,"PAIRING CODE",24,0xa9eab6);title(c,640,440,fields[109].data(),72,1160);
-   wrap(c,640,555,"Scan the QR or open the address below. Enter the code on your phone or computer.",1140,2);
+   wrap(c,640,555,"Scan the QR to report a bug or share a working mod. Enter the code for uploads.",1140,2);
    wrap(c,640,635,"Use the same local network. Keep this screen open.",1140,1);
    label(c,640,715,"BROWSER ADDRESS",24,0xa9eab6);title(c,640,760,fields[108].data(),36,1150);
    const char* separator=std::strchr(fields[110].data(),'/');if(separator&&std::atoi(separator+1)>1){label(c,640,840,"LEFT / RIGHT  Choose network address",24);label(c,1600,840,fields[110].data(),24);}
@@ -437,7 +437,6 @@ inline void compose_content(Canvas& c) noexcept {
  }else if(page==2){
   label(c,settings_x,170+slide,"Settings",68);
   title(c,settings_x,251+slide,fields[67].data(),25,settings_width,0x9cb9a7);
-  const char* themes[]={"Forest","Ocean","Amethyst","Rose","Amber","Graphite"};
   struct Setting {const char* name;const char* detail;const char* value;int toggle=-1;};
   const Setting rows[]={
    {"Game resolution","Sets the resolution Minecraft renders at.",fields[25].data()},
@@ -447,7 +446,7 @@ inline void compose_content(Canvas& c) noexcept {
    {"Server [BETA]","Shows the dedicated Vanilla hosting tab.",fields[107].data(),8},
    {"Startup notice","Shows the notice when MCVR opens.",fields[68].data(),2},
    {"Controller keybinds","Change in-game button mappings.","Configure"},
-   {"Color theme","Applies to the launcher and controller light.",themes[prospero_palette::selected]},
+   {"Color theme","Applies to the launcher and controller light.",prospero_theme::names[prospero_palette::selected]},
    {"Background","Choose the animation behind the launcher.",fields[76].data()},
    {"Vibration","Controller feedback in the launcher.",fields[79].data(),9},
    {"Storage","See what uses space and clean unused downloads.","Manage"},

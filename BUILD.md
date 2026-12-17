@@ -1,0 +1,30 @@
+# Building MCVR
+
+The [source overlay](src/) contains each modified file in full. [sources.json](sources.json) pins the upstream repositories, base revisions and final Git tree IDs. Each project retains its upstream licensing and attribution.
+
+From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](PSVR2-test-16/) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
+
+## Build reference
+
+The [build scripts](build-display/) target macOS with JDK 25, LLVM 23, Cairo, pkg-config, ImageMagick 7, Node.js 22+, Python 3.11+, Vulkan headers and the PS5 homebrew toolchain. Set `VK_INCLUDE` to the Vulkan include directory. Supply the original 316 release ZIP as `inputs/PPSA99874.zip`, the matching `inputs/client316-build-validation.json` and `inputs/client316-openal-source-relink.zip`, the SDK under `inputs/ps5-payload-sdk` and the compatible converter at `build-display/ps5-native-tool`. The control executable matched upstream exactly, though intermediate debug symbols differed.
+
+Run from the root after restoring sources and supplying those inputs. Keep downloaded release ZIPs separate. Packaging requires a fresh output path and regenerates the local validation record and checksum.
+
+```sh
+export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
+export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/llvm/bin:$PATH"
+unzip -q inputs/PPSA99874.zip -d build-display
+(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric16.log 2>&1
+bash branding/render.sh
+bash build-display/compile.sh
+bash build-display/test.sh
+bash support/check.sh
+python3 build-display/link.py > build-display/link2.log 2>&1
+python3 build-display/package.py
+python3 build-display/test_cursor.py
+python3 store/prepare.py
+```
+
+The source package and relink control use upstream PPSA99874. The output directory, native diagnostics and Java title identity use PPSA73642. Keep the Java compatibility property app_version at 01.000.316 because the inherited launcher gates Fabric features on it. MCVR's separate contentVersion is set in build-display/package.py. The native launcher version is set in build-display/compile.sh.
+
+The report page is generated from support/index.html during compilation. Update its build label and log filter alongside the native test identifier. Use a clean staging directory for each build. Compare the [validation record](PSVR2-test-16/validation.json) and [store checklist](store/README.md) before any release.

@@ -1,0 +1,9 @@
+MCVR is a modified version of ProsperoCraft by Shadow1363.
+Modifications through 2026-12-17 include native PS VR2 output, Sense controls,
+Vivecraft integration, MCVR artwork, separate storage and local reporting.
+The upstream ProsperoCraft project is copyright (C) 2026 mateo-cogeanu.
+See src/ProsperoCraft/NOTICE for its full notices and contributor credits.
+MCVR changes are licensed under GPL-3.0-or-later. Existing components retain
+their own applicable licenses, exceptions and notices. See src/Ghost-VR/LICENSE,
+src/VivecraftMod/LICENSE.md and the original runtime source pinned in sources.json.
+The package also carries the upstream runtime and third-party license files.

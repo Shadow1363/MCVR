@@ -3,7 +3,7 @@
     "url": "https://github.com/mateo-cogeanu/ProsperoCraft.git",
     "base": "4c65ac123fde8e09553fca636a0fa6258efbe191",
     "head": "f57f159d6c9125ace84f1010f3d4fa432f5c384e",
-    "tree": "542ba209802ee51252b07c86a10cda220b6e4bc3"
+    "tree": "ea6486bca033a7160635ff427d6338b50f8dedc4"
   },
   "VivecraftMod": {
     "url": "https://github.com/Vivecraft/VivecraftMod.git",
@@ -21,6 +21,6 @@
     "url": "https://github.com/mateo-cogeanu/ps5-java25-homebrew.git",
     "base": "d4da365fb718caeae72ecf5de4f5ffd6a3187b01",
     "head": "a38e466120168a8dac6154697432507451d9a0be",
-    "tree": "e4ae4924d80c06b362455235713fca19f23bac9c"
+    "tree": "5e13080fd98c96fa19d8ef0adb3535c8ecc955a2"
   }
 }
