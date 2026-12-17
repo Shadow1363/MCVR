@@ -1,23 +1,19 @@
-# MCVR v0.45
+# MCVR v0.5 • Shader Support
 
-**Try native 120 Hz on PS VR2** and choose an optional 6 GB Java heap. This release uses the console-tested Test 25 build, PPSA73642 version 00.004.525.
+Play Minecraft Java 26.3 in PS VR2 with optional Vitrail shaders. MCVR now draws the wrist hotbar and menus after the shader pass in each eye. This release uses the same Test 28 package tested on PS5 Pro, title **PPSA73642**, version **00.005.028**.
 
-## Try 120 Hz
+## Get started
 
-In **VR Settings → PS VR2 & Sense**, start at 1024 pixels per eye, enable **Reduce TV updates** and **Try 120 Hz once**, then restart VR. The TV updates every fourth tracked frame. The next VR start returns to your saved mode. If output setup rejects 120 Hz, MCVR retries at 60 FPS with 120 Hz reprojection.
+1. Back up your worlds. Extract **PPSA73642.zip** and install the complete PPSA73642 folder over v0.45. Keep your existing instances. You need your own Minecraft Java Edition account.
+2. New **Fabric PSVR2** instances download Fabric API, Sodium, Sodium Extra, ImmediatelyFast and Vitrail. For an existing instance use **Mods → Approved → Apply VR preset → Confirm VR preset**. Skip this step if your shader setup already works.
+3. Add a shader pack ZIP through the launcher's browser upload page under **Shaders**. Join a world with shaders off. Once the world settles, use Vitrail's pack selector to enable the pack. The default keyboard shortcuts are **I** to select and **K** to toggle.
 
-A PS5 Pro run with batched eye copies, reduced TV updates and 6 GB averaged 113.9 stereo submissions per second over 26,700 intervals and 119.7 over the final 11,700. Measured panel refresh was 119.8 Hz. Results vary by world, mods and hardware. Base PS5 performance remains unverified. Sodium Extra can count multiple render passes per headset frame.
+The launcher checks compatible versions when installing preset mods. Applying the full preset can downgrade managed mods to resolve conflicts. **Approved** lists player reports. New combinations still need testing on hardware.
 
-## Memory and mods
+## Known limits
 
-In launcher **Settings → Java memory**, choose **High 6 GB (experimental)** and fully close and reopen MCVR. This applies to all instances. Standard 4 GB remains the default. The 3 GB and 5 GB choices remain available.
+Shader support is experimental. A fresh launch with Complementary Reimagined r5.10.1 froze during testing. Turn shaders off before quitting and re-enable them after joining. If you get stuck, disable Vitrail in **Mods → Installed** before restarting Minecraft. Complementary Unbound r5.10.1 recovered from a brief pause on rejoin. Photon v1.4 and the tested Super Duper Vanilla ZIP failed to compile. Performance depends on the pack and settings. Base PS5 shader performance is unverified.
 
-Players reported Sodium, Sodium Extra, ImmediatelyFast and proximity voice chat working. Exact versions are unconfirmed. **Leave shader packs off for now.** A player reported crashes and an obstructed headset view. See [mod compatibility](https://github.com/Shadow1363/MCVR/blob/v0.45/docs/COMPATIBILITY.md).
+[Shader results and versions](https://github.com/Shadow1363/MCVR/blob/v0.5/docs/COMPATIBILITY.md#test-28-shader-reports) · [Support](https://github.com/Shadow1363/MCVR/blob/v0.5/SUPPORT.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.5/docs/BUILD.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.5/CREDITS.md)
 
-## Install
-
-Back up your worlds. Extract **PPSA73642.zip** and install the complete PPSA73642 folder over v0.4. Keep your existing instances. For a new instance choose **Fabric PSVR2**. MCVR supplies Vivecraft for Minecraft 26.3. You need your own Minecraft Java Edition account.
-
-[Setup and tests](https://github.com/Shadow1363/MCVR/blob/v0.45/PSVR2-test-25/README.md) · [Support](https://github.com/Shadow1363/MCVR/blob/v0.45/SUPPORT.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.45/docs/BUILD.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.45/CREDITS.md)
-
-Developers should use **MCVR-v0.45-sources.tar.gz** for the complete source trees. The OpenAL source and relink kit, validation JSON and SHA256SUMS are attached.
+Developers can download **MCVR-v0.5-sources.tar.gz** for the complete source trees. The OpenAL source and relink kit, build validation JSON and SHA256SUMS are attached.

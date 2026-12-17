@@ -4,7 +4,7 @@ MCVR targets Minecraft Java 26.3 with Fabric and bundled Vivecraft. The followin
 
 | Mod or feature | Reported support | Notes |
 | --- | --- | --- |
-| Vitrail | Experimental | Test 27 rendered the world with shaders but lost menus and the wrist hotbar. [Test 28](../PSVR2-test-28/README.md) awaits a headset retest. |
+| Vitrail | Experimental | Player confirmed the GUI returned with shaders on [Test 28](../PSVR2-test-28/README.md). See pack-specific limits below. |
 | Sodium | Working in VR | Tested again on Test 25 alongside Sodium Extra and ImmediatelyFast. |
 | Sodium Extra | Working in VR | The FPS overlay can count multiple render passes per headset frame. |
 | ImmediatelyFast | Working in VR | Tested in the same mod set. Individual performance gains were not measured. |
@@ -23,8 +23,27 @@ For headset delivery, divide `submit.fps.x10` by 10 in the PS VR2 log. For panel
 
 ### Installation and reporting
 
-The launcher skips Controlify and its keyboard add-on for the bundled VR instance. Avoid duplicate Vivecraft installations. **Keep shaders disabled for normal play.** A player reported crashes and a partially blocked VR view with shaders. The cause and affected packs are unconfirmed.
+The launcher skips Controlify and its keyboard add-on for the bundled VR instance. Avoid duplicate Vivecraft installations. Shader packs are optional. See the reports below before enabling one.
 
 **Working mod reports** should include exact versions, dependencies and a project link. Try one change at a time in a backed-up world. Check both eyes, moving and turning, menus, world loading and a full relaunch. [Send a report](../SUPPORT.md).
 
 **Known limitations** include inconsistent controller vibration, experimental adaptive trigger feedback and a standing-only control mode. Eye tracking and foveation are disabled.
+
+## Test 28 shader reports
+
+PS5 Pro, Minecraft 26.3, PS VR2, Fabric Loader 0.20.1, Fabric API 0.169.4, Sodium 0.9.2, Sodium Extra 0.9.5, ImmediatelyFast 1.17.2, Vitrail 0.13.0-beta, 1440 pixels per eye, 6 GB Java heap. These results apply to the tested files and settings.
+
+| Pack | Observed result |
+| --- | --- |
+| Photon v1.4 | Failed to compile the world0/composite14 fragment shader at generated line 1393. The compiler found no matching ofTexture overload and rejected the rgb swizzle. |
+| Super Duper Vanilla (version unknown) | Failed twice in the world0/deferred1 vertex shader. The compiler rejected tokens after #if directives starting at generated line 961. |
+| Complementary Reimagined r5.10.1 | Rendered on first entry. One fresh launch froze shortly afterward. The log ends without a recorded Java exception or VM abort. Enabling the pack after joining worked in the next session. |
+| Complementary Unbound r5.10.1 | Rejoining with the pack active briefly stalled and recovered. |
+
+### Cold launch comparison
+
+Vitrail reloads the pack when world registries become available. Both Complementary joins reused 14 translated programs and allocated 166 MiB of colour targets. The earlier session also had Vivecraft menu world geometry building with no completion logged. The next session finished that work before shaders were enabled. This suggests a test for overlapping startup work. It does not establish why the first session stopped.
+
+For a controlled comparison, set **Menu World Settings → Worlds → None** before closing Minecraft. Restart with Reimagined still enabled and enter the same world with unchanged graphics settings. Compare with a fresh launch using the original Worlds setting. If the game freezes, save exceptions.log, native-stderr.log and gc.log from the launcher before another restart. Keep raw logs private.
+
+For regular play while investigating, turn shaders off before quitting and enable them after the world settles.

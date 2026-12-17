@@ -6,9 +6,9 @@
   "description": "Play Minecraft Java in native PS VR2 stereo with Sense motion controls, Vivecraft and Ghost-VR. Requires Minecraft Java ownership.",
   "license": "GPL-3.0-or-later",
   "author": "Shadow1363",
-  "version": "v0.45",
+  "version": "v0.5",
   "source_repo": "https://github.com/Shadow1363/MCVR",
-  "artifact_url": "https://github.com/Shadow1363/MCVR/releases/download/v0.45/PPSA73642.zip",
-  "sha256": "7e0a58b644be811142916616cd28f0daa6017135ef8854a3591f26f7f352da88",
-  "icon_url": "https://raw.githubusercontent.com/Shadow1363/MCVR/v0.45/sce_sys/icon0.png"
+  "artifact_url": "https://github.com/Shadow1363/MCVR/releases/download/v0.5/PPSA73642.zip",
+  "sha256": "73d3ce9425d7763a8e0ef104cafa7bf052f9cd7b5fa8de9e130feec58e11e10b",
+  "icon_url": "https://raw.githubusercontent.com/Shadow1363/MCVR/v0.5/sce_sys/icon0.png"
 }

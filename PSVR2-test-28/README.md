@@ -1,6 +1,6 @@
 # MCVR v0.5 • Test 28
 
-This local PS5 candidate targets the missing menus and wrist hotbar reported with shaders on Test 27. It moves Vivecraft’s GUI to a separate pass after Vitrail finishes the world image in each headset eye. The GUI ignores world depth during this pass, so check whether it shows through objects. Hardware verification is pending.
+The v0.5 release targets the missing menus and wrist hotbar reported with shaders on Test 27. It moves Vivecraft’s GUI to a separate pass after Vitrail finishes the world image in each headset eye. The GUI ignores world depth during this pass, so check whether it shows through objects. A PS5 Pro player confirmed the GUI returned. See [known issues](../docs/COMPATIBILITY.md#test-28-shader-reports).
 
 ## Retest
 

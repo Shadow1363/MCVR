@@ -1,10 +1,10 @@
 # MCVR roadmap
 
-**Current release · [v0.45](https://github.com/Shadow1363/MCVR/releases/tag/v0.45)** — [Test 25](../PSVR2-test-25/README.md) introduced a one-session native 120 Hz trial and an optional 6 GB heap. The PS5 Pro run at 1024 per eye averaged 113.9 stereo submissions/s and reached 119.7 over the final 98 seconds. No shader performance claim follows from this run.
+**Current release · [v0.5](https://github.com/Shadow1363/MCVR/releases/tag/v0.5)** adds experimental shader support, a compatible mod preset and a separate VR menu pass. [Pack results](COMPATIBILITY.md#test-28-shader-reports) cover limitations on PS5 Pro.
 
 | Version | Focus | What counts as success |
 | --- | --- | --- |
-| v0.5 | [Shaders](V0.5-PLAN.md) | A documented shader configuration runs in both eyes through reload, world changes and restart. |
+| v0.5 | [Shaders](V0.5-PLAN.md) | Experimental support shipped. Cold starts and pack compatibility remain open. |
 | v0.6 | [Lossless Frame Gen](V0.6-PLAN.md) | A demanding scene sustains 120 Hz output with separate counts for rendered, generated and repeated frames. |
 | v0.7 | [Quest support](V0.7-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
 | v0.8 | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |

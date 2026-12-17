@@ -5,12 +5,12 @@
   <p><a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v0.45 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.45/PPSA73642.zip)** — [Test 25 guide](PSVR2-test-25/README.md) · [SHA-256](PSVR2-test-25/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.5 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.5/PPSA73642.zip)** — [Test 28 guide](PSVR2-test-28/README.md) · [SHA-256](PSVR2-test-28/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
 MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods and support.
 
 > [!IMPORTANT]
-> MCVR v0.45 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.45) for this build.
+> MCVR v0.5 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.5) for this build.
 
 ## First launch
 
@@ -21,6 +21,12 @@ You need a PS5 configured for compatible native homebrew, PS VR2, both Sense con
 3. Create an instance and select **Loader → Fabric PSVR2**. Choose any name. The launcher selects Minecraft 26.3 and the MCVR icon, and supplies Vivecraft. Leave additional Vivecraft JARs out.
 4. Choose **Play**. If a previous startup was interrupted, press **L3 + R3** in the launcher before retrying.
 5. In Minecraft choose **PS VR2 (MCVR)** and enable VR. Start with the balanced 1440 preset under **VR Settings → PS VR2 & Sense**.
+
+### Shaders (experimental)
+
+New Fabric PSVR2 instances download Vitrail and its preset mods. For existing instances choose **Mods → Approved → Apply VR preset → Confirm VR preset**. The [preset](PSVR2-test-27/README.md) checks compatibility when downloading mods and may change managed versions.
+
+Upload a shader pack ZIP under **Shaders** through the browser manager. Join your world with shaders off, then select the pack in Vitrail. On a keyboard use **I** for selection and **K** to toggle. Turn shaders off before quitting to reduce the risk of a startup freeze. See [pack results and limitations](docs/COMPATIBILITY.md#test-28-shader-reports).
 
 ### Performance
 
