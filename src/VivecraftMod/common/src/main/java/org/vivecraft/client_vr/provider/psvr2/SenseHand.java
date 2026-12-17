@@ -37,6 +37,17 @@ final class SenseHand {
         y = sy * scale;
     }
 
+    private boolean arrowTrigger;
+
+    // A held trigger must never become Attack or Use after a draw is cancelled.
+    void routeArrow(boolean arrow) {
+        if (arrowTrigger != arrow) {
+            blocked |= buttons & TRIGGER;
+            buttons &= ~TRIGGER;
+            arrowTrigger = arrow;
+        }
+    }
+
     boolean down(int mask) {
         return (buttons & mask) != 0;
     }

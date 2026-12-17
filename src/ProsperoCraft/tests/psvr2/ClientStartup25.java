@@ -2,6 +2,7 @@ import java.nio.ByteBuffer;
 
 public class ClientStartup25 {
     static native void verify();
+    static native int effectState();
     static native void request();
     public static synchronized native int psvr2(int op,float[] data,ByteBuffer a,ByteBuffer b,ByteBuffer c);
     static final float[] data = new float[29];
@@ -9,7 +10,7 @@ public class ClientStartup25 {
         return ByteBuffer.allocateDirect(8388608 + 256).alignedSlice(256).slice(0, 8388608);
     }
     static int call(int op) { return psvr2(op, data, null, null, null); }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         System.load(args[0]);
         ByteBuffer a = buffer(), b = buffer(), c = buffer();
         assert call(7)==0 && call(1)==-1;
@@ -41,6 +42,16 @@ public class ClientStartup25 {
         assert call(4) == 0 && data[1] == 1.6f && data[6] == 1;
         assert data[7]==1 && data[8]==-.3f && data[15]==2 && data[17]==.75f;
         assert data[18]==1 && data[19]==.3f && data[26]==1;
+        float[] fx = {.25f, 40, 100, 1, 1};
+        assert psvr2(13,new float[4],null,null,null)==-8;
+        assert psvr2(13,new float[]{Float.NaN,0,0,0,1},null,null,null)==-8;
+        assert psvr2(13,fx,null,null,null)==0;
+        assert effectState()==1631;
+        Thread.sleep(320); // No frame polls. Both deadlines must still expire.
+        assert effectState()==1000;
+        assert psvr2(13,new float[5],null,null,null)==0 && effectState()==0;
+        assert psvr2(13,fx,null,null,null)==0;
+        assert psvr2(13,new float[5],null,null,null)==0 && effectState()==0;
         assert call(4) == 0 && data[7]==0 && data[15]==0 && data[18]==1;
         float[] pulse = {.4f,.1f};
         assert psvr2(5,pulse,null,null,null)==-1;

@@ -26,6 +26,16 @@ public class SenseHandTest {
         assert left.down(GRIP) && left.down(SQUARE) && !left.down(TRIGGER);
         assert right.down(TRIGGER) && right.down(CROSS) && !right.down(GRIP);
         assert Math.abs(left.x - .7071f) < .001 && left.x == left.y && right.y == -1;
+        right.routeArrow(true);
+        assert !right.down(TRIGGER);
+        frame[26] = 0;
+        right.update(frame, true, 0, false);
+        frame[26] = TRIGGER;
+        right.update(frame, true, 0, false);
+        assert right.down(TRIGGER);
+        right.routeArrow(false);
+        right.update(frame, true, 0, false);
+        assert !right.down(TRIGGER);
         right.update(frame, true, 1, false);
         assert !right.down(TRIGGER) && right.y == 0;
         frame[26] = 0;

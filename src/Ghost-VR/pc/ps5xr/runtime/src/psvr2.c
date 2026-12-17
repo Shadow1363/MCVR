@@ -1652,14 +1652,31 @@ int psvr2_worn(void)
  * with the head pose, as OpenXR locates the gaze space against its base.
  * Tracking runs only after InternalGazeStart (an ioctl on the Hmd2 device);
  * without it the result stays "not valid". Returns 1 when the pose is valid. */
+static int gaze_started, gaze_failed;
+
+void psvr2_stop_gaze(void)
+{
+    if (gaze_started && sceHmd2InternalGazeStop)
+        sceHmd2InternalGazeStop();
+    gaze_started = gaze_failed = 0;
+}
+
 int psvr2_gaze(psvr2_pose *out)
 {
     if (!H.loaded || !sceHmd2GazeGetResult || H.hmd < 0)
         return 0;
-    static int started;
-    if (!started && sceHmd2InternalGazeStart) {
-        started = 1;
-        XRLOG("psvr2: eye tracking start -> 0x%08x", sceHmd2InternalGazeStart());
+    if (gaze_failed || !sceHmd2InternalGazeStart || !sceHmd2InternalGazeStop)
+        return 0;
+    if (!gaze_started) {
+        int rc = sceHmd2InternalGazeStart();
+#ifdef PROSPERO_PSVR2
+        pc_vr_note("gaze.start", rc);
+#endif
+        if (rc != 0) {
+            gaze_failed = 1;
+            return 0;
+        }
+        gaze_started = 1;
     }
     uint8_t param[0x10], r[0x38];
     memset(param, 0, sizeof param);
@@ -2558,6 +2575,7 @@ static int submit_flip(int buf, uint64_t frame, uint64_t display_us, const psvr2
 
 void psvr2_shutdown(void)
 {
+    psvr2_stop_gaze();
     psvr2_output_stop();
     if (!H.loaded) {
 #ifdef PROSPERO_PSVR2

@@ -40,8 +40,12 @@ public final class PSVR2 extends NullVR {
     private boolean opened;
     private int slot = -1;
 
+    public final SenseEffects effects;
+    private boolean effectsActive;
+
     public PSVR2(Minecraft mc, ClientDataHolderVR dh) {
         super(mc, dh);
+        effects = new SenseEffects(mc, dh, this);
     }
 
     private int call(int op, float[] state) {
@@ -116,6 +120,16 @@ public final class PSVR2 extends NullVR {
             return false;
         }
         opened = true;
+        var device = vk.getVulkanDevice();
+        if (device instanceof org.vivecraft.client_vr.extensions.vulkan.VulkanDeviceExtension ext) {
+            var available = ext.vivecraft$getAvailableDeviceExtensions();
+            var enabled = device.getDeviceInfo().underlyingExtensions();
+            int mask = 0;
+            for (String name : new String[]{"VK_EXT_fragment_density_map", "VK_KHR_fragment_shading_rate"}) {
+                mask = (mask << 2) | (available.contains(name) ? 1 : 0) | (enabled.contains(name + " (D)") ? 2 : 0);
+            }
+            call(14, new float[]{mask});
+        }
         super.init();
         hmdPoseLeftEye.translation(-getIPD() / 2, 0, 0);
         hmdPoseRightEye.translation(getIPD() / 2, 0, 0);
@@ -198,6 +212,12 @@ public final class PSVR2 extends NullVR {
         left.deadzone = right.deadzone = java.lang.Math.clamp(dh.vrSettings.psDeadzone / 100f, .05f, .4f);
         left.update(pose, validFrame, context, swapped || ignorePressesNextFrame);
         right.update(pose, validFrame, context, swapped || ignorePressesNextFrame);
+        effects.update(validFrame && context == 0 && !swapped && left.tracked && right.tracked,
+            reversed, System.nanoTime());
+        float[] cmd = effects.command;
+        boolean sending = cmd[0] > 0 || cmd[1] > 0 || cmd[2] > 0 || cmd[3] > 0;
+        if (effectsActive || sending) call(13, cmd);
+        effectsActive = sending;
         feedback(0, left.tracked && !swapped);
         feedback(1, right.tracked && !swapped);
         locate(MAIN_CONTROLLER, reversed ? left : right, swapped);
@@ -267,10 +287,11 @@ public final class PSVR2 extends NullVR {
         }
     }
 
-    private void grip(SenseHand hand, boolean world) {
+    private void grip(SenseHand hand, boolean world, boolean arrow) {
+        hand.routeArrow(arrow);
         boolean climb = getInputAction(MOD.keyClimbeyGrab).isEnabledRaw(logical(hand));
         button(MOD.keyClimbeyGrab, hand, world && climb, hand.down(GRIP));
-        button(MOD.keyVRInteract, hand, world && !climb, hand.down(GRIP));
+        button(MOD.keyVRInteract, hand, world && !climb, hand.down(arrow ? GRIP | TRIGGER : GRIP));
         button(GuiHandler.KEY_KEYBOARD_CLICK, hand, context == 2, hand.down(TRIGGER));
         button(GuiHandler.KEY_KEYBOARD_SHIFT, hand, context == 2, hand.down(GRIP));
     }
@@ -285,14 +306,16 @@ public final class PSVR2 extends NullVR {
             boolean world = active && context == 0;
             boolean gui = active && context == 1;
 
-            grip(main, world);
-            grip(off, world);
+            boolean bow = world && effects.bowInput();
+            boolean arrowOff = bow && effects.arrowOffhand();
+            grip(main, world, bow && !arrowOff);
+            grip(off, world, arrowOff);
             bind(MOD.keyFreeMoveStrafe, move, world, move.x, move.y);
             bind(MOD.keyRotateAxis, turn, world, turn.x, 0);
             button(MOD.keyHotbarNext, turn, world, turn.y > .7f);
             button(MOD.keyHotbarPrev, turn, world, turn.y < -.7f);
-            button(mc.options.keyAttack, main, world, main.down(TRIGGER));
-            button(mc.options.keyUse, off, world, off.down(TRIGGER));
+            button(mc.options.keyAttack, main, world && (!bow || arrowOff), main.down(TRIGGER));
+            button(mc.options.keyUse, off, world && !arrowOff, off.down(TRIGGER));
             button(mc.options.keyJump, right, world, right.down(CROSS));
             button(mc.options.keyShift, right, world, right.down(CIRCLE));
             button(mc.options.keyInventory, left, world, left.down(dh.vrSettings.psSwapInventory ? TRIANGLE : SQUARE));

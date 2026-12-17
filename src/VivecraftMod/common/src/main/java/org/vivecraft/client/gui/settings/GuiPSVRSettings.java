@@ -1,5 +1,6 @@
 package org.vivecraft.client.gui.settings;
 
+import org.vivecraft.client.gui.framework.VROptionLayout;
 import net.minecraft.client.gui.screens.Screen;
 import org.vivecraft.client.gui.framework.screens.GuiVROptionsBase;
 import org.vivecraft.client_vr.settings.VRSettings.VrOptions;
@@ -15,6 +16,10 @@ public final class GuiPSVRSettings extends GuiVROptionsBase {
             VrOptions.PSVR_PITCH, VrOptions.PSVR_DEADZONE,
             VrOptions.PSVR_RUMBLE, VrOptions.TOUCH_HOTBAR
         }, true);
+        super.init(new VROptionLayout[]{
+            new VROptionLayout(GuiPSFeedback.class, VROptionLayout.Position.POS_LEFT, 4f, true,
+                "vivecraft.options.screen.psfeedback.button")
+        }, false);
         super.addDefaultButtons();
     }
 }

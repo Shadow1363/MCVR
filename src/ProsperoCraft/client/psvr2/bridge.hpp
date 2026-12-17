@@ -2,6 +2,7 @@
 #pragma once
 #include <jni.h>
 #include "session.hpp"
+#include "effects.hpp"
 #include "early.hpp"
 #include "flat.hpp"
 extern "C" void pc_vr_note(const char*,int);
@@ -18,7 +19,26 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     static FlatPads pads;
     if (op == 10) return requested.load() ? 1 : 0;
     if (op == 0 || op == 3 || op == 7) pads.close();
-    if (op == 3) { session.close(); return 0; }
+    static Effects effects;
+    if (op == 3) { effects.close(); session.close(); return 0; }
+    if (op == 13 || op == 14) {
+        if (!session.active) return -1;
+        const int n = op == 13 ? 5 : 1;
+        if (!values || env->GetArrayLength(values) < n) return -8;
+        float cmd[5]{};
+        env->GetFloatArrayRegion(values, 0, n, cmd);
+        if (op == 14) {
+            if (!(cmd[0] >= 0 && cmd[0] <= 15)) return -8;
+            pc_vr_note("vulkan.foveation.extensions", int(cmd[0]));
+            return 0;
+        }
+        if (!(cmd[0] >= 0 && cmd[0] <= .401f && cmd[1] >= 0 && cmd[1] <= 100 &&
+              cmd[2] >= 0 && cmd[2] <= 100 && (cmd[3] == 0 || cmd[3] == 1) &&
+              (cmd[4] == 0 || cmd[4] == 1))) return -8;
+        if (!session.tracked[0] || !session.tracked[1] || !cmd[4]) cmd[3] = cmd[4] = 0;
+        effects.update(cmd);
+        return 0;
+    }
     if (op == 2) {
         int rc = session.submit();
         if (!rc) {

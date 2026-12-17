@@ -148,6 +148,27 @@ public class VRSettings {
     public float psDeadzone = 18;
     @SettingField(VrOptions.PSVR_RUMBLE)
     public float psRumble = 100;
+    @SettingField(VrOptions.PSVR_HIT)
+    public float psHit = 0;
+    @SettingField(VrOptions.PSVR_BLAST)
+    public float psBlast = 0;
+    @SettingField(VrOptions.PSVR_BOW)
+    public float psBow = 0;
+    @SettingField(VrOptions.PSVR_CROSSBOW)
+    public float psCrossbow = 0;
+    @SettingField(VrOptions.PSVR_MINING)
+    public float psMining = 0;
+    @SettingField(VrOptions.PSVR_FISH)
+    public float psFish = 0;
+    @SettingField(VrOptions.PSVR_HEART)
+    public float psHeart = 0;
+    @SettingField(VrOptions.PSVR_THUNDER)
+    public float psThunder = 0;
+    @SettingField(VrOptions.PSVR_WATER)
+    public float psWater = 0;
+    @SettingField(VrOptions.PSVR_GAZE)
+    public boolean psGaze = false;
+
 
     public enum HUDLock implements OptionEnum<HUDLock> {
         WRIST,
@@ -1608,6 +1629,16 @@ public class VRSettings {
                 return prefix + String.format("%.2f", (float) value) + "m";
             }
         },
+        PSVR_HIT(0f, 100f, 10f, 0),
+        PSVR_BLAST(0f, 100f, 10f, 0),
+        PSVR_BOW(0f, 100f, 10f, 0),
+        PSVR_CROSSBOW(0f, 100f, 10f, 0),
+        PSVR_MINING(0f, 100f, 10f, 0),
+        PSVR_FISH(0f, 100f, 10f, 0),
+        PSVR_HEART(0f, 100f, 10f, 0),
+        PSVR_THUNDER(0f, 100f, 10f, 0),
+        PSVR_WATER(0f, 100f, 10f, 0),
+        PSVR_GAZE(OptionType.BOOLEAN),
         PSVR_EYE,
         PSVR_INVENTORY(OptionType.BOOLEAN),
         PSVR_REACH(4f, 12f, 1f, 0),

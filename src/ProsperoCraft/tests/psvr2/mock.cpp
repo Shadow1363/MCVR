@@ -108,3 +108,20 @@ extern "C" JNIEXPORT void JNICALL Java_ClientStartup25_verify(JNIEnv *,jclass) {
     assert(samples == 8 && polls == 4);
     assert(starts == 3 && closes == 3 && repeats == 4);
 }
+
+#include <atomic>
+static std::atomic<int> motor, resistance[2];
+static int gazeReads, gazeStops;
+void psvr2_headset_haptic(float value) {
+    assert(value == 0 || value == .25f);
+    motor = value > 0;
+}
+void psvr2_set_trigger(int side, uint32_t mode, const uint8_t data[4]) {
+    assert(mode <= 1 && data[1] <= 6);
+    resistance[side] = mode ? data[1] : 0;
+}
+int psvr2_gaze(psvr2_pose*) { ++gazeReads; return 1; }
+void psvr2_stop_gaze() { ++gazeStops; }
+extern "C" JNIEXPORT jint JNICALL Java_ClientStartup25_effectState(JNIEnv*,jclass) {
+    return motor + 10 * resistance[0] + 100 * resistance[1] + 1000 * (gazeReads - gazeStops);
+}

@@ -94,6 +94,12 @@ public class GuiMainVRSettings extends GuiVROptionsBase {
 
             super.init(this.vrAlwaysOptions, false);
             if (VRSettings.standingOnly()) {
+                super.init(new VROptionLayout[]{
+                    new VROptionLayout(GuiPSVRSettings.class, VROptionLayout.Position.POS_LEFT, 3f, true,
+                        "vivecraft.options.screen.psvr.button")
+                }, false);
+            }
+            if (VRSettings.standingOnly()) {
                 for (var child : this.children()) {
                     if (child instanceof GuiVROption option && child instanceof AbstractWidget widget &&
                         option.getOption() == VRSettings.VrOptions.PLAY_MODE_SEATED) {
