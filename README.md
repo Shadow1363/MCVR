@@ -2,17 +2,23 @@
   <img src="branding/preview.png" alt="MCVR blue visor above a block skyline" width="800">
   <h1>MCVR</h1>
   <p>Minecraft Java Edition in native stereo on PS5 with PS VR2 and Sense controllers.</p>
-  <p><a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
+  <p><a href="#ps-vr2-gameplay">Gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
 **[MCVR v0.5 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.5/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.5/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
 MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods and support.
 
-> [!IMPORTANT]
-> MCVR v0.5 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.5) for this build.
+## PS VR2 gameplay
+
+| [Online multiplayer](https://youtu.be/tOyPWF8JCzY) | [Shader test](https://youtu.be/I58AISuWkjw) |
+| :---: | :---: |
+| [![Watch Minecraft Java online on PS5 with PS VR2](https://i.ytimg.com/vi/tOyPWF8JCzY/hqdefault.jpg)](https://youtu.be/tOyPWF8JCzY) | [![Watch the Minecraft PS VR2 shader test](https://i.ytimg.com/vi/I58AISuWkjw/hqdefault.jpg)](https://youtu.be/I58AISuWkjw) |
 
 ## First launch
+
+> [!IMPORTANT]
+> MCVR v0.5 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.5) for this build.
 
 You need a PS5 configured for compatible native homebrew, PS VR2, both Sense controllers and your own Minecraft Java Edition account. Minecraft game files are not included.
 
