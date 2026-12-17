@@ -870,7 +870,7 @@ public final class ProsperoLauncher {
   hitStart=0;contentHits=List.of();contentTotal=0;row=SHADOW_BUTTON;browse();
  }
  private void applyPreset(){
-  if(!confirmPreset){confirmPreset=true;message="Back up and switch Sodium to 0.9.2 + Extra 0.9.5?";cached=null;return;}
+  if(!confirmPreset){confirmPreset=true;message="Check updates and allow Sodium pair changes? Backup kept.";cached=null;return;}
   confirmPreset=false;
   var instance=detail;
   runTask("CONTENT",attempt->{
@@ -1215,7 +1215,7 @@ public final class ProsperoLauncher {
    f[124]=contentKind!=ProsperoModrinth.Kind.MOD?"":installedFilter==0?"All mods":installedFilter==1?"Enabled":"Disabled";
   }
   if(approvedView)f[92]=detail.psvr2?(confirmPreset?"Confirm VR preset":"Apply VR preset"):"Back to Browse";
-  f[70]=approvedView?(detail.psvr2?"Player-tested mods. VR preset also installs Fabric API and experimental Vitrail.":"Player-tested in Fabric PSVR2 for 26.3."):contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
+  f[70]=approvedView?(detail.psvr2?"Apply VR preset checks compatible updates, including Fabric API and experimental Vitrail.":"Player-tested in Fabric PSVR2 for 26.3."):contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
 
   f[80]=localProfileSelected()?"":avatar;f[81]=localProfileSelected()?library.settings().localPlayer:session==null?"Sign in":session.name;f[94]=library.settings().showControls?"ON":"OFF";f[95]=page==12?(hasApproved()?(approvedView?"Browse":"Approved"):contentKind==ProsperoModrinth.Kind.SHADER?"SHADOWS: "+shadowScale+"%":""):launchPrepared?"READY":"WAIT";
   f[77]=""+feedbackSerial;f[78]=feedbackCue;f[79]=library.settings().vibration?"ON":"OFF";

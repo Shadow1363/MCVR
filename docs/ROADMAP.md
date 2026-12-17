@@ -41,7 +41,7 @@ Record game, loader and mod versions. Use Sodium as the initial comparison. Comp
 ### Fabric PSVR2 mod preset
 
 - [ ] Test shader compatibility first using the [reported working mods](COMPATIBILITY.md) as a baseline. Record exact versions and dependencies, and compare both eyes with shaders off and on.
-- [ ] Validate the [Test 26 preset](../PSVR2-test-26/README.md) on PS5 with fresh and existing instances. Confirm the Approved list, shader activation, removal and rollback. Offer proximity chat separately once the mod and server requirements are confirmed. Preserve existing instances and keep shader packs player-selected.
+- [ ] Validate the [Test 27 preset](../PSVR2-test-27/README.md) on PS5 with fresh and existing instances. Confirm the Approved list, shader activation, removal and rollback. Offer proximity chat separately once the mod and server requirements are confirmed. Preserve existing instances and keep shader packs player-selected.
 
 ## v1.0 • Stability
 

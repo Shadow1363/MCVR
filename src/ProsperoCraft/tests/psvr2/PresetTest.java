@@ -41,6 +41,50 @@ public class PresetTest {
    }
    if(args.length>1)paths.add(Path.of(args[1]));
    assert ProsperoDependencies.requiredUpdates(paths,"26.3",checker).isEmpty();
+   // A later Vitrail supports the current Sodium pair. Use a synthetic manifest,
+   // not a claim that a future shader release has actually worked on PS5.
+   String key="project/oSIKhgz3/version";
+   String original=metadata.get(key);
+   var listing=JsonParser.parseString(original).getAsJsonArray();
+   var future=listing.get(0).getAsJsonObject().deepCopy();
+   future.addProperty("id","FutureVR");
+   future.addProperty("date_published","2030-01-01T00:00:00Z");
+   future.addProperty("version_number","0.14.0+mc26.3");
+   var files=future.getAsJsonArray("files");
+   var resource=files.get(0).getAsJsonObject();
+   String url="https://cdn.modrinth.com/data/oSIKhgz3/versions/FutureVR/future.jar";
+   resource.addProperty("url",url);resource.addProperty("filename","future.jar");
+   Path fixture=root.resolve("future.jar");
+   assets.put(url,fixture);
+   listing.add(future);
+   var upgrade=Files.createDirectories(root.resolve("upgrade/game"));
+   client.installVR(upgrade,"26.3","fabric",checker,(s,n,m)->{},()->false,false);
+   for(boolean conflict:List.of(false,true)){
+    try(var out=new java.util.zip.ZipOutputStream(Files.newOutputStream(fixture))){
+     out.putNextEntry(new java.util.zip.ZipEntry("fabric.mod.json"));
+     out.write(("{\"id\":\"vitrail\",\"version\":\"0.14.0\",\"depends\":{\"sodium\":\">=0.9.4\"}"+
+         (conflict?",\"breaks\":{\"sodium\":\">=0.9.4\"}":"")+"}").getBytes());
+    }
+    resource.addProperty("size",Files.size(fixture));
+    resource.getAsJsonObject("hashes").addProperty("sha512",ProsperoDownloads.hash(fixture,"SHA-512"));
+    metadata.put(key,listing.toString());metadata.put("version/FutureVR",future.toString());
+    if(!conflict){
+     var selection=new ProsperoModrinth.Selection("5ZwdcRci","ImmediatelyFast",ProsperoModrinth.Kind.MOD);
+     client.toggle(upgrade,selection);
+     client.forVR().downloadAll(upgrade,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);
+     assert client.installed(upgrade).files.stream().map(f->f.version()).toList().containsAll(List.of("FutureVR","WpLMZKBh","x7dhlTg5"));
+     assert client.queue(upgrade).isEmpty();
+     try(var backups=Files.walk(upgrade.getParent().resolve("content-updates"))){
+      assert backups.filter(Files::isRegularFile).count()==3;
+     }
+    }
+    var trial=Files.createDirectories(root.resolve("next-"+conflict+"/game"));
+    client.installVR(trial,"26.3","fabric",checker,(s,n,m)->{},()->false,false);
+    var ids=client.installed(trial).files.stream().map(f->f.version()).toList();
+    assert ids.containsAll(conflict?List.of("Q3nKuPKJ","bAZQdGpg","fs5l9Q1U"):List.of("FutureVR","WpLMZKBh","x7dhlTg5")):ids;
+   }
+   metadata.put(key,original);
+   System.out.println("PASS future catalog, upgraded Sodium pair, rejected Fabric breaks and fallback");
    var manual=Files.createDirectories(root.resolve("manual/game"));
    Files.createDirectories(manual.resolve("mods"));
    var renamed=manual.resolve("mods/my-sodium.jar");
