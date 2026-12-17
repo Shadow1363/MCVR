@@ -42,6 +42,13 @@ public final class PSVR2 extends NullVR {
     private final FrameStats timings = new FrameStats();
 
     private long vrStart;
+    private int lateEyes, guiEyes, guiWidth, lastGui = -1, guiFrames;
+    public void recordShaderGui(boolean left, boolean visible, int width) {
+        int bit = left ? 1 : 2;
+        lateEyes |= bit;
+        if (visible) guiEyes |= bit;
+        guiWidth = width;
+    }
     public int activeRate() { return opened ? timings.rate() : 0; }
     public boolean skipTV() {
         return opened && timings.skipTV(dh.vrSettings.psSlowTV, headIsTracking && slot >= 0 && slot < 3);
@@ -50,6 +57,7 @@ public final class PSVR2 extends NullVR {
     public void recordPresent(long ns) { timings.present(ns); }
     public void recordLimit(long ns, int fps) { timings.limit(ns, fps); }
     public void startGpuTiming() {
+        lateEyes = guiEyes = guiWidth = 0;
         vrStart = System.nanoTime();
         if (opened && slot >= 0 && slot < 3) output.gpu.start(dh.vrSettings.psGpuTiming);
     }
@@ -409,6 +417,12 @@ public final class PSVR2 extends NullVR {
                 int status = call(2, pose);
                 long now = System.nanoTime();
                 if (status != 0) { stop(status); return; }
+                int gui = (lateEyes << 2) | guiEyes;
+                if (gui != lastGui || ++guiFrames >= 300) {
+                    call(28, new float[]{lateEyes, guiEyes, guiWidth});
+                    lastGui = gui;
+                    guiFrames = 0;
+                }
                 output.gpu.collect(timings);
                 float[] report = timings.frame(batch, now, output.recordNs, output.submitNs, output.idleNs, now - before);
                 if (report != null) call(19, report);

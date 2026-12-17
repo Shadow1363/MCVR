@@ -73,6 +73,10 @@ public class ClientStartup25 {
         assert call(4) == 0 && data[7]==0 && data[15]==0 && data[18]==1;
         assert call(16)==-1;
         assert call(19)==-8;
+        assert psvr2(28,new float[]{3,3,1920},null,null,null)==0;
+        assert psvr2(28,new float[]{1,2,1920},null,null,null)==-8;
+        assert psvr2(28,new float[]{3,3,Float.NaN},null,null,null)==-8;
+        assert psvr2(28,new float[2],null,null,null)==-8;
         float[] stats = {1,16000,20000,21,55,60,1500,110,150,300,1750,2500,4096,60,60,8100,9900,350,
             0,301,302,1,2900,4021,0,300,0,0,16667,300};
         assert psvr2(19,stats,null,null,null)==0;

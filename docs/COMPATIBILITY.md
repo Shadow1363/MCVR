@@ -4,6 +4,7 @@ MCVR targets Minecraft Java 26.3 with Fabric and bundled Vivecraft. The followin
 
 | Mod or feature | Reported support | Notes |
 | --- | --- | --- |
+| Vitrail | Experimental | Test 27 rendered the world with shaders but lost menus and the wrist hotbar. [Test 28](../PSVR2-test-28/README.md) awaits a headset retest. |
 | Sodium | Working in VR | Tested again on Test 25 alongside Sodium Extra and ImmediatelyFast. |
 | Sodium Extra | Working in VR | The FPS overlay can count multiple render passes per headset frame. |
 | ImmediatelyFast | Working in VR | Tested in the same mod set. Individual performance gains were not measured. |

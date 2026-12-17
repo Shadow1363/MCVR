@@ -51,6 +51,19 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         effects.update(cmd);
         return 0;
     }
+    if (op == 28) {
+        if (!session.active) return -1;
+        if (!values || env->GetArrayLength(values) != 3) return -8;
+        float v[3];
+        env->GetFloatArrayRegion(values, 0, 3, v);
+        for (int i = 0; i < 3; ++i)
+            if (!(v[i] >= 0 && v[i] <= (i == 2 ? 32768 : 3)) || int(v[i]) != v[i]) return -8;
+        if (int(v[1]) & ~int(v[0])) return -8;
+        pc_vr_note("frame.ui.lateEyes", int(v[0]));
+        pc_vr_note("frame.ui.guiEyes", int(v[1]));
+        pc_vr_note("frame.ui.width", int(v[2]));
+        return 0;
+    }
     if (op == 19) {
         if (!session.active) return -1;
         if (!values || env->GetArrayLength(values) != 30) return -8;
