@@ -18,8 +18,8 @@ final class ProsperoVR {
  static void finishPreload(Path game)throws java.io.IOException {
   Files.deleteIfExists(game.resolve(".psvr2-preloading"));
  }
- static String prepare(String name,String version,String loader,Path game,Path bundled)throws Exception {
-  if(!"PSVR2".equalsIgnoreCase(name)||!"26.3".equals(version)||!"fabric".equals(loader))
+ static String prepare(boolean psvr2,String version,String loader,Path game,Path bundled)throws Exception {
+  if(!psvr2||!"26.3".equals(version)||!"fabric".equals(loader))
    return "OFF";
   if(!Files.isRegularFile(bundled))return "NOT_BUNDLED";
   Path mods=game.resolve("mods");

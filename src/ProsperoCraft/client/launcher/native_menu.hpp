@@ -156,8 +156,8 @@ inline void block(Canvas& c,int x,int y,int size,int kind){
 #ifdef PROSPERO_TOOLKIT
  c.instance_icon(x,y,size,kind);return;
 #endif
- unsigned index=kind>=0&&unsigned(kind)<prospero_icons::count?unsigned(kind):0;
- for(int yy=0;yy<72;yy++)for(int xx=0;xx<72;xx++){auto color=prospero_icons::pixels[index][yy*72+xx];if(color>>24)c.rectangle(x+xx*size/72,y+yy*size/72,(size+71)/72,(size+71)/72,static_cast<ps5::demo::Color>(color));}
+ unsigned index=kind>=0&&unsigned(kind)<(prospero_icons::count+1)?unsigned(kind):0;
+ for(int yy=0;yy<72;yy++)for(int xx=0;xx<72;xx++){auto color=(index==prospero_icons::count?prospero_menu::logo_pixels:prospero_icons::pixels[index])[yy*72+xx];if(color>>24)c.rectangle(x+xx*size/72,y+yy*size/72,(size+71)/72,(size+71)/72,static_cast<ps5::demo::Color>(color));}
 }
 inline void content_icon(Canvas& c,int x,int y,int size,const char* pixels){
  if(std::strlen(pixels)!=6144){c.rounded(x,y,size,size,8,ink(0x294038));c.rounded(x+size/5,y+size/5,size*3/5,size*3/5,5,ink(0x50675c));return;}
@@ -296,7 +296,7 @@ inline void scrolling_list(Canvas& c,bool dropdown) noexcept {
 #endif
 }
 
-inline void icon_selector(Canvas& c)noexcept{int count=std::min(number(83),int(prospero_icons::count)),selected=number(15);auto grid=icon_grid(count);selector_surface(c,int(grid.x),int(grid.y-68),int(grid.w),int(grid.h+68));title(c,int(grid.x+16),int(grid.y-60),fields[82].data(),36,unsigned(grid.w-32));for(int i=0;i<count;i++){int x=int(grid.x)+24+i%8*128,y=int(grid.y)+24+i/8*128;if(i==selected)selection(c,x+6,y+6,116,116);block(c,x+16,y+16,96,i);}}
+inline void icon_selector(Canvas& c)noexcept{int count=std::min(number(83),int((prospero_icons::count+1))),selected=number(15);auto grid=icon_grid(count);selector_surface(c,int(grid.x),int(grid.y-68),int(grid.w),int(grid.h+68));title(c,int(grid.x+16),int(grid.y-60),fields[82].data(),36,unsigned(grid.w-32));for(int i=0;i<count;i++){int x=int(grid.x)+24+i%8*128,y=int(grid.y)+24+i/8*128;if(i==selected)selection(c,x+6,y+6,116,116);block(c,x+16,y+16,96,i);}}
 #if defined(PROSPERO_PSVR2) && defined(PROSPERO_TOOLKIT)
 #include "../psvr2/guide.hpp"
 #endif
@@ -973,7 +973,7 @@ inline bool update() noexcept {
  confirm_held|=sense_menu.confirm();
  if(prospero_vr::request_early(sense_menu.sticks_clicked()?6u:(navigation.actions_armed?navigation.previous:0u))){
   pc_vr_note("early.request",1);
-  ::notify("PS VR2 early startup armed for this launch. Play the PSVR2 instance, then enable VR in Minecraft.");
+  ::notify("PS VR2 early startup armed for this launch. Play a Fabric PSVR2 instance, then enable VR in Minecraft.");
  }
 #endif
  if(scrolling&&!(pressed&0xf0))pressed|=scroll_pressed|settings_stick.repeat(current_time);

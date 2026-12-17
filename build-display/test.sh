@@ -4,7 +4,7 @@ export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/C
 export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 w=build-display
 j=$w/PPSA99874/assets/java25
-javac -d "$w/test" ProsperoCraft/tests/psvr2/LauncherTest.java -cp "$w/classes"
+javac -d "$w/test" ProsperoCraft/tests/psvr2/LauncherTest.java -cp "$w/classes:$j/client-probe.jar:$j/client/jars/*"
 java -ea -cp "$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*" LauncherTest VivecraftMod/build/libs/*fabric.jar
 sh ProsperoCraft/tests/psvr2/run.sh
 PS5_SDK="$PWD/inputs/ps5-payload-sdk" sh ProsperoCraft/tests/psvr2/check-sdk.sh

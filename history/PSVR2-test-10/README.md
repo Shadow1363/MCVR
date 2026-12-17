@@ -27,4 +27,4 @@ Press Options in the launcher. The Sense guide should appear as page 1 of 6. Use
 | submit.worst.us | Longest gap between successful submissions, in microseconds |
 | submit.over20ms | Count of gaps above 20 ms during the sample |
 
-Samples are recorded about every five seconds during submission. Loading pauses can affect them. They measure application pacing, not GPU execution time. The headset still targets 120 Hz with reprojection. Follow the [comparison protocol](../ROADMAP.md) before choosing a default.
+Samples are recorded about every five seconds during submission. Loading pauses can affect them. They measure application pacing, not GPU execution time. The headset still targets 120 Hz with reprojection. Follow the [comparison protocol](../../docs/ROADMAP.md) before choosing a default.

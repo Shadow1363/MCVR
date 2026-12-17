@@ -6,7 +6,7 @@ source='Shadow1363/ProsperoCraft-PSVR2'
 tag='v0.3'
 meta=json.loads((root/'sce_sys/param.json').read_text())
 title=meta['titleId']
-folder=root/'PSVR2-test-16'
+folder=root/'PSVR2-test-17'
 archive=folder/(title+'.zip')
 with archive.open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()

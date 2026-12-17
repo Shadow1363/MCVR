@@ -1,0 +1,23 @@
+# MCVR credits
+
+MCVR is an independent fork by Shadow1363. Changes through 2026-12-17 include native stereo output, the PS VR2 Vivecraft provider, Sense controls, launcher profiles, artwork, separate storage and local reports. The [source manifest](sources.json) identifies the upstream revisions. See [NOTICE](NOTICE) and the [GPL](LICENSE) for the fork. Each component retains its own license and exceptions.
+
+## Code used in MCVR
+
+- [ProsperoCraft](https://github.com/mateo-cogeanu/ProsperoCraft) provides the launcher, installation and game startup. Copyright © 2026 mateo-cogeanu, ProsperoCraft. [GPL-3.0-or-later](src/ProsperoCraft/LICENSE) · [Full upstream notice](src/ProsperoCraft/NOTICE)
+- [Ghost-VR](https://theghostonline.dev/theghostonline/Ghost-VR) provides PS5XR and tracking statistics. Copyright © 2026 theghostonline. [GPL-3.0-or-later](src/Ghost-VR/LICENSE) · [Third-party notices](src/Ghost-VR/THIRD_PARTY_NOTICES.md)
+- [Vivecraft](https://github.com/Vivecraft/VivecraftMod) provides stereo rendering and motion controls. Thanks to the Vivecraft team and contributors, and to Pete Tabram and Mark Browning for Minecrift © 2013. [LGPLv3 and component licenses](src/VivecraftMod/LICENSE.md)
+- [PS5 Java 25](https://github.com/mateo-cogeanu/ps5-java25-homebrew) by mateo-cogeanu and contributors provides the runtime. Thanks to BlackBearReloaded for the PS5 native app boilerplate, the PS5 payload SDK team, and the OpenJDK, Mesa/RADV, SDL, LWJGL, OpenAL Soft, libwebp and STB contributors. [Runtime notices](notices/PS5-Java.md)
+- [Fabric](https://fabricmc.net/) provides the mod loader. Mod and pack thumbnails belong to their authors. Minecraft belongs to Mojang. Players supply their own account and download game files separately.
+
+## Launcher and artwork
+
+[Mihawk’s PS5_VKHomebrewUI](https://github.com/mihawk-99/PS5_VKHomebrewUI) builds on [BlackBearReloaded’s ps5-homebrew-ui](https://github.com/blackbearreloaded/ps5-homebrew-ui). The package retains the toolkit and Inter font notices under `assets/java25/launcher-toolkit`.
+
+[MultiMC](https://github.com/MultiMC/Launcher) and [Prism Launcher](https://github.com/PrismLauncher/PrismLauncher) contributors supplied the inherited instance icons. Artwork by AutiOne, Boba, ely, Fulmine, gon sawa, Pankakes, tobimori and Zeke was rasterized to 72 × 72 under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [individual credits](notices/attribution.json), [upstream copying terms](notices/UPSTREAM-COPYING.md) and [license](notices/UPSTREAM-LICENSE). The MCVR mark is a separate addition.
+
+## References
+
+[ViVR by thenayr](https://github.com/thenayr/vivr) was reviewed as a reference. Ghost-VR also credits [PS5 React](https://github.com/half144/ps5-react) by half144 and contributors, [WiVRn](https://github.com/WiVRn/WiVRn) by Guillaume Meunier, Patrick Nicolas and contributors, and [EVO Player](https://github.com/sainsaji/EVO-PLAYER-PS5) by sainsaji. MCVR uses the local headset path and does not bundle those streaming applications or ViVR.
+
+No affiliation with or endorsement by Sony, Mojang, Microsoft or the upstream projects is implied.

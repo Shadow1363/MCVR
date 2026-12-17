@@ -8,25 +8,47 @@ public class LauncherTest {
   Path mods=Files.createDirectory(game.resolve("mods"));
   Path installed=mods.resolve("renamed.jar");
   try {
+   Path root=Files.createDirectory(game.resolve("library"));
+   try {
+    var library=new ProsperoLibrary(root);
+    assert ProsperoLibrary.MCVR_ICON==32;
+    var flat=library.add("psvr2","26.3",1,"fabric");
+    var vr=library.add("Adventure","26.3",32,"fabric",true);
+    assert !flat.psvr2&&flat.defaultContentPending;
+    assert vr.psvr2&&!vr.defaultContentPending&&vr.loaderLabel().equals("Fabric PSVR2");
+    library.rename(vr,"Sky");
+    var copy=library.duplicate(vr,(text,done,size)->{},()->false);
+    assert copy.psvr2&&copy.icon==32&&!copy.defaultContentPending;
+    try{library.add("Wrong","26.2",1,"fabric",true);throw new AssertionError();}catch(java.io.IOException expected){}
+    var saved=new ProsperoLibrary(root).instances();
+    assert saved.stream().filter(i->i.psvr2).count()==2;
+    assert saved.stream().anyMatch(i->i.name.equals("Sky")&&i.psvr2);
+    Path file=root.resolve("library.json");
+    Files.writeString(file,Files.readString(file).replaceFirst("\"vrProfilesRevision\" *: *1","\"vrProfilesRevision\":0"));
+    var old=new ProsperoLibrary(root).instances().stream().filter(i->i.name.equals("psvr2")).findFirst().orElseThrow();
+    assert old.psvr2&&!old.defaultContentPending;
+   } finally {
+    try(var paths=Files.walk(root)){for(var path:paths.sorted(java.util.Comparator.reverseOrder()).toList())Files.delete(path);}
+   }
    assert ProsperoVR.armPreload(game,false);
    assert !ProsperoVR.armPreload(game,false);
    assert ProsperoVR.armPreload(game,true);
    ProsperoVR.finishPreload(game);
    assert ProsperoVR.armPreload(game,false);
    ProsperoVR.finishPreload(game);
-   assert "OFF".equals(ProsperoVR.prepare("Survival","26.3","fabric",game,jar));
-   assert "OFF".equals(ProsperoVR.prepare("PSVR2","26.2","fabric",game,jar));
-   assert "OFF".equals(ProsperoVR.prepare("PSVR2","26.3","vanilla",game,jar));
-   assert "NOT_BUNDLED".equals(ProsperoVR.prepare("PSVR2","26.3","fabric",game,installed));
+   assert "OFF".equals(ProsperoVR.prepare(false,"26.3","fabric",game,jar));
+   assert "OFF".equals(ProsperoVR.prepare(true,"26.2","fabric",game,jar));
+   assert "OFF".equals(ProsperoVR.prepare(true,"26.3","vanilla",game,jar));
+   assert "NOT_BUNDLED".equals(ProsperoVR.prepare(true,"26.3","fabric",game,installed));
    Files.copy(jar,installed);
-   assert "EXISTING_MOD".equals(ProsperoVR.prepare("PSVR2","26.3","fabric",game,jar));
+   assert "EXISTING_MOD".equals(ProsperoVR.prepare(true,"26.3","fabric",game,jar));
    assert System.getProperty("prosperocraft.psvr2")==null;
    assert System.getProperty("fabric.debug.disableModIds")==null;
    System.setProperty("fabric.debug.disableModIds","keep");
    Files.delete(installed);
    System.setProperty("fabric.addMods","controlify-keyboard.jar");
    for(int i=0;i<2;i++)
-    assert "BUNDLED".equals(ProsperoVR.prepare("psvr2","26.3","fabric",game,jar));
+    assert "BUNDLED".equals(ProsperoVR.prepare(true,"26.3","fabric",game,jar));
    assert System.getProperty("fabric.addMods").equals("controlify-keyboard.jar"+File.pathSeparator+jar);
    assert Boolean.getBoolean("prosperocraft.psvr2");
    assert System.getProperty("fabric.debug.disableModIds").equals("keep,controlify,prosperocraft_controlify_keyboard");

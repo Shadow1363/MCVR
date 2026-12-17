@@ -9,7 +9,6 @@ __pycache__/
 /VivecraftMod/
 /ps5-java25-homebrew/
 /PSVR2-test-0[1-5]/
-/PSVR2-test-06/PPSA99874*
 /build-*
 !/build-display/
 /build-display/*
@@ -18,14 +17,6 @@ __pycache__/
 !/build-display/package.py
 !/build-display/test.sh
 !/build-display/test_cursor.py
-/PSVR2-test-07/PPSA99874*
 
 /PSVR2-test-08/
-/PSVR2-test-09/PPSA99874*
-/PSVR2-test-10/PPSA99874*
-/PSVR2-test-11/PPSA99874*
-/PSVR2-test-12/PPSA99874*
-/PSVR2-test-13/PPSA99874*
-/PSVR2-test-14/PPSA99874*
-/PSVR2-test-15/PPSA99874*
-/PSVR2-test-16/PPSA73642*
+/PSVR2-test-*/PPSA*

@@ -6,7 +6,7 @@ Keep [v0.1beta](https://github.com/Shadow1363/ProsperoCraft-PSVR2/releases/tag/v
 
 ## v0.2 • Clarity and controls
 
-[Test 10 • Released and console-tested](RELEASE.md)
+[Test 10 • Released and console-tested](../history/RELEASE.md)
 
 - [x] Choose 1024, 1280, 1440 or 1600 square pixels per eye per instance. Change Vulkan allocations, copy dimensions, JNI validation and headset registration together. Keep 60 rendered frames per second with 120 Hz reprojection.
 - [x] Measure actual successful submission intervals and stereo buffer cost. Report failures without poses or personal data.
@@ -28,7 +28,7 @@ These exclude render targets, depth, tracker, reprojection and memory alignment.
 
 ## v0.3 • MCVR and PS VR2 feedback
 
-The [Test 15 candidate](PSVR2-test-15/README.md) introduces MCVR branding and fixes the slider formatting errors. The [original plan](V0.3-PLAN.md) records the experiments. Eye tracking is disabled. Controller motor vibration is unverified. Shader packs remain player-managed.
+The [Test 15 candidate](../history/PSVR2-test-15/README.md) introduces MCVR branding and fixes the slider formatting errors. The [original plan](V0.3-PLAN.md) records the experiments. Eye tracking is disabled. Controller motor vibration is unverified. Shader packs remain player-managed.
 
 - [ ] Investigate GPU timestamps and memory counters. Keep CPU submission timing distinct from display refresh and GPU time.
 

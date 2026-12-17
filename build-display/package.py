@@ -4,10 +4,10 @@ from hashlib import sha256
 from io import BytesIO
 import json,shutil,subprocess
 w=Path('build-display')
-out=Path('PSVR2-test-16')
+out=Path('PSVR2-test-17')
 out.mkdir(exist_ok=True)
 title='PPSA73642'
-version='00.003.016'
+version='00.003.017'
 app=w/title
 j=app/'assets/java25'
 candidate=out/(title+'.zip')
@@ -27,7 +27,7 @@ assert digest(w/'psvr2.bin')!=digest(w/'baseline.bin')
 assert digest(j/'lib/modules')=='ab25d50269f303a4d2f6718e610f80afd8d512916ce3fee1e654b28cd258305e'
 binary=(w/'psvr2.bin').read_bytes()
 assert b'PPSA99874' not in binary and b'Forest\0' not in binary
-for tag in [b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T16',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
+for tag in [b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T17',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
  assert tag in binary,tag
 shutil.copyfile(w/'psvr2.bin',app/'eboot.bin')
 classes={p.name:p.read_bytes() for p in (w/'classes').glob('*.class')}
@@ -47,6 +47,14 @@ metadata=json.loads(ZipFile(base).read('PPSA99874/sce_sys/param.json'))
 metadata.update(attribute=0x62000000, attribute3=0x4080c40,titleId=title,conceptId=title[4:],contentId="IV9999-"+title+"_00-MCVRPSVR20000001",contentVersion=version)
 metadata['localizedParameters']['en-US']['titleName']='MCVR'
 param.write_text(json.dumps(metadata,indent=2)+'\n')
+# Preserve relative links in the packaged credits.
+credits=['CREDITS.md','NOTICE','LICENSE','sources.json','src/ProsperoCraft/NOTICE','src/ProsperoCraft/LICENSE','src/Ghost-VR/LICENSE','src/Ghost-VR/THIRD_PARTY_NOTICES.md','src/VivecraftMod/LICENSE.md']
+credits.extend(str(p) for p in Path('notices').iterdir() if p.is_file() and not p.name.startswith('.'))
+for path in credits:
+ dst=app/'licenses/MCVR'/path
+ dst.parent.mkdir(parents=True,exist_ok=True)
+ shutil.copyfile(path,dst)
+shutil.copytree('Ghost-VR/LICENSES',app/'licenses/MCVR/src/Ghost-VR/LICENSES',dirs_exist_ok=True)
 shutil.copyfile('ProsperoCraft/NOTICE',app/'licenses/ProsperoCraft-NOTICE.txt')
 for path,name in [('Ghost-VR/LICENSE','Ghost-VR-LICENSE.txt'),('Ghost-VR/THIRD_PARTY_NOTICES.md','Ghost-VR-NOTICES.md'),('VivecraftMod/LICENSE.md','Vivecraft-LICENSE.md')]:
  shutil.copyfile(path,app/'licenses'/name)
@@ -55,7 +63,7 @@ ProsperoCraft 01.000.316 modified with a VR startup bridge and optional Fabric m
 MCVR uses PPSA73642 and separate library storage. Reports and mod suggestions are optional.
 PS VR2 output uses Ghost-VR PS5XR and core/gvr_stats.c, modified from revision 676174a94f62cd0e0cc505efd60c35e051ded1d6
 https://theghostonline.dev/theghostonline/Ghost-VR
-Modified Vivecraft 1.3.19 for Minecraft 26.3 includes PS VR2 Sense tracking and seated fallback.
+Modified Vivecraft 1.3.19 for Minecraft 26.3 includes PS VR2 Sense tracking and the Fabric PSVR2 profile.
 https://github.com/Vivecraft/VivecraftMod
 All bundled upstream validation records apply only to their original inputs.
 """)
@@ -85,6 +93,10 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
  assert z.read('PPSA73642/eboot.bin')==(w/'psvr2.bin').read_bytes()
  with ZipFile(BytesIO(z.read('PPSA73642/assets/java25/client-probe.jar'))) as probe:
   assert not probe.testzip()
+  for path in credits: assert z.read(title+'/licenses/MCVR/'+path)==Path(path).read_bytes()
+  for name,token in [('ProsperoLauncher',b'SKIPPED_PSVR2'),('ProsperoLibrary$Instance',b'Fabric PSVR2'),('ProsperoLibrary',b'MCVR'),('ProsperoWeb',b'ProsperoWebPage')]:
+   data=probe.read(name+'.class')
+   assert token in data and data==z.read(title+'/assets/java25/classes/'+name+'.class')
   assert probe.read('prosperocraft-build.properties')==identity==z.read(title+'/assets/java25/classes/prosperocraft-build.properties')
   assert b'/data/MCVR' in classes['ProsperoStorageRoot.class'] and b'/data/ProsperoCraft' not in classes['ProsperoStorageRoot.class']
   assert b':8765/support' in classes['ProsperoWebPage.class']
@@ -119,7 +131,7 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'blocked' in vr.read('org/vivecraft/client_vr/provider/psvr2/SenseHand.class')
   assert b'provider/psvr2/PSVR2' in vr.read('org/vivecraft/client_vr/provider/openvr_lwjgl/VRInputAction.class')
   assert b'vkCmdCopyImageToBuffer' in vr.read('org/vivecraft/client_vr/provider/psvr2/StereoBuffers.class')
- record={'build':'MCVR v0.3 Test 16','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
+ record={'build':'MCVR v0.3 Test 17','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
  for fn in ('param.json','icon0.png'):shutil.copyfile(app/'sce_sys'/fn,Path('sce_sys')/fn)
  (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n')
  (out/'SHA256SUMS').write_text(record['zip_sha256']+'  PPSA73642.zip\n')
