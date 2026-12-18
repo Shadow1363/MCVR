@@ -99,6 +99,7 @@ public final class Couch {
 		for (PlayerContext context : List.copyOf(CONTEXTS)) {
 			if (!context.removed) {
 				try (Scope ignored = enter(context)) {
+					context.sampleNetwork(minecraft);
 					context.controller.frame(minecraft);
 				}
 			}

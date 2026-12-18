@@ -15,6 +15,13 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin {
+	// Includes legitimate teleports. Record only the count after vanilla applies the packet.
+	@org.spongepowered.asm.mixin.injection.Inject(method = "handleMovePlayer", at = @At("RETURN"))
+	private void couchcraft$position(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		var seat = Couch.current();
+		if (seat != null) seat.serverPositions++;
+	}
+
 	/** Every local player gets keyboard + analog controller movement. */
 	@ModifyExpressionValue(
 		method = {"handleLogin", "handleRespawn"},

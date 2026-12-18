@@ -2,6 +2,7 @@ package dev.couchcraft.context;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import net.minecraft.SharedConstants;
 import dev.couchcraft.net.OnlineGuest;
+import dev.couchcraft.input.PadMath;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.core.HolderLookup;
@@ -17,6 +18,14 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             var loader = CreativeSmoke.class.getClassLoader();
             Class.forName("net.minecraft.client.Minecraft",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl",false,loader);
+            Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, loader);
+            if (PadMath.direction(0.05f,0f)!=0 || PadMath.direction(0.3f,1f)!=0
+                    || PadMath.direction(-0.7f,0.7f)!=-1 || PadMath.direction(1f,0.7f)!=1
+                    || !PadMath.crouch(false,true,true,true) || !PadMath.crouch(true,true,false,false)
+                    || PadMath.crouch(true,true,true,true) || PadMath.crouch(true,false,false,false)
+                    || !PadMath.crouch(false,false,false,true)) throw new AssertionError("pad movement");
+            System.out.println("PASS remote stick directions, crouch toggle and hold");
+            dev.couchcraft.input.PadSmoke.check();
             var listener = Class.forName("net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl",false,loader);
             if (!OnlineGuest.Login.class.isAssignableFrom(listener)) throw new AssertionError("missing guest login binding");
             var p1 = java.util.UUID.randomUUID();

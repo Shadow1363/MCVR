@@ -2864,10 +2864,10 @@ index be39582..5841079 100644
  }
 diff --git a/client/psvr2/bridge.hpp b/client/psvr2/bridge.hpp
 new file mode 100644
-index 0000000..99e87dd
+index 0000000..ef8acd6
 --- /dev/null
 +++ b/client/psvr2/bridge.hpp
-@@ -0,0 +1,316 @@
+@@ -0,0 +1,368 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <jni.h>
@@ -2888,7 +2888,51 @@ index 0000000..99e87dd
 +extern "C" void mcvr_lsfg_copy(void*,unsigned);
 +extern "C" int mcvr_lsfg_probe(int,const unsigned char*,int);
 +#endif
++extern "C" int scePadReadState(int,void*);
++extern "C" int sceUserServiceGetLoginUserIdList(void*);
 +namespace prospero_vr {
++// Match platform-input.c seat assignment. Reuse the open handles and sample
++// cached state only, leaving all queued pad events for SDL.
++struct CouchPads {
++    int users[4]={-1,-1,-1,-1}, handles[4]={-1,-1,-1,-1};
++    uint64_t refresh=0;
++    void scan() {
++        int initial=-1, list[4]={-1,-1,-1,-1};
++        if(sceUserServiceGetInitialUser(&initial)<0 || initial<0) return;
++        users[0]=initial;
++        if(sceUserServiceGetLoginUserIdList(list)>=0) {
++            for(int i=1;i<4;i++) {
++                bool present=false;
++                for(int u:list) if(u==users[i]) present=true;
++                if(!present) users[i]=-1;
++            }
++            for(int u:list) {
++                bool known=u<0;
++                for(int current:users) if(u==current) known=true;
++                if(!known) for(int i=1;i<4;i++) if(users[i]<0){users[i]=u;break;}
++            }
++        }
++        for(int i=0;i<4;i++) handles[i]=users[i]<0?-1:scePadGetHandle(users[i],0,0);
++    }
++    int sample(float *out) {
++        uint64_t now=psvr2_now_us();
++        if(now>=refresh){scan();refresh=now+1000000;}
++        int mask=0;
++        for(int i=0;i<4;i++) {
++            alignas(16) unsigned char data[256]={};
++            if(handles[i]<0 || scePadReadState(handles[i],data)<0 || !data[76] || (data[3]&128)) continue;
++            mask|=1<<i;
++            float *p=out+10*i;
++            p[0]=data[0]|(data[1]<<8)|(data[2]<<16);
++            for(int j=0;j<6;j++) p[1+j]=data[4+j];
++            if(data[52]==1) {
++                int x=data[60]|(data[61]<<8),y=data[62]|(data[63]<<8);
++                if(x<1920 && y<1080){p[7]=1+data[64];p[8]=x;p[9]=y;}
++            }
++        }
++        return mask;
++    }
++};
 +#ifdef MCVR_LSFG
 +// Sample whole rendered-frame intervals including compute and HMD pacing.
 +// Separate thresholds and a longer recovery window prevent rapid mode changes.
@@ -2978,6 +3022,14 @@ index 0000000..99e87dd
 +// ClientStartup25 serializes calls. The provider owns the mappings through close.
 +static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
 +                             jobject a, jobject b, jobject c) {
++    if(op==45) {
++        if(!values || env->GetArrayLength(values)!=40) return -1;
++        static CouchPads couch;
++        float data[40]={};
++        int mask=couch.sample(data);
++        env->SetFloatArrayRegion(values,0,40,data);
++        return mask;
++    }
 +    static Session session;
 +    static uint64_t start, last, worst, blankCount, blankTime;
 +    static unsigned submitted, generated, slow;
@@ -3525,7 +3577,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..31ed8c9
+index 0000000..75c2792
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -3558,7 +3610,7 @@ index 0000000..31ed8c9
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T44 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T45 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -3574,7 +3626,7 @@ index 0000000..31ed8c9
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T44 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T45 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -4233,10 +4285,10 @@ index 0000000..03e3025
 +}
 diff --git a/tests/psvr2/ClientStartup25.java b/tests/psvr2/ClientStartup25.java
 new file mode 100644
-index 0000000..99066f5
+index 0000000..9f4071a
 --- /dev/null
 +++ b/tests/psvr2/ClientStartup25.java
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,143 @@
 +import java.nio.ByteBuffer;
 +
 +public class ClientStartup25 {
@@ -4251,6 +4303,10 @@ index 0000000..99066f5
 +    static int call(int op) { return psvr2(op, data, null, null, null); }
 +    public static void main(String[] args) throws InterruptedException {
 +        System.load(args[0]);
++        float[] pads=new float[40];
++        assert call(45)==-1;
++        assert psvr2(45,pads,null,null,null)==3;
++        assert pads[7]==4 && pads[8]==261 && pads[9]==42 && pads[18]==262 && pads[27]==0;
 +        ByteBuffer image=ByteBuffer.allocateDirect(3).put(new byte[]{42,0,84}).flip();
 +        assert psvr2(30,new float[]{75},image,null,null)==0;
 +        assert psvr2(30,new float[]{75},ByteBuffer.allocate(3),null,null)==-2;
@@ -4915,10 +4971,10 @@ index 0000000..afd8dcc
 +}
 diff --git a/tests/psvr2/mock.cpp b/tests/psvr2/mock.cpp
 new file mode 100644
-index 0000000..356929c
+index 0000000..33ea2b9
 --- /dev/null
 +++ b/tests/psvr2/mock.cpp
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,178 @@
 +#define MCVR_LSFG 1
 +#include "../../client/psvr2/bridge.hpp"
 +extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
@@ -4944,7 +5000,15 @@ index 0000000..356929c
 +}
 +uint64_t psvr2_now_us(){static uint64_t now;return now+=(starts==6?8000:6000000);}
 +extern "C" int sceUserServiceGetInitialUser(int *id){*id=5;return 0;}
-+extern "C" int scePadGetHandle(int user,int port,int){assert(user==5);return port==4?4:-1;}
++extern "C" int sceUserServiceGetLoginUserIdList(void *list){
++ auto ids=static_cast<int*>(list);ids[0]=6;ids[1]=5;return 0;
++}
++extern "C" int scePadReadState(int h,void *p){
++ auto bytes=static_cast<unsigned char*>(p);
++ bytes[76]=1;bytes[52]=1;bytes[60]=h;bytes[61]=1;bytes[62]=42;bytes[64]=3;
++ return 0;
++}
++extern "C" int scePadGetHandle(int user,int port,int){if(!port)return user;assert(user==5);return port==4?4:-1;}
 +extern "C" int scePadOpen(int,int port,int,const void*){return port;}
 +extern "C" int scePadClose(int h){assert(h==3);return 0;}
 +extern "C" int client_wsi_cursor(bool show,float x,float y,int){assert(show && x==.5f && y==.25f);return 0;}
@@ -5091,7 +5155,7 @@ index 0000000..356929c
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..9269528
+index 0000000..e6daafc
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,41 @@
@@ -5116,13 +5180,13 @@ index 0000000..9269528
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T44 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T45 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T44 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T45 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

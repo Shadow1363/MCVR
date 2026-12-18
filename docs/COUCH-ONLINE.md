@@ -1,5 +1,14 @@
 # Online couch co-op
 
+## Test 45 · controller and movement checks
+
+- With a USB keyboard attached, move P1 with the left stick, then release it and try WASD. Test both controllers simultaneously.
+- Swipe to look around or move the menu cursor. Press the touchpad to click and hold it to drag. In the world the click still shows the player list.
+- Press R3 once to crouch and again to stand. In Controller settings, switch **Toggle crouch** off for hold mode. **Touchpad mouse** can also be switched off.
+- Open Creative search with L3. Check the cursor and search on each viewport.
+- Online, compare 30 seconds of walking straight, moving diagonally and sprinting with P1 alone and then with P2. Remote stick movement uses eight directions. Local worlds retain analog speed.
+- The console’s port 8765 startup-tail.log records MCVR_COUCH lines every 15 seconds per remote player. Compare server-reported latency, the largest client frame gap, pad activity and incoming player position packet counts. Those packets include ordinary teleports and spawns. A high count alone cannot diagnose the cause.
+
 ## Test 44 · v0.69 two-player trial
 
 Use a private Java 26.3 server with online mode enabled, two accounts with Java Edition and multiplayer access, and two DualSense controllers. Allow both players on the server. Leave server resource packs off.
@@ -7,7 +16,7 @@ Use a private Java 26.3 server with online mode enabled, two accounts with Java 
 1. Sign in as the host and open **Fabric Couch Co-op → Guest Accounts**. See Test 43 below for first-time linking.
 2. Scroll past the unlink rows to **Enable P2 online** for the second Java name. Wait for confirmation and launch this instance.
 3. Have P1 join through Multiplayer. Once P1 has spawned, press **Options** on P2. Check the join hint for the selected Java name.
-4. Check both names and distinct UUIDs on the server. Test independent movement, items and signed chat. Hold **Create + Options** on P2 for about two seconds. Verify P1 stays connected.
+4. Check both names and distinct UUIDs on the server. Test independent movement, items and signed chat. Hold **Touchpad + Options** on P2 for about two seconds. Verify P1 stays connected.
 5. Repeat with P2 omitted from the server allowlist. Check that only P2 is rejected. Try leaving as P1 during P2 login. Recheck four-player local play and saved inventories.
 
 Enable P2 again in the launcher before each attempt. Only the display name goes into the join hint. A one-use handoff supplies the client session in memory. Use trusted mods only, as client mods run in the same JVM. P2 connects to P1’s resolved endpoint with a separate authenticated Minecraft connection. Remote play uses the server’s player data. Singleplayer continues to use saved local profiles.

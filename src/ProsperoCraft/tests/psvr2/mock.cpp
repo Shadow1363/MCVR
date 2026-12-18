@@ -23,7 +23,15 @@ extern "C" void mcvr_lsfg_copy(void* image,unsigned index){
 }
 uint64_t psvr2_now_us(){static uint64_t now;return now+=(starts==6?8000:6000000);}
 extern "C" int sceUserServiceGetInitialUser(int *id){*id=5;return 0;}
-extern "C" int scePadGetHandle(int user,int port,int){assert(user==5);return port==4?4:-1;}
+extern "C" int sceUserServiceGetLoginUserIdList(void *list){
+ auto ids=static_cast<int*>(list);ids[0]=6;ids[1]=5;return 0;
+}
+extern "C" int scePadReadState(int h,void *p){
+ auto bytes=static_cast<unsigned char*>(p);
+ bytes[76]=1;bytes[52]=1;bytes[60]=h;bytes[61]=1;bytes[62]=42;bytes[64]=3;
+ return 0;
+}
+extern "C" int scePadGetHandle(int user,int port,int){if(!port)return user;assert(user==5);return port==4?4:-1;}
 extern "C" int scePadOpen(int,int port,int,const void*){return port;}
 extern "C" int scePadClose(int h){assert(h==3);return 0;}
 extern "C" int client_wsi_cursor(bool show,float x,float y,int){assert(show && x==.5f && y==.25f);return 0;}

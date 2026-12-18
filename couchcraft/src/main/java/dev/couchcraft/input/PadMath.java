@@ -4,6 +4,16 @@ package dev.couchcraft.input;
  * Stick shaping shared by look, movement and the menu cursor.
  */
 public final class PadMath {
+	public static boolean crouch(boolean previous, boolean toggle, boolean pressed, boolean held) {
+		return toggle ? previous != pressed : held;
+	}
+
+	/** Eight directions online. Use the same axes for the packet and local prediction. */
+	public static int direction(float axis, float other) {
+		if (Math.abs(axis) < 0.12f || Math.abs(axis) < Math.abs(other) * 0.41421356f) return 0;
+		return axis > 0 ? 1 : -1;
+	}
+
 	private PadMath() {
 	}
 

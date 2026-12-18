@@ -50,6 +50,9 @@ public final class PadController {
 	/** Frames left to wait for a {@link CursorHint} target to get its position (list rows are placed when drawn). */
 	private int hintFramesLeft;
 	private long lastPadActivityNanos;
+	private boolean crouch;
+
+	public boolean crouching() { return crouch; }
 
 	public PadController(final PlayerContext context) {
 		this.context = context;
@@ -95,6 +98,7 @@ public final class PadController {
 		float dt = Math.clamp((now - this.lastFrameNanos) / 1.0E9F, 0.0F, 0.1F);
 		this.lastFrameNanos = now;
 		Gamepad pad = this.context.pad;
+		if (pad == null || minecraft.player == null) crouch = false;
 		if (pad == null) {
 			this.keyboard.reset();
 			this.releaseWorldBindings(minecraft.options);
@@ -117,6 +121,7 @@ public final class PadController {
 				this.menuFrame(minecraft, pad, screen, dt);
 			}
 		} else {
+			this.heldMenuButton = -1;
 			this.cursorScreen = null;
 			this.worldFrame(minecraft, pad, minecraft.player, dt);
 		}
@@ -153,17 +158,17 @@ public final class PadController {
 				KeyMappingAccessor access = (KeyMappingAccessor)mapping;
 				access.couchcraft$setClickCount(access.couchcraft$clickCount() + 1);
 				this.holding[binding.ordinal()] = true;
+			} else if (this.holding[binding.ordinal()] && pad.held(binding.button)) {
+				// A physical key-up or focus refresh can clear a still-held controller action.
+				if (binding != Binding.SPRINT && !mapping.isDown()) mapping.setDown(true);
 			} else if (this.holding[binding.ordinal()] && !pad.held(binding.button)) {
 				mapping.setDown(false);
 				this.holding[binding.ordinal()] = false;
 			}
 		}
 
-		if (pad.pressed(Gamepad.R3)) {
-			// Sneak is a toggle on a pad regardless of the keyboard option: holding a stick down is miserable.
-			KeyMappingAccessor sneak = (KeyMappingAccessor)options.keyShift;
-			sneak.couchcraft$setDownRaw(!sneak.couchcraft$isDownRaw());
-		}
+		// A separate latch survives keyboard state refreshes and screen changes.
+		crouch = PadMath.crouch(crouch, CouchConfig.get().toggleCrouch, pad.pressed(Gamepad.R3), pad.held(Gamepad.R3));
 
 		if (pad.pressed(Gamepad.LB) || pad.pressed(Gamepad.RB)) {
 			Inventory inventory = player.getInventory();
@@ -187,6 +192,10 @@ public final class PadController {
 		CouchConfig config = CouchConfig.get();
 		float x = PadMath.curve(pad.rightX(), config.stickDeadzone);
 		float y = PadMath.curve(pad.rightY(), config.stickDeadzone);
+		if (config.touchpadMouse && (pad.touchDX != 0 || pad.touchDY != 0)) {
+			float sensitivity = player.isScoping() ? 0.08f : 0.42f;
+			player.turn(pad.touchDX * sensitivity, pad.touchDY * sensitivity * (config.invertLookY ? -1 : 1));
+		}
 		if (x == 0.0F && y == 0.0F) {
 			return;
 		}
@@ -254,6 +263,10 @@ public final class PadController {
 		float sy = PadMath.curve(pad.leftY(), config.stickDeadzone);
 		double dx = sx * config.cursorSpeed * screenPerGui * dt;
 		double dy = sy * config.cursorSpeed * screenPerGui * dt;
+		if (config.touchpadMouse) {
+			dx += pad.touchDX * 0.26 * screenPerGui;
+			dy += pad.touchDY * 0.26 * screenPerGui;
+		}
 		double slot = 18.0 * screenPerGui;
 		if (pad.pressed(Gamepad.DPAD_LEFT)) {
 			dx -= slot;
@@ -284,6 +297,9 @@ public final class PadController {
 		}
 
 		long handle = window.handle();
+		if ((config.touchpadMouse && !pad.held(Gamepad.START)) || heldMenuButton == Gamepad.BACK) {
+			this.mirrorButton(minecraft, pad, handle, Gamepad.BACK, MOUSE_LEFT, 0);
+		}
 		this.mirrorButton(minecraft, pad, handle, Gamepad.A, MOUSE_LEFT, 0);
 		this.mirrorButton(minecraft, pad, handle, Gamepad.X, MOUSE_LEFT, SHIFT_MODIFIER);
 		this.mirrorButton(minecraft, pad, handle, Gamepad.Y, MOUSE_RIGHT, 0);

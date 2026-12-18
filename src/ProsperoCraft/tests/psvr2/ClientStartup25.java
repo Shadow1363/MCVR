@@ -12,6 +12,10 @@ public class ClientStartup25 {
     static int call(int op) { return psvr2(op, data, null, null, null); }
     public static void main(String[] args) throws InterruptedException {
         System.load(args[0]);
+        float[] pads=new float[40];
+        assert call(45)==-1;
+        assert psvr2(45,pads,null,null,null)==3;
+        assert pads[7]==4 && pads[8]==261 && pads[9]==42 && pads[18]==262 && pads[27]==0;
         ByteBuffer image=ByteBuffer.allocateDirect(3).put(new byte[]{42,0,84}).flip();
         assert psvr2(30,new float[]{75},image,null,null)==0;
         assert psvr2(30,new float[]{75},ByteBuffer.allocate(3),null,null)==-2;

@@ -254,6 +254,10 @@ public final class CouchScreen extends OptionsSubScreen {
 			)
 		);
 		this.list.addSmall(
+			CycleButton.onOffBuilder(config.toggleCrouch).create(text("couchcraft.screen.crouch", "Toggle crouch"), (button, value) -> config.toggleCrouch = value),
+			CycleButton.onOffBuilder(config.touchpadMouse).create(text("couchcraft.screen.touch", "Touchpad mouse"), (button, value) -> config.touchpadMouse = value)
+		);
+		this.list.addSmall(
 			CycleButton.onOffBuilder(config.rumble).create(text("couchcraft.screen.rumble", "Rumble on damage"), (button, value) -> config.rumble = value),
 			CycleButton.onOffBuilder(config.showJoinHint).create(text("couchcraft.screen.join_hint", "Join hint"), (button, value) -> config.showJoinHint = value)
 		);

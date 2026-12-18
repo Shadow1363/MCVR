@@ -82,5 +82,5 @@ tasks.register('creativeChecks', JavaExec) {
     systemProperty 'fabric.development', 'true'
     systemProperty 'java.awt.headless', 'true'
 }
-tasks.named('test') { exclude '**/CreativeSmoke.class' }
+tasks.named('test') { exclude '**/CreativeSmoke.class', '**/PadSmoke.class' }
 check.dependsOn creativeChecks

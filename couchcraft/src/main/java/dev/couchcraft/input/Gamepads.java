@@ -48,16 +48,22 @@ public final class Gamepads {
 			}
 		}
 
-		if (!available) {
-			return;
-		}
-
-		SDLGamepad.SDL_UpdateGamepads();
+		ConsolePads.update();
+		if (available) SDLGamepad.SDL_UpdateGamepads();
 		if (--refreshCountdown <= 0) {
 			refreshCountdown = REFRESH_INTERVAL_FRAMES;
-			refresh();
+			if (available) refresh();
 		}
 
+		// Keep the initial user's controller even when SDL only enumerates the keyboard.
+		var host = PADS.get(1);
+		if (host == null && ConsolePads.connected(1)) {
+			PADS.put(1, new Gamepad(1, 0, "DualSense"));
+			ConsolePads.note("P1 native fallback");
+		} else if (host != null && host.handle() == 0 && !ConsolePads.connected(1)) {
+			host.markDisconnected();
+			PADS.remove(1);
+		}
 		for (Gamepad pad : PADS.values()) {
 			pad.update();
 		}
@@ -80,6 +86,13 @@ public final class Gamepads {
 		Iterator<Gamepad> iterator = PADS.values().iterator();
 		while (iterator.hasNext()) {
 			Gamepad pad = iterator.next();
+			if (pad.handle() == 0) {
+				if (present.contains(1)) {
+					long handle = SDLGamepad.SDL_OpenGamepad(1);
+					if (handle != 0) pad.adopt(handle);
+				}
+				continue;
+			}
 			if (!present.contains(pad.instanceId()) || !SDLGamepad.SDL_GamepadConnected(pad.handle())) {
 				LOGGER.info("[Couchcraft] Controller removed: {}", pad.name());
 				pad.markDisconnected();

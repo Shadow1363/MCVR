@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec2;
  * so a single keyboard player is unaffected and a controller player walks at any speed between sneak and run.
  */
 public final class CouchInput extends KeyboardInput {
-	private static final float DIGITAL_THRESHOLD = 0.3F;
+
 
 	public CouchInput(final Options options) {
 		super(options);
@@ -31,20 +31,18 @@ public final class CouchInput extends KeyboardInput {
 		float[] stick = PadMath.radial(context.pad.leftX(), context.pad.leftY(), CouchConfig.get().stickDeadzone);
 		float left = -stick[0];
 		float forward = -stick[1];
-		if (left == 0.0F && forward == 0.0F) {
-			return;
-		}
-
 		Input keys = this.keyPresses;
+		boolean crouch = keys.shift() || context.controller.crouching();
+		boolean remote = !Minecraft.getInstance().hasSingleplayerServer();
+		int dx = PadMath.direction(left, forward);
+		int dz = PadMath.direction(forward, left);
+		boolean stickActive = remote ? dx != 0 || dz != 0 : left != 0 || forward != 0;
+		// The stick takes priority over stale HID keys. Let keyboard movement resume at rest.
 		this.keyPresses = new Input(
-			keys.forward() || forward > DIGITAL_THRESHOLD,
-			keys.backward() || forward < -DIGITAL_THRESHOLD,
-			keys.left() || left > DIGITAL_THRESHOLD,
-			keys.right() || left < -DIGITAL_THRESHOLD,
-			keys.jump(),
-			keys.shift(),
-			keys.sprint()
+			stickActive ? dz > 0 : keys.forward(), stickActive ? dz < 0 : keys.backward(),
+			stickActive ? dx > 0 : keys.left(), stickActive ? dx < 0 : keys.right(),
+			keys.jump() || context.pad.held(Gamepad.A), crouch, keys.sprint()
 		);
-		this.moveVector = new Vec2(left, forward);
+		if (stickActive) this.moveVector = remote ? new Vec2(dx, dz).normalized() : new Vec2(left, forward);
 	}
 }

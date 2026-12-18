@@ -35,6 +35,8 @@ public final class CouchConfig {
 	/** Full-tilt menu cursor speed, GUI pixels per second. */
 	public float cursorSpeed = 300.0F;
 	public boolean rumble = true;
+	public boolean toggleCrouch = true;
+	public boolean touchpadMouse = true;
 	public boolean showJoinHint = true;
 	public boolean publicSkinLookup = true;
 

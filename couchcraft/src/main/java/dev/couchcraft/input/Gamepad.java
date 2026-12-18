@@ -29,7 +29,45 @@ public final class Gamepad {
 	private static final int BUTTON_COUNT = SDL_BUTTONS + 2;
 
 	private final int instanceId;
-	private final long handle;
+	private long handle;
+	private int finger, touchX, touchY;
+	private boolean reportedTouch;
+	public int touchDX, touchDY;
+
+	void adopt(long handle) { this.handle = handle; applyOwnerLights(); }
+
+	private void touch() {
+		int next = ConsolePads.value(instanceId, 7);
+		int x = ConsolePads.value(instanceId, 8), y = ConsolePads.value(instanceId, 9);
+		boolean tracking = next != 0 && next == finger;
+		touchDX = tracking ? x - touchX : 0;
+		touchDY = tracking ? y - touchY : 0;
+		finger = next;
+		touchX = x;
+		touchY = y;
+		if (tracking && !reportedTouch && (touchDX != 0 || touchDY != 0)) {
+			reportedTouch = true;
+			ConsolePads.note("touch P" + instanceId);
+		}
+	}
+
+	private static final int[] BUTTONS = {A,B,X,Y,BACK,START,L3,R3,LB,RB,DPAD_UP,DPAD_DOWN,DPAD_LEFT,DPAD_RIGHT};
+	private static final int[] BITS = {0x4000,0x2000,0x8000,0x1000,0x100000,8,2,4,1024,2048,16,64,128,32};
+	private static float stick(int raw) {
+		float v = (raw - 128) / 127f;
+		return Math.clamp(v, -1f, 1f);
+	}
+
+	private void nativeHost() {
+		int bits = ConsolePads.value(1, 0);
+		for (int i = 0; i < BUTTONS.length; i++) down[BUTTONS[i]] = (bits & BITS[i]) != 0;
+		leftX = stick(ConsolePads.value(1, 1));
+		leftY = stick(ConsolePads.value(1, 2));
+		rightX = stick(ConsolePads.value(1, 3));
+		rightY = stick(ConsolePads.value(1, 4));
+		leftTrigger = ConsolePads.value(1, 5) / 255f;
+		rightTrigger = ConsolePads.value(1, 6) / 255f;
+	}
 	private final String name;
 	private final String deviceKey;
 	private final boolean[] down = new boolean[BUTTON_COUNT];
@@ -61,16 +99,21 @@ public final class Gamepad {
 
 	void update() {
 		System.arraycopy(this.down, 0, this.previous, 0, BUTTON_COUNT);
-		for (int button = 0; button < SDL_BUTTONS; button++) {
-			this.down[button] = SDLGamepad.SDL_GetGamepadButton(this.handle, button);
-		}
+		touch();
+		if (instanceId == 1 && ConsolePads.connected(1)) {
+			nativeHost();
+		} else {
+			for (int button = 0; button < SDL_BUTTONS; button++) {
+				this.down[button] = SDLGamepad.SDL_GetGamepadButton(this.handle, button);
+			}
 
-		this.leftX = axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFTX);
-		this.leftY = axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFTY);
-		this.rightX = axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHTX);
-		this.rightY = axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHTY);
-		this.leftTrigger = Math.max(0.0F, axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
-		this.rightTrigger = Math.max(0.0F, axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+			this.leftX = axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFTX);
+			this.leftY = axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFTY);
+			this.rightX = axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHTX);
+			this.rightY = axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHTY);
+			this.leftTrigger = Math.max(0.0F, axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+			this.rightTrigger = Math.max(0.0F, axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+		}
 		// Hysteresis so a trigger resting near the threshold doesn't chatter.
 		this.down[LT] = this.leftTrigger > (this.previous[LT] ? 0.35F : 0.5F);
 		this.down[RT] = this.rightTrigger > (this.previous[RT] ? 0.35F : 0.5F);
@@ -81,7 +124,7 @@ public final class Gamepad {
 			}
 		}
 
-		this.updateIdentifyBlink();
+		if (handle != 0) this.updateIdentifyBlink();
 	}
 
 	/**
@@ -89,7 +132,7 @@ public final class Gamepad {
 	 * returns to its owner's colour.
 	 */
 	public void identify() {
-		if (!this.connected) {
+		if (!this.connected || handle == 0) {
 			return;
 		}
 
@@ -124,7 +167,7 @@ public final class Gamepad {
 	}
 
 	private void applyOwnerLights() {
-		if (!this.connected) {
+		if (!this.connected || handle == 0) {
 			return;
 		}
 
@@ -162,7 +205,7 @@ public final class Gamepad {
 			}
 		}
 
-		return Math.abs(this.leftX) > 0.25F
+		return touchDX != 0 || touchDY != 0 || Math.abs(this.leftX) > 0.25F
 			|| Math.abs(this.leftY) > 0.25F
 			|| Math.abs(this.rightX) > 0.25F
 			|| Math.abs(this.rightY) > 0.25F
@@ -251,7 +294,7 @@ public final class Gamepad {
 	}
 
 	public void rumble(final float low, final float high, final int millis) {
-		if (this.connected) {
+		if (this.connected && handle != 0) {
 			SDLGamepad.SDL_RumbleGamepad(this.handle, toShort(low), toShort(high), millis);
 		}
 	}

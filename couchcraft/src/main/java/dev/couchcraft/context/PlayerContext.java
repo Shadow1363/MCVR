@@ -67,6 +67,34 @@ public final class PlayerContext {
 
 	public @Nullable Gamepad pad;
 	public final PadController controller;
+	public int serverPositions;
+	private long lastReport, lastFrame, worstGap;
+	private int activeFrames;
+	private Connection measured;
+
+	public void sampleNetwork(Minecraft mc) {
+		var listener = mc.getConnection();
+		Connection remote = listener == null || mc.hasSingleplayerServer() ? null : listener.getConnection();
+		long now = System.nanoTime();
+		if (remote != measured) {
+			measured = remote;
+			lastReport = lastFrame = now;
+			serverPositions = activeFrames = 0;
+			worstGap = 0;
+		}
+		if (remote == null || mc.player == null) return;
+		if (pad != null && pad.isActive()) activeFrames++;
+		worstGap = Math.max(worstGap, now - lastFrame);
+		lastFrame = now;
+		if (now - lastReport < 15_000_000_000L) return;
+		var info = listener.getPlayerInfo(mc.player.getUUID());
+		dev.couchcraft.input.ConsolePads.note("P" + (slot + 1) + " latencyMs=" + (info == null ? -1 : info.getLatency())
+			+ " positionPackets=" + serverPositions + " maxFrameGapMs=" + worstGap / 1_000_000
+			+ " padFrames=" + activeFrames);
+		lastReport = now;
+		serverPositions = activeFrames = 0;
+		worstGap = 0;
+	}
 	public dev.couchcraft.net.@Nullable OnlineGuest online;
 	@Nullable Connection connection;
 	public final long createdAtMillis = System.currentTimeMillis();

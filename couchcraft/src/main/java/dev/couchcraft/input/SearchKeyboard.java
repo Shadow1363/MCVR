@@ -54,9 +54,10 @@ public final class SearchKeyboard {
         if (dragging) return false;
         boolean entered = field != box;
         field = box;
+        boolean click = pad.pressed(Gamepad.A) || CouchConfig.get().touchpadMouse && pad.pressed(Gamepad.BACK);
         if (!open) {
             if (!(entered && slot > 0) && !pad.pressed(Gamepad.L3)
-                    && !(pad.pressed(Gamepad.A) && box.isMouseOver(mouseX, mouseY))) return false;
+                    && !(click && box.isMouseOver(mouseX, mouseY))) return false;
             draft = box.getValue();
             open = true;
             pad.consumeAll();
@@ -68,8 +69,8 @@ public final class SearchKeyboard {
             return true;
         }
         var cfg = CouchConfig.get();
-        x = Math.clamp(x + PadMath.curve(pad.leftX(), cfg.stickDeadzone) * cfg.cursorSpeed * dt, 0, WIDTH - 1);
-        y = Math.clamp(y + PadMath.curve(pad.leftY(), cfg.stickDeadzone) * cfg.cursorSpeed * dt, 0, HEIGHT - 1);
+        x = Math.clamp(x + (cfg.touchpadMouse ? pad.touchDX * 0.18 : 0) + PadMath.curve(pad.leftX(), cfg.stickDeadzone) * cfg.cursorSpeed * dt, 0, WIDTH - 1);
+        y = Math.clamp(y + (cfg.touchpadMouse ? pad.touchDY * 0.18 : 0) + PadMath.curve(pad.leftY(), cfg.stickDeadzone) * cfg.cursorSpeed * dt, 0, HEIGHT - 1);
         int h = (pad.pressed(Gamepad.DPAD_RIGHT) ? 1 : 0) - (pad.pressed(Gamepad.DPAD_LEFT) ? 1 : 0);
         int v = (pad.pressed(Gamepad.DPAD_DOWN) ? 1 : 0) - (pad.pressed(Gamepad.DPAD_UP) ? 1 : 0);
         if (h != 0 || v != 0) {
@@ -77,7 +78,7 @@ public final class SearchKeyboard {
             int step = y < 80 ? 20 : 50;
             x = Math.floorMod((int)x / step + h, WIDTH / step) * step + step / 2;
         }
-        int key = pad.pressed(Gamepad.A) ? hit((int)x, (int)y)
+        int key = click ? hit((int)x, (int)y)
             : pad.pressed(Gamepad.X) ? 41 : pad.pressed(Gamepad.Y) ? 40
             : pad.pressed(Gamepad.RT) || pad.pressed(Gamepad.START) ? 43 : -1;
         if (key == 43) {
@@ -101,10 +102,9 @@ public final class SearchKeyboard {
     public void draw(GuiGraphicsExtractor g, Minecraft mc, int slot) {
         int left = (g.guiWidth() - WIDTH) / 2, top = (g.guiHeight() - HEIGHT) / 2;
         var font = mc.font;
-        g.fill(left - 7, top - 34, left + WIDTH + 7, top + HEIGHT + 18, 0xFA081425);
-        g.fill(left - 7, top - 34, left + WIDTH + 7, top - 32, 0xFF41B2FF);
-        g.text(font, "P" + (slot + 1) + "   /   ITEM SEARCH", left, top - 28, 0xFF86CEFF);
-        g.fill(left, top - 17, left + WIDTH, top - 2, 0xFF182F4E);
+        bevel(g, left - 7, top - 34, WIDTH + 14, HEIGHT + 52, 0xFFC6C6C6, 0xFFFFFFFF, 0xFF555555);
+        g.text(font, "P" + (slot + 1) + "   Item Search", left, top - 28, 0xFF404040, false);
+        bevel(g, left, top - 17, WIDTH, 15, 0xFF101010, 0xFF555555, 0xFFFFFFFF);
         g.text(font, font.plainSubstrByWidth(draft, WIDTH - 14, true) + "_", left + 4, top - 14, 0xFFFFFFFF);
         int hover = hit((int)x, (int)y);
         for (int i = 0; i < 44; i++) {
@@ -112,9 +112,17 @@ public final class SearchKeyboard {
             int xx = left + (i < 40 ? i % 10 : i - 40) * w;
             int yy = top + i / 10 * 20;
             String label = i < 40 ? String.valueOf(KEYS.charAt(i)) : ACTIONS[i - 40];
-            g.fill(xx, yy, xx + w - 1, yy + 19, i == hover ? 0xFF087EE4 : i == 43 ? 0xFF135ABE : 0xFF223954);
-            g.centeredText(font, label, xx + w / 2, yy + 6, 0xFFFFFFFF);
+            bevel(g, xx, yy, w - 1, 19, i == hover ? 0xFF7070A0 : 0xFF707070,
+                i == hover ? 0xFFFFFFFF : 0xFFAAAAAA, 0xFF383838);
+            g.centeredText(font, label, xx + w / 2, yy + 6, i == hover ? 0xFFFFFFA0 : 0xFFFFFFFF);
         }
-        g.centeredText(font, "R2  Search     Circle  Cancel", left + WIDTH / 2, top + HEIGHT + 4, 0xFFB9DAFF);
+        g.centeredText(font, "R2  Search     Circle  Cancel", left + WIDTH / 2, top + HEIGHT + 4, 0xFF404040);
+    }
+
+    private static void bevel(GuiGraphicsExtractor g, int x, int y, int w, int h, int face, int light, int dark) {
+        g.fill(x, y, x + w, y + h, 0xFF000000);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, dark);
+        g.fill(x + 1, y + 1, x + w - 2, y + h - 2, light);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, face);
     }
 }
