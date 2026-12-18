@@ -84,3 +84,19 @@ tasks.register('creativeChecks', JavaExec) {
 }
 tasks.named('test') { exclude '**/CreativeSmoke.class', '**/PadSmoke.class' }
 check.dependsOn creativeChecks
+
+// Opt in after building the matching MCVR Fabric jar.
+tasks.register('hybridChecks', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+    workingDir = layout.buildDirectory.dir('hybrid-checks').get().asFile
+    doFirst { workingDir.mkdirs() }
+    maxHeapSize = '1600m'
+    enableAssertions = true
+    systemProperty 'fabric.development', 'true'
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'mcvr.hybrid', 'true'
+    systemProperty 'prosperocraft.psvr2', 'true'
+    systemProperty 'fabric.addMods', fileTree('../VivecraftMod/build/libs') { include '*fabric.jar' }.singleFile.absolutePath
+}

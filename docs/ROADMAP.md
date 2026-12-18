@@ -1,6 +1,6 @@
 # MCVR roadmap
 
-**Current release · [v0.7](https://github.com/Shadow1363/MCVR/releases/tag/v0.7)** brings [four-player online split screen](COUCH-ONLINE.md) to PS5.
+**Current release · [v0.8](https://github.com/Shadow1363/MCVR/releases/tag/v0.8)** adds [hybrid VR and TV co-op](HYBRID.md) on one PS5.
 
 | Version | Focus | What counts as success |
 | --- | --- | --- |
@@ -8,7 +8,8 @@
 | v0.6 | [Lossless Frame Gen](V0.6-PLAN.md) | Experimental 2x and 4x shipped. Sustained 120 FPS and latency testing remain open. |
 | v0.7 | [Four-player TV co-op](COUCH-ONLINE.md) | Shipped with up to four players in local worlds and on compatible Java servers. |
 | Unscheduled | [Quest support](QUEST-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
-| v0.8 | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |
+| v0.8 | [Hybrid VR and TV](HYBRID.md) | Shipped with two independent views in a local world. |
+| Unscheduled | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |
 | v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
 | v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |
 
@@ -28,7 +29,7 @@ Guests can join in any order with independent Java accounts and reconnect while 
 
 [Adapt Ghost-VR’s remote backend](QUEST-PLAN.md) for the native PS5 game. Prove streaming and tracking before combining it with shaders or frame generation. Keep local PS VR2 play independent of network availability.
 
-## v0.8 • Controls and gameplay
+## Unscheduled • Controls and gameplay
 
 - [ ] Add per-action remapping with conflict warnings, separate menu bindings, reset and live input testing. Cover drop, pick block, radial menu, chat, keyboard, recenter and mod bindings.
 - [ ] Prototype a wrist inventory button with hover feedback. Keep Square as a reliable alternative. Check handedness, arm offset, trigger release and tracking recovery.

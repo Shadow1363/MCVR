@@ -1,19 +1,14 @@
-# MCVR v0.7 · Four-player online split screen
+# MCVR v0.8 · One headset, one TV
 
-Up to four players can share one PS5 and TV on a compatible Minecraft Java server. Three players get one wide view and two smaller views. Four players get a 2×2 grid. Guests can join in any order, leave and rejoin independently.
+Two players can now share a local Minecraft Java world on one PS5. P1 plays in PS VR2 with Sense controllers. P2 gets an independent full-screen TV view and a DualSense.
 
-[Watch four players offline](https://youtu.be/wHhBWWjHx-s) · [Watch online split screen](https://youtu.be/n-ta9oxgA2E)
+## Start a hybrid game
 
-## Getting started
+1. Back up your worlds and install **PPSA73642.zip** (00.008.051). It updates the existing MCVR installation. If you already installed Test 51, you have the release build.
+2. Turn on the headset and Sense controllers. Create a Minecraft 26.3 instance with **Fabric Hybrid VR + TV**, or reuse your hybrid test instance.
+3. Enable VR and enter a single-player world. Keep the headset on while P2 presses **Options** on a DualSense and chooses a guest profile on the TV.
+4. Hold **Touchpad + Options** on the DualSense to leave.
 
-Install **PPSA73642.zip** (00.007.047). Back up your worlds before updating. This replaces other MCVR builds, including the separate Quest preview.
+Hybrid supports one local guest and shared audio. Start with the bundled mods and shaders off. For up to four players on TV, including compatible online servers, use **Fabric Couch Co-op**. For solo VR use **Fabric PSVR2**.
 
-1. Assign each DualSense to a different PS5 user and open **Fabric Couch Co-op**. Create guest profiles in a local world with **Options**.
-2. For online play, open **Guest Accounts** and link each guest’s Microsoft account. Each player needs Java Edition and multiplayer access. Enable P2, P3 and P4 as needed.
-3. Have P1 join a server. Each guest presses **Options** to join. D-pad Left opens chat. Hold **Touchpad + Options** to leave as a guest.
-
-## Known limitations
-
-Spectator hotbar use can fail after a match. Open the inventory with Triangle and select the item with Cross. Transfers and unmatched required resource packs can disconnect guests. Quest support is deferred to a future update.
-
-See the [online guide](https://github.com/Shadow1363/MCVR/blob/v0.7/docs/COUCH-ONLINE.md) for account management and troubleshooting. Unlink guest accounts before sharing the console. TV co-op builds on [Couchcraft by Zortos](https://github.com/zortos293/Couchcraft). Use **Fabric PSVR2** for VR.
+[Hybrid guide](https://github.com/Shadow1363/MCVR/blob/v0.8/docs/HYBRID.md) · [Online setup](https://github.com/Shadow1363/MCVR/blob/v0.8/docs/COUCH-ONLINE.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.8/CREDITS.md)

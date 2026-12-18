@@ -29,7 +29,7 @@ bash support/check.sh
 python3 build-display/link.py > build-display/link2.log 2>&1
 python3 build-display/package.py
 python3 build-display/test_cursor.py
-(cd PSVR2-test-47 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-51 && shasum -a 256 -c SHA256SUMS)
 ```
 
 After hardware testing, copy sce_sys/param.json and sce_sys/icon0.png from the approved ZIP to the repository’s sce_sys directory. Update the tag and test folder in store/prepare.py and follow the [catalog checks](../store/README.md).
@@ -38,6 +38,6 @@ The source package and relink control use upstream PPSA99874. The output directo
 
 The report page is generated from support/index.html during compilation. Update its build label and log filter alongside the native test identifier. Use a clean staging directory for each build. Compare the local validation record (`validation.json` in the output directory) and [store checklist](../store/README.md) before any release.
 
-After verifying the pinned source trees and tagging the release, run `python3 release_sources.py v0.7 build-display/MCVR-v0.7-sources.tar.gz`. This exporter excludes Windows DLLs and executables, including upstream treadmill binaries and unrelated test fixtures. The PS5 Fabric build also excludes desktop OpenVR native dependencies. Run Gradle directly in the exported source trees, or use restore.py in a fresh Git checkout.
+After verifying the pinned source trees and tagging the release, run `python3 release_sources.py v0.8 build-display/MCVR-v0.8-sources.tar.gz`. This exporter excludes Windows DLLs and executables, including upstream treadmill binaries and unrelated test fixtures. The PS5 Fabric build also excludes desktop OpenVR native dependencies. Run Gradle directly in the exported source trees, or use restore.py in a fresh Git checkout.
 
 Test builds stay local. When updating the pinned source trees, copy their four cumulative patches into `patches/` and run `python3 restore.py --verify` before committing `sources.json`.

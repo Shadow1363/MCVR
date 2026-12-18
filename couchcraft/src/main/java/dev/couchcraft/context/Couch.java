@@ -10,6 +10,7 @@ import dev.couchcraft.profile.Profile;
 import dev.couchcraft.profile.Profiles;
 import net.minecraft.client.server.IntegratedServer;
 import dev.couchcraft.input.Gamepad;
+import dev.couchcraft.input.ConsolePads;
 import dev.couchcraft.input.Gamepads;
 import dev.couchcraft.net.GuestConnector;
 import dev.couchcraft.net.OnlineGuest;
@@ -76,9 +77,14 @@ public final class Couch {
 			PlayerContext primary = PlayerContext.primary(minecraft);
 			CONTEXTS.add(primary);
 			current = primary;
+			Hybrid.initialize();
 			LOGGER.info("[Couchcraft] Ready. Press Options on a guest controller in a singleplayer world to join.");
 		}
 
+		if (Hybrid.ENABLED && isSplit() && !Hybrid.active()) {
+			ConsolePads.note("hybrid VR stopped");
+			removeAllGuests(minecraft);
+		}
 		if (!PENDING_REMOVALS.isEmpty()) {
 			for (PlayerContext context : List.copyOf(PENDING_REMOVALS)) {
 				removeGuestNow(minecraft, context);
@@ -93,8 +99,10 @@ public final class Couch {
 		OnlineGuest.checkHost(minecraft);
 		finishOnline(minecraft);
 		handleControllerJoins(minecraft);
-		handleKeyboardShortcuts(minecraft);
-		handleAutoGuests(minecraft);
+		if (!Hybrid.ENABLED) {
+			handleKeyboardShortcuts(minecraft);
+			handleAutoGuests(minecraft);
+		}
 		updateLayout(minecraft);
 
 		for (PlayerContext context : List.copyOf(CONTEXTS)) {
@@ -116,10 +124,31 @@ public final class Couch {
 			}
 		}
 
+		if (Hybrid.active() && primary().pad != null) {
+			primary().pad.release();
+			primary().pad = null;
+		}
+
 		// The PS5 SDL driver exposes console user slots as IDs 1 through 4, even after reconnect.
 		for (Gamepad pad : Gamepads.connected()) {
 			if (pad.isActive()) minecraft.getFramerateLimitTracker().onInputReceived();
 			if (pad.owner() != null) continue;
+			if (Hybrid.ENABLED) {
+				if (!Hybrid.active()) {
+					if (Gamepads.seat(Gamepads.number(pad)) == 0 && primary().pad == null) attachPad(primary(), pad);
+					continue;
+				}
+				// The Sense pair belongs to P1. The first DualSense to opt in owns the TV.
+				if (pad.pressed(Gamepad.START)) {
+					PlayerContext returning = padlessGuest(1);
+					if (returning != null) attachPad(returning, pad);
+					else if (canAddGuest(minecraft) && minecraft.level != null && minecraft.player != null) {
+						ConsolePads.note("hybrid TV join");
+						beginJoin(minecraft, pad);
+					}
+				}
+				continue;
+			}
 			int seat = Gamepads.seat(Gamepads.number(pad));
 			if (seat == 0) {
 				if (primary().pad == null) attachPad(primary(), pad);
@@ -161,7 +190,7 @@ public final class Couch {
 	private static final JoinQueue<Request> waiting = new JoinQueue<>();
 
 	private static boolean onlineAvailable(Minecraft mc, int seat) {
-		if (seat < 1 || seat >= MAX_PLAYERS || mc.hasSingleplayerServer() || mc.level == null
+		if (Hybrid.ENABLED || seat < 1 || seat >= MAX_PLAYERS || mc.hasSingleplayerServer() || mc.level == null
 				|| mc.player == null || mc.getConnection() == null || mc.getCurrentServer() == null
 				|| mc.getCurrentServer().isRealm() || System.getProperty(OnlineGuest.key(seat)) == null) return false;
 		if (pendingOnline != null && pendingOnline.request.seat == seat) return false;
@@ -390,8 +419,14 @@ public final class Couch {
 				previous.saveFrom(minecraft);
 			}
 
-			context.loadInto(minecraft);
-			current = context;
+			Hybrid.select(!context.primary);
+			try {
+				context.loadInto(minecraft);
+				current = context;
+			} catch (RuntimeException | Error failure) {
+				Hybrid.select(previous != null && !previous.primary);
+				throw failure;
+			}
 		}
 
 		VirtualWindow.set(isSplit() ? context.frame : null);
@@ -415,7 +450,11 @@ public final class Couch {
 		public void close() {
 			Minecraft minecraft = Minecraft.getInstance();
 			if (this.previous != null && current != this.previous) {
-				current.saveFrom(minecraft);
+				try {
+					current.saveFrom(minecraft);
+				} finally {
+					Hybrid.select(!this.previous.primary);
+				}
 				this.previous.loadInto(minecraft);
 				current = this.previous;
 			}
@@ -480,6 +519,22 @@ public final class Couch {
 	}
 
 	private static void updateLayout(final Minecraft minecraft) {
+		if (Hybrid.ENABLED) {
+			if (!layoutDirty) return;
+			layoutDirty = false;
+			primary().frame = null;
+			if (isSplit()) {
+				var guest = CONTEXTS.get(1);
+				guest.frame = Hybrid.tvFrame(minecraft);
+				guest.viewport = new Viewport(0, 0, guest.frame.framebufferWidth(), guest.frame.framebufferHeight());
+				try (Scope ignored = enter(guest)) {
+					var screen = guest.gui.screen();
+					if (screen != null) screen.resize(guest.frame.guiScaledWidth(), guest.frame.guiScaledHeight());
+					guest.mouseHandler.setIgnoreFirstMove();
+				}
+			}
+			return;
+		}
 		var window = minecraft.getWindow();
 		int width = window.getWidth();
 		int height = window.getHeight();
@@ -535,7 +590,7 @@ public final class Couch {
 	// ---------------------------------------------------------------- guests
 
 	public static boolean canAddGuest(final Minecraft minecraft) {
-		return ready() && CONTEXTS.size() < MAX_PLAYERS && minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null;
+		return ready() && (Hybrid.ENABLED ? Hybrid.active() && !isSplit() : CONTEXTS.size() < MAX_PLAYERS) && minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null;
 	}
 
 	private static int freeSlot() {
@@ -640,7 +695,7 @@ public final class Couch {
 		}
 
 		// A late P2 must not claim a disconnected P3's viewport or identity.
-		int slot = pad == null ? freeSlot() : Gamepads.seat(Gamepads.number(pad));
+		int slot = Hybrid.ENABLED ? 1 : pad == null ? freeSlot() : Gamepads.seat(Gamepads.number(pad));
 		if (slot <= 0 || CONTEXTS.stream().anyMatch(c -> c.slot == slot)) {
 			return null;
 		}
@@ -654,14 +709,21 @@ public final class Couch {
 			index++;
 		}
 
-		List<Viewport> viewports = Layouts.compute(CONTEXTS.size() + 1, minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight(), CouchConfig.get().twoPlayerLayout());
-		Viewport viewport = viewports.get(index);
-		var window = minecraft.getWindow();
-		int scale = VirtualWindow.Frame.calculateScale(viewport.width(), viewport.height(), minecraft.options.guiScale().get(), minecraft.isEnforceUnicode());
-		VirtualWindow.Frame frame = VirtualWindow.Frame.of(
-			viewport, (double)window.getScreenWidth() / window.getWidth(), (double)window.getScreenHeight() / window.getHeight(), scale
-		);
-
+		Viewport viewport;
+		VirtualWindow.Frame frame;
+		if (Hybrid.ENABLED) {
+			frame = Hybrid.tvFrame(minecraft);
+			viewport = new Viewport(0, 0, frame.framebufferWidth(), frame.framebufferHeight());
+			Hybrid.select(true);
+		} else {
+			List<Viewport> viewports = Layouts.compute(CONTEXTS.size() + 1, minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight(), CouchConfig.get().twoPlayerLayout());
+			viewport = viewports.get(index);
+			var window = minecraft.getWindow();
+			int scale = VirtualWindow.Frame.calculateScale(viewport.width(), viewport.height(), minecraft.options.guiScale().get(), minecraft.isEnforceUnicode());
+			frame = VirtualWindow.Frame.of(
+				viewport, (double)window.getScreenWidth() / window.getWidth(), (double)window.getScreenHeight() / window.getHeight(), scale
+			);
+		}
 		PlayerContext guest;
 		VirtualWindow.Frame previous = VirtualWindow.active();
 		VirtualWindow.set(frame);
@@ -669,6 +731,7 @@ public final class Couch {
 			guest = PlayerContext.guest(minecraft, slot, placeholder, placeholderId);
 		} finally {
 			VirtualWindow.set(previous);
+			Hybrid.select(false);
 		}
 
 		guest.viewport = viewport;
@@ -783,7 +846,12 @@ public final class Couch {
 			context.pad = null;
 		}
 
-		context.destroy();
+		Hybrid.select(true);
+		try {
+			context.destroy();
+		} finally {
+			Hybrid.select(false);
+		}
 		layoutDirty = true;
 		updateLayout(minecraft);
 		if (!isSplit()) {

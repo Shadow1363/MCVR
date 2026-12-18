@@ -524,6 +524,82 @@ index 0000000..fd711b7
 +    private void disable() { disabled = true; armed = false; }
 +    void close() { if (pool != null) pool.close(); }
 +}
+diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/HybridTV.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/HybridTV.java
+new file mode 100644
+index 0000000..dbd308b
+--- /dev/null
++++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/HybridTV.java
+@@ -0,0 +1,70 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package org.vivecraft.client_vr.provider.psvr2;
++
++import com.mojang.renderpearl.api.textures.GpuTextureView;
++import java.util.function.BiFunction;
++import java.util.function.BooleanSupplier;
++import java.util.function.Consumer;
++import net.minecraft.client.DeltaTracker;
++import org.vivecraft.api.client.data.RenderPass;
++import org.vivecraft.client_vr.ClientDataHolderVR;
++import org.vivecraft.client_vr.VRState;
++import org.vivecraft.client_xr.render_pass.RenderPassManager;
++import org.vivecraft.client_xr.render_pass.RenderPassType;
++import org.vivecraft.client_xr.render_pass.WorldRenderPass;
++
++/** Optional render-thread bridge. The guest owns a different GameRenderer and main target. */
++public final class HybridTV {
++    private HybridTV() {}
++    private static Thread client;
++    private static BiFunction<DeltaTracker, Boolean, GpuTextureView> renderer;
++    private static boolean guest, running, initialized, enabled;
++    private static RenderPass previous;
++    private static RenderPassType type;
++    private static WorldRenderPass world;
++
++    public static BooleanSupplier bind(BiFunction<DeltaTracker, Boolean, GpuTextureView> draw,
++                                       Consumer<Consumer<Boolean>> receiver) {
++        if (!Boolean.getBoolean("mcvr.hybrid") || client != null) throw new IllegalStateException();
++        client = Thread.currentThread();
++        renderer = draw;
++        receiver.accept(HybridTV::switchView);
++        return () -> (guest ? running : VRState.VR_RUNNING)
++            && ClientDataHolderVR.getInstance().vr instanceof PSVR2;
++    }
++
++    public static boolean guest() {
++        return client == Thread.currentThread() && guest;
++    }
++
++    private static void switchView(boolean television) {
++        if (Thread.currentThread() != client) throw new IllegalStateException("Hybrid context outside client thread");
++        if (guest == television) return;
++        if (television) {
++            running = VRState.VR_RUNNING;
++            initialized = VRState.VR_INITIALIZED;
++            enabled = VRState.VR_ENABLED;
++            if (initialized) previous = ClientDataHolderVR.getInstance().currentPass;
++            type = RenderPassManager.RENDER_PASS_TYPE;
++            world = RenderPassManager.WRP;
++            // Do not call setVanillaRenderPass here. It binds the host's MainTarget.
++            VRState.VR_RUNNING = VRState.VR_INITIALIZED = VRState.VR_ENABLED = false;
++            RenderPassManager.WRP = null;
++            RenderPassManager.RENDER_PASS_TYPE = RenderPassType.VANILLA;
++            if (initialized) ClientDataHolderVR.getInstance().currentPass = RenderPass.VANILLA;
++        } else {
++            if (initialized) ClientDataHolderVR.getInstance().currentPass = previous;
++            RenderPassManager.RENDER_PASS_TYPE = type;
++            RenderPassManager.WRP = world;
++            world = null;
++            VRState.VR_ENABLED = enabled;
++            VRState.VR_INITIALIZED = initialized;
++            VRState.VR_RUNNING = running;
++        }
++        guest = television;
++    }
++
++    public static GpuTextureView render(DeltaTracker delta, boolean renderLevel) {
++        return renderer == null ? null : renderer.apply(delta, renderLevel);
++    }
++}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 new file mode 100644
 index 0000000..4ff4cec
@@ -1925,18 +2001,19 @@ index 6cedc35..42416f1 100644
              {
                  VRState.VR_ENABLED = true;
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
-index d6bd456..ab0e5d4 100644
+index d6bd456..1c06cbc 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
 +++ b/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
-@@ -68,6 +68,7 @@ import org.vivecraft.client.utils.UpdateChecker;
+@@ -68,6 +68,8 @@ import org.vivecraft.client.utils.UpdateChecker;
  import org.vivecraft.client_vr.ClientDataHolderVR;
  import org.vivecraft.client_vr.MethodHolder;
  import org.vivecraft.client_vr.VRState;
++import org.vivecraft.client_vr.provider.psvr2.HybridTV;
 +import org.vivecraft.client_vr.provider.psvr2.PSVR2;
  import org.vivecraft.client_vr.extensions.GameRendererExtension;
  import org.vivecraft.client_vr.extensions.MinecraftExtension;
  import org.vivecraft.client_vr.extensions.WindowExtension;
-@@ -194,6 +195,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -194,6 +196,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
  
      @Inject(method = "runTick", at = @At("HEAD"))
      private void vivecraft$toggleVRState(CallbackInfo callback) {
@@ -1947,12 +2024,15 @@ index d6bd456..ab0e5d4 100644
          if (ClientDataHolderVR.getInstance().completelyDisabled) {
              VRState.VR_ENABLED = false;
          }
-@@ -262,8 +267,56 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -262,8 +268,60 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          }
      }
  
 +    @Unique
 +    private boolean vivecraft$skippedTV;
++
++    @Unique
++    private GpuTextureView vivecraft$guestTV;
 +
 +    @Unique
 +    private static PSVR2 vivecraft$psvr2Timing() {
@@ -2001,10 +2081,11 @@ index d6bd456..ab0e5d4 100644
      @Inject(method = "renderFrame", at = @At("HEAD"))
      private void vivecraft$backupPoll(CallbackInfo ci) {
 +        this.vivecraft$skippedTV = false;
++        this.vivecraft$guestTV = null;
          if (VRState.VR_RUNNING) {
              // do a backup polling, in case the frame is not rendered through runTick
              this.vivecraft$poll();
-@@ -362,7 +415,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -362,7 +420,14 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          boolean renderLevel, CallbackInfo ci)
      {
          if (VRState.VR_RUNNING) {
@@ -2012,13 +2093,22 @@ index d6bd456..ab0e5d4 100644
 +                ps.startGpuTiming();
              VRPassHelper.renderAndSubmit(renderLevel, this.deltaTracker);
 +            if (this.vivecraft$skippedTV) RenderPassManager.setGUIRenderPass();
++            else if (Boolean.getBoolean("mcvr.hybrid")) {
++                RenderPassManager.setGUIRenderPass();
++                this.vivecraft$guestTV = HybridTV.render(this.deltaTracker, renderLevel);
++            }
          }
      }
  
-@@ -371,12 +427,15 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -371,12 +436,20 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          GpuSurface instance, CommandEncoder commandEncoder, GpuTextureView textureView, Operation<Void> original)
      {
          if (VRState.VR_RUNNING) {
++            if (this.vivecraft$guestTV != null) {
++                original.call(instance, commandEncoder, this.vivecraft$guestTV);
++                this.vivecraft$guestTV = null;
++                return;
++            }
 +            long mirrorStart = System.nanoTime();
              Profiler.get().popPush("vrMirror");
              RenderPassManager.setMirrorRenderPass();
@@ -2031,6 +2121,14 @@ index d6bd456..ab0e5d4 100644
          } else {
              if (VRState.VR_ENABLED && !VRState.VR_INITIALIZED) {
                  // show message that the game is connecting to the vr runtime
+@@ -558,6 +631,7 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+ 
+     @Inject(method = "tick", at = @At("HEAD"))
+     private void vivecraft$vrTick(CallbackInfo ci) {
++        if (HybridTV.guest()) return;
+         ClientDataHolderVR dataHolder = ClientDataHolderVR.getInstance();
+         dataHolder.tickCounter++;
+ 
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
 index 1a4eec8..3543192 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
@@ -2070,7 +2168,7 @@ index 1a4eec8..3543192 100644
      public boolean vivecraft$showPlayerList;
  
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
-index 710c6c2..223045f 100644
+index 710c6c2..4de606d 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
 +++ b/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
 @@ -1,6 +1,9 @@
@@ -2083,7 +2181,39 @@ index 710c6c2..223045f 100644
  import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
  import net.minecraft.client.multiplayer.ClientPacketListener;
  import net.minecraft.client.multiplayer.CommonListenerCookie;
-@@ -111,9 +114,23 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
+@@ -17,6 +20,7 @@ import org.vivecraft.client.network.ClientNetworking;
+ import org.vivecraft.client.utils.ClientUtils;
+ import org.vivecraft.client_vr.ClientDataHolderVR;
+ import org.vivecraft.client_vr.VRState;
++import org.vivecraft.client_vr.provider.psvr2.HybridTV;
+ import org.vivecraft.client_vr.gameplay.screenhandlers.GuiHandler;
+ 
+ @Mixin(ClientPacketListener.class)
+@@ -33,6 +37,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
+ 
+     @Inject(method = "<init>", at = @At("TAIL"))
+     private void vivecraft$init(CallbackInfo ci) {
++        if (HybridTV.guest()) return;
+         if (ClientNetworking.NEEDS_RESET) {
+             ClientNetworking.resetServerSettings();
+             ClientNetworking.resetOnceServerSettings();
+@@ -52,6 +57,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
+ 
+     @Unique
+     private void vivecraft$resetServerState() {
++        if (HybridTV.guest()) return;
+         // clear old data
+         ClientNetworking.resetServerSettings();
+ 
+@@ -69,6 +75,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
+ 
+     @Inject(method = "close", at = @At("TAIL"))
+     private void vivecraft$cleanup(CallbackInfo ci) {
++        if (HybridTV.guest()) return;
+         ClientNetworking.resetServerSettings();
+         ClientNetworking.resetOnceServerSettings();
+         ClientNetworking.NEEDS_RESET = true;
+@@ -111,9 +118,23 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
          GuiHandler.GUI_APPEAR_OVER_BLOCK_ACTIVE = true;
      }
  

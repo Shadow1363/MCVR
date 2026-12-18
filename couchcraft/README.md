@@ -1,4 +1,6 @@
-# MCVR TV co-op · v0.7
+# MCVR TV co-op · v0.8
+
+These instructions cover TV-only play. To use a headset and a DualSense together, follow the [hybrid setup](../docs/HYBRID.md).
 
 This local fork of [Zortos’s Couchcraft 0.2.0](https://github.com/zortos293/Couchcraft/tree/4daf9d24d172f4c3e7e0223c2812672a1dbabff2) uses one Minecraft 26.3 process for local worlds and compatible Java servers. See the [MIT license](LICENSE), [upstream PC notes](UPSTREAM.md) and [MCVR build instructions](../docs/BUILD.md).
 
