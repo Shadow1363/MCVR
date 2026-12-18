@@ -43,16 +43,35 @@ public final class OnlineGuest implements AutoCloseable {
 		return servers && !banned && !rename && !host.equals(requested) && requested.equals(verified);
 	}
 
+	private static Connection enabledHost;
+
+	// The launcher rechecks both account sessions on every explicit Options press.
+	public static void checkHost(Minecraft mc) {
+		if (enabledHost == null) return;
+		if (enabledHost.isConnected() && (mc.getConnection() == null || mc.getConnection().getConnection() == enabledHost)) return;
+		enabledHost = null;
+		System.clearProperty("mcvr.online.guest");
+		try {
+			Class.forName("ProsperoLauncher", false, ClassLoader.getSystemClassLoader())
+				.getMethod("finishCouchUser").invoke(null);
+		} catch (ReflectiveOperationException ignored) {}
+	}
+
 	public static CompletableFuture<OnlineGuest> prepare(Minecraft mc, Connection host) throws Exception {
 		var target = mc.getCurrentServer();
 		if (target == null || target.isRealm() || !(host.getRemoteAddress() instanceof InetSocketAddress address)
 				|| address.isUnresolved() || !mc.allowsMultiplayer()) throw new IllegalStateException();
 		var server = new ServerData(target.name, target.ip, ServerData.Type.OTHER);
 		var hostId = mc.getUser().getProfileId();
-		String requested = System.clearProperty("mcvr.online.guest");
+		if (enabledHost != null && enabledHost != host) throw new IllegalStateException();
+		enabledHost = host;
+		String requested = System.getProperty("mcvr.online.guest");
 		User user = (User)Class.forName("ProsperoLauncher", false, ClassLoader.getSystemClassLoader())
 			.getMethod("takeCouchUser").invoke(null);
-		if (user == null || !user.getName().equals(requested)) throw new IllegalStateException();
+		if (user == null || !user.getName().equals(requested)) {
+			System.clearProperty("mcvr.online.guest");
+			throw new IllegalStateException();
+		}
 		return CompletableFuture.supplyAsync(() -> {
 			try {
 				var services = MinecraftServicesDiscoveryService.create(mc.getProxy());

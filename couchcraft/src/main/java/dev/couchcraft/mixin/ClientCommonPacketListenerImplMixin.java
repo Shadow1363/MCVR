@@ -17,12 +17,28 @@ public abstract class ClientCommonPacketListenerImplMixin {
 	@Final
 	protected Connection connection;
 
-	@Inject(method = {"handleTransfer", "handleResourcePackPush"}, at = @At("HEAD"), cancellable = true)
+	@Inject(method = "handleTransfer", at = @At("HEAD"), cancellable = true)
 	private void couchcraft$singleServer(CallbackInfo ci) {
 		if (dev.couchcraft.context.Couch.isGuestConnection(connection) && !connection.isMemoryConnection()) {
 			ci.cancel();
-			connection.disconnect(net.minecraft.network.chat.Component.literal("P2 transfers and server packs are unavailable"));
+			dev.couchcraft.input.ConsolePads.note("P2 transfer requested");
+			connection.disconnect(net.minecraft.network.chat.Component.literal("P2 cannot follow a server transfer. Join the destination with P1 first."));
 		}
+	}
+
+	@Inject(method = "handleResourcePackPush", at = @At("HEAD"), cancellable = true)
+	private void couchcraft$guestPack(net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket pack, CallbackInfo ci) {
+		if (!dev.couchcraft.context.Couch.isGuestConnection(connection) || connection.isMemoryConnection()) return;
+		ci.cancel();
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		var guest = connection;
+		mc.execute(() -> dev.couchcraft.net.GuestPacks.respond(mc, guest, pack));
+	}
+
+	// The resource manager belongs to P1. A guest pop must never unload P1's textures.
+	@Inject(method = "handleResourcePackPop", at = @At("HEAD"), cancellable = true)
+	private void couchcraft$guestPop(CallbackInfo ci) {
+		if (dev.couchcraft.context.Couch.isGuestConnection(connection) && !connection.isMemoryConnection()) ci.cancel();
 	}
 
 	@Inject(method = "onDisconnect", at = @At("HEAD"), cancellable = true)

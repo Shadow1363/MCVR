@@ -55,6 +55,10 @@ public final class ConsoleChecks {
         assert SearchKeyboard.edit(query, 40).equals("#stone ");
         assert SearchKeyboard.edit("a".repeat(50), 10).length() == 50;
         assert SearchKeyboard.edit(query, 43).equals(query);
+        assert SearchKeyboard.edit("", 37, true).equals("/");
+        assert SearchKeyboard.edit("a".repeat(50), 10, true).length()==51;
+        assert SearchKeyboard.edit("a".repeat(256), 10, true).length()==256;
+        assert SearchKeyboard.edit("hello", 41, true).equals("hell");
         System.out.println("PASS creative keyboard hit testing, item tags, editing and length limits");
         checkSkinFiles();
         var dir = Files.createTempDirectory("couch-test");

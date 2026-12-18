@@ -51,6 +51,10 @@ public final class PadController {
 	private int hintFramesLeft;
 	private long lastPadActivityNanos;
 	private boolean crouch;
+	private boolean openChatKeyboard;
+	private int focusHotbar = -1;
+	private boolean hotbarMenu;
+	private long lastUseReport;
 
 	public boolean crouching() { return crouch; }
 
@@ -151,6 +155,39 @@ public final class PadController {
 
 	private void worldFrame(final Minecraft minecraft, final Gamepad pad, final LocalPlayer player, final float dt) {
 		Options options = minecraft.options;
+		if (pad.pressed(Gamepad.DPAD_LEFT)) {
+			minecraft.gui.openChatScreen(net.minecraft.client.gui.components.ChatComponent.ChatMethod.MESSAGE);
+			openChatKeyboard = minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen;
+			pad.consumeAll();
+			return;
+		}
+
+		Inventory inventory = player.getInventory();
+		boolean remote = !minecraft.hasSingleplayerServer();
+		boolean spectatorItems = remote && player.isSpectator() && hasHotbarItem(inventory)
+			&& !minecraft.gui.hud.getSpectatorGui().isMenuActive();
+		if (pad.pressed(Gamepad.LB) || pad.pressed(Gamepad.RB)) {
+			int step = pad.pressed(Gamepad.RB) ? 1 : -1;
+			if (player.isSpectator() && !spectatorItems) {
+				minecraft.gui.hud.getSpectatorGui().onMouseScrolled(-step);
+			} else {
+				inventory.setSelectedSlot(Math.floorMod(inventory.getSelectedSlot() + step, Inventory.getSelectionSize()));
+			}
+		}
+		if (remote && (pad.pressed(Gamepad.LT) || pad.pressed(Gamepad.RT)) && Util.getNanos() - lastUseReport > 2_000_000_000L) {
+			lastUseReport = Util.getNanos();
+			ConsolePads.note("P" + (context.slot + 1) + " trigger=" + (pad.pressed(Gamepad.LT) ? "use" : "attack")
+				+ " spectator=" + player.isSpectator() + " hotbar=" + inventory.getSelectedSlot());
+		}
+		// Spectator mode ignores normal item use. Let the player confirm a real inventory click.
+		if (remote && (pad.pressed(Gamepad.DPAD_RIGHT) || spectatorItems && pad.pressed(Gamepad.LT))
+				&& player.containerMenu == player.inventoryMenu && !player.isCreative()) {
+			minecraft.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(player));
+			focusHotbar = inventory.getSelectedSlot();
+			pad.consumeAll();
+			return;
+		}
+
 		for (Binding binding : Binding.values()) {
 			KeyMapping mapping = binding.mapping(options);
 			if (pad.pressed(binding.button)) {
@@ -170,22 +207,17 @@ public final class PadController {
 		// A separate latch survives keyboard state refreshes and screen changes.
 		crouch = PadMath.crouch(crouch, CouchConfig.get().toggleCrouch, pad.pressed(Gamepad.R3), pad.held(Gamepad.R3));
 
-		if (pad.pressed(Gamepad.LB) || pad.pressed(Gamepad.RB)) {
-			Inventory inventory = player.getInventory();
-			int step = pad.pressed(Gamepad.RB) ? 1 : -1;
-			if (player.isSpectator()) {
-				minecraft.gui.hud.getSpectatorGui().onMouseScrolled(-step);
-			} else {
-				inventory.setSelectedSlot(Math.floorMod(inventory.getSelectedSlot() + step, Inventory.getSelectionSize()));
-			}
-		}
-
 		if (pad.pressed(Gamepad.START)) {
 			minecraft.pauseGame(false);
 			return;
 		}
 
 		this.look(player, pad, dt);
+	}
+
+	private static boolean hasHotbarItem(Inventory inventory) {
+		for (int i = 0; i < Inventory.getSelectionSize(); i++) if (!inventory.getItem(i).isEmpty()) return true;
+		return false;
 	}
 
 	private void look(final LocalPlayer player, final Gamepad pad, final float dt) {
@@ -235,12 +267,23 @@ public final class PadController {
 			this.hintFramesLeft = screen instanceof CursorHint ? 20 : 0;
 			this.cursorX = screenWidth / 2.0;
 			this.cursorY = screenHeight / 2.0;
+			hotbarMenu = false;
+			if (focusHotbar >= 0 && screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inventory) {
+				hotbarMenu = true;
+				var bounds = (dev.couchcraft.mixin.access.ContainerAccess)inventory;
+				var slot = inventory.getMenu().getSlot(36 + focusHotbar);
+				this.cursorX = (bounds.couchcraft$left() + slot.x + 8) * screenPerGui;
+				this.cursorY = (bounds.couchcraft$top() + slot.y + 8) * screenHeight / (double)window.getGuiScaledHeight();
+			}
+			focusHotbar = -1;
 			this.moveCursor(minecraft, originX, originY, 0.0, 0.0);
 			LogUtils.getLogger().info("[Couchcraft] P{} menu {} {}x{}", context.slot + 1,
 				screen.getClass().getSimpleName(), screenWidth, screenHeight);
 		}
 
-		if (keyboard.handle(screen, pad, dt, context.slot, heldMenuButton >= 0, cursorGuiX(window), cursorGuiY(window))) return;
+		boolean chatRequest = openChatKeyboard;
+		openChatKeyboard = false;
+		if (keyboard.handle(screen, pad, dt, context.slot, chatRequest, heldMenuButton >= 0, cursorGuiX(window), cursorGuiY(window))) return;
 
 		if (this.hintFramesLeft > 0) {
 			this.hintFramesLeft--;
@@ -300,6 +343,7 @@ public final class PadController {
 		if ((config.touchpadMouse && !pad.held(Gamepad.START)) || heldMenuButton == Gamepad.BACK) {
 			this.mirrorButton(minecraft, pad, handle, Gamepad.BACK, MOUSE_LEFT, 0);
 		}
+		if (hotbarMenu) this.mirrorButton(minecraft, pad, handle, Gamepad.LT, MOUSE_LEFT, 0);
 		this.mirrorButton(minecraft, pad, handle, Gamepad.A, MOUSE_LEFT, 0);
 		this.mirrorButton(minecraft, pad, handle, Gamepad.X, MOUSE_LEFT, SHIFT_MODIFIER);
 		this.mirrorButton(minecraft, pad, handle, Gamepad.Y, MOUSE_RIGHT, 0);

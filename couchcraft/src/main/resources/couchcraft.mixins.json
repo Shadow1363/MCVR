@@ -6,6 +6,8 @@
 		"PlayerInfoMixin",
 		"access.SkinInvoker",
 		"access.CreativeScreenAccess",
+		"access.ChatAccess",
+		"access.ContainerAccess",
 		"access.CreativeTabsAccess",
 		"access.CreativeTabAccess",
 		"ClientCommonPacketListenerImplMixin",

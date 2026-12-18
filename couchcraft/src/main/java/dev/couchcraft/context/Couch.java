@@ -90,6 +90,7 @@ public final class Couch {
 		processPendingJoins(minecraft);
 		DevHarness.frame(minecraft);
 		Gamepads.poll();
+		OnlineGuest.checkHost(minecraft);
 		finishOnline(minecraft);
 		handleControllerJoins(minecraft);
 		handleKeyboardShortcuts(minecraft);
@@ -158,7 +159,9 @@ public final class Couch {
 
 	private static void onlineFailure(Minecraft mc, Throwable failure) {
 		LOGGER.warn("[Couchcraft] P2 online failed ({})", failure.getClass().getSimpleName());
-		if (mc.player != null) mc.player.sendSystemMessage(Component.literal("P2 could not join. Check multiplayer access and enable P2 again in the launcher."));
+		if (mc.player != null) mc.player.sendSystemMessage(Component.literal(System.getProperty("mcvr.online.guest") == null
+			? "P2 sign-in expired. Enable P2 again in the launcher."
+			: "P2 could not join. Check multiplayer access and press Options on P2 to retry."));
 	}
 
 	private static void finishOnline(Minecraft mc) {

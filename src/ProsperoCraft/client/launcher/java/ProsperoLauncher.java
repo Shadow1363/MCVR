@@ -30,13 +30,18 @@ public final class ProsperoLauncher {
  public static synchronized Object takeCouchUser()throws Exception{
   Class<?> caller=StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
   if(!caller.getName().equals("dev.couchcraft.net.OnlineGuest")||current==null||!current.onlineReady())return null;
+  // Keep the enabled account available for manual retries while this host is connected.
   var guest=current.onlineGuest;
-  current.disarmGuest();
   String id=guest.id;
   UUID uuid=UUID.fromString(id.substring(0,8)+"-"+id.substring(8,12)+"-"+id.substring(12,16)+"-"+id.substring(16,20)+"-"+id.substring(20));
   Class<?> type=Class.forName("net.minecraft.client.User",true,caller.getClassLoader());
   return type.getConstructor(String.class,UUID.class,String.class,Optional.class,Optional.class)
    .newInstance(guest.name,uuid,guest.accessToken(),Optional.empty(),Optional.empty());
+ }
+
+ public static synchronized void finishCouchUser(){
+  Class<?> caller=StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
+  if(caller.getName().equals("dev.couchcraft.net.OnlineGuest")&&current!=null)current.disarmGuest();
  }
 
  private void guestAccounts()throws Exception{

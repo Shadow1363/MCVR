@@ -1,5 +1,13 @@
 # Online couch co-op
 
+## Test 46 · rejoining, packs and controller chat
+
+- Enable P2 in the launcher as described below. After a guest disconnect, press **Options** on P2 to retry with the same account while P1 stays connected. Each attempt checks the launcher sessions, the Java profile and multiplayer permissions. Re-enable P2 after changing host servers or when the sign-in expires.
+- Have P1 accept and finish loading any server resource pack first. The two views share resources. P2 can use a pack with a matching SHA-1 hash that is active in P1’s resource manager. P2 declines unmatched optional packs. A required pack without a verifiable match or a server transfer ends the guest connection. Check the MCVR_COUCH lines in startup-tail.log for the specific reason.
+- Press **D-pad Left** in the world for chat. Use the item-search keyboard with **Cross** to type, **Square** to delete, **Triangle** for a space, **R2** to submit and **Circle** to cancel. The slash key starts commands. L3 toggles the overlay while the vanilla chat field is open.
+- **L1/R1** select a hotbar slot. **L2** uses the item and **R2** attacks. After a match, if normal use fails, press **D-pad Right** online to focus that slot in the inventory. Confirm with **Cross** or **L2**. This shortcut is disabled in Creative. When spectating with hotbar items and no active spectator menu, L2 opens the same focused inventory.
+- Test each player’s chat identity, P2 leaving and rejoining, an optional pack, and a required pack. Confirm P1 keeps their resources when P2 leaves. Server-side chat and interaction rules still apply.
+
 ## Test 45 · controller and movement checks
 
 - With a USB keyboard attached, move P1 with the left stick, then release it and try WASD. Test both controllers simultaneously.

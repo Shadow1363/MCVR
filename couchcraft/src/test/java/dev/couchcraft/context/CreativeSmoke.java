@@ -26,6 +26,17 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
                     || !PadMath.crouch(false,false,false,true)) throw new AssertionError("pad movement");
             System.out.println("PASS remote stick directions, crouch toggle and hold");
             dev.couchcraft.input.PadSmoke.check();
+            if (!dev.couchcraft.mixin.access.ChatAccess.class.isAssignableFrom(net.minecraft.client.gui.screens.ChatScreen.class)
+                    || !dev.couchcraft.mixin.access.ContainerAccess.class.isAssignableFrom(net.minecraft.client.gui.screens.inventory.InventoryScreen.class))
+                throw new AssertionError("chat and container access");
+            String hash = "a".repeat(40);
+            if (!dev.couchcraft.net.GuestPacks.matches(hash,hash,true,false)
+                    || dev.couchcraft.net.GuestPacks.matches("", "", true, false)
+                    || dev.couchcraft.net.GuestPacks.matches(hash,hash,false,false)
+                    || dev.couchcraft.net.GuestPacks.matches(hash,hash,true,true)
+                    || dev.couchcraft.net.GuestPacks.matches(hash,"b".repeat(40),true,false))
+                throw new AssertionError("guest pack check");
+            System.out.println("PASS chat and inventory mixins, shared pack identity and activation");
             var listener = Class.forName("net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl",false,loader);
             if (!OnlineGuest.Login.class.isAssignableFrom(listener)) throw new AssertionError("missing guest login binding");
             var p1 = java.util.UUID.randomUUID();
