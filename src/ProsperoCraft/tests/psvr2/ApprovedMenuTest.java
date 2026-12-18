@@ -43,8 +43,12 @@ public class ApprovedMenuTest {
    var settings=new ProsperoLauncher(null,root,null);
    set(settings,"page",2);set(settings,"row",12);
    String[] check=settings.tick(0);
-   assert check[83].equals("13")&&check[84].equals("7")&&check[87].contains("Offscreen");
+   assert check[83].equals("14")&&check[84].equals("7")&&check[87].contains("Offscreen");
    assert !settings.tick(0x4000)[87].equals(check[87]);
+   set(settings,"row",13);
+   assert settings.tick(0)[88].equals("PS VR2");
+   assert settings.tick(0x4000)[88].equals("Quest");
+   assert settings.tick(0x4000)[88].equals("PS VR2");
    set(app,"detail",vr);set(app,"page",12);set(app,"row",3);
    assert app.tick(0)[95].equals("Approved");
    app.tick(0x20);app.tick(0x4000);

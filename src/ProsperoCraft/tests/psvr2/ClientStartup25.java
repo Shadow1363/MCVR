@@ -134,6 +134,15 @@ public class ClientStartup25 {
             }
             assert call(3)==0;
         }
-        System.out.println("PS VR2 mock JNI tests passed");
+        assert call(38)==0;
+        assert psvr2(24,data,a,b,c)==-11;
+        assert psvr2(0,data,a,b,c)==0;
+        assert call(39)==60;
+        assert call(38)==-1;
+        assert call(4)==0;
+        assert data[7]==1 && data[18]==1;
+        assert call(35)==-11;
+        assert call(3)==0;
+        System.out.println("PS VR2 and Quest routing mock JNI tests passed");
     }
 }

@@ -9,6 +9,17 @@ public final class GuiPSVRSettings extends GuiVROptionsBase {
     public GuiPSVRSettings(Screen previous) { super(previous); }
 
     @Override public void init() {
+        if (org.vivecraft.client_vr.provider.psvr2.PSVR2.quest()) {
+            this.vrTitle = "vivecraft.options.screen.quest";
+            super.init(new VrOptions[]{
+                VrOptions.PSVR_INVENTORY, VrOptions.PSVR_REACH,
+                VrOptions.HUD_WRIST_OFFSET, VrOptions.TOUCH_HOTBAR,
+                VrOptions.PSVR_PITCH, VrOptions.PSVR_DEADZONE,
+                VrOptions.PSVR_RUMBLE, VrOptions.PSVR_FPS
+            }, true);
+            super.addDefaultButtons();
+            return;
+        }
         int rate = org.vivecraft.client_vr.ClientDataHolderVR.getInstance().vr instanceof
             org.vivecraft.client_vr.provider.psvr2.PSVR2 ps ? ps.activeRate() : 0;
         this.vrTitle = "vivecraft.options.screen.psvr." + rate;

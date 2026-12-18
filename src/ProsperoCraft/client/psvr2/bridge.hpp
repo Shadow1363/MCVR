@@ -109,6 +109,16 @@ struct Interpolation {
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                              jobject a, jobject b, jobject c) {
     static Session session;
+#ifdef MCVR_QUEST
+    if (op==38) {
+        if (session.active || session.prepared) return -1;
+        int rc=mcvr_select_quest();
+        pc_vr_note("quest.discovery.start",rc);
+        return rc;
+    }
+    if (op==39) return wireless() && session.active ? int(psvr2_frame_hz()+.5f) : 0;
+    if (wireless() && (op==22 || op==24 || op==34 || op==36 || op==35 || op==37)) return -11;
+#endif
     static uint64_t start, last, worst, blankCount, blankTime;
     static unsigned submitted, generated, slow;
 #ifdef MCVR_LSFG
@@ -290,6 +300,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         const int target = op == 24 ? 120 : op == 22 ? 90 : 60;
         pc_vr_note("output.request.hz", target);
         result = session.open(buffers, data, eye, target);
+        if (wireless()) pc_vr_note("quest.output.start",result);
         if (!result) {
             pc_vr_note("output.render.hz", int(psvr2_frame_hz()));
             pc_vr_note("output.panel.hz", int(psvr2_refresh_hz()));

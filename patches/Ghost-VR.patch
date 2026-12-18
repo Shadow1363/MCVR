@@ -474,3 +474,116 @@ index 35e5475..f87a6f5 100644
  int psvr2_gaze(psvr2_pose *out);
  
  /* Hand tracking (PS VR2 cameras through libSceVrHand). 26 joints per hand in
+diff --git a/remote/backend/psvr2_remote.cpp b/remote/backend/psvr2_remote.cpp
+index ffcae82..0e22b12 100644
+--- a/remote/backend/psvr2_remote.cpp
++++ b/remote/backend/psvr2_remote.cpp
+@@ -99,6 +99,12 @@ extern "C" __attribute__((weak)) int gv_runtime_pin(char *, size_t)
+ #include <sstream>
+ #include <thread>
+ 
++#ifdef MCVR_QUEST
++extern "C" void pc_vr_note(const char*,int);
++#define QUEST_NOTE(key, value) pc_vr_note("quest." key, int(value))
++#else
++#define QUEST_NOTE(key, value) ((void)0)
++#endif
+ using namespace gv::wivrn_remote;
+ namespace wv = ::wivrn;
+ using namespace std::chrono_literals;
+@@ -194,6 +200,16 @@ config config_load()
+ 		c.show_delay = XrDuration(std::atoll(v)) * 1000;
+ 	if (const char * v = getenv("GV_REMOTE_TV_HZ"); v && std::atof(v) > 1.0)
+ 		c.tv_period = XrDuration(1e9 / std::atof(v));
++#ifdef MCVR_QUEST
++	// The native title mirrors two rectilinear eyes across a 1080p TV.
++	c.eye_set = true;
++	c.eye_w = 960;
++	c.eye_h = 1080;
++	c.foveation = false;
++	c.max_fps = 60;
++	c.wait_ms = 45000;
++	c.name = "MCVR Quest";
++#endif
+ 	return c;
+ }
+ 
+@@ -889,6 +905,7 @@ void accept_loop(std::stop_token st)
+ 		{
+ 			std::lock_guard lock(b.m);
+ 			b.cur = l;
++			QUEST_NOTE("connected",1);
+ 		}
+ 		b.cv.notify_all();
+ 		{
+@@ -949,6 +966,7 @@ void accept_loop(std::stop_token st)
+ 			std::lock_guard lock(b.m);
+ 			if (b.cur == l)
+ 				b.cur.reset();
++			QUEST_NOTE("connected",0);
+ 		}
+ 		{
+ 			std::lock_guard lock(b.enc_m);
+@@ -1090,6 +1108,11 @@ void encode_loop(std::stop_token st)
+ 		{
+ 			since_latency = 0;
+ 			auto s = l->vs->stats(0);
++			if ((b.submitted / 60) % 5 == 1) {
++				QUEST_NOTE("decoded",s.decoded);
++				if (s.to_display_ms > 0 && s.to_display_ms < 10000)
++					QUEST_NOTE("display.ms",s.to_display_ms);
++			}
+ 			if (s.decoded > 30 && s.to_display_ms > 0)
+ 				b.latency_ns = std::clamp<int64_t>(int64_t(s.to_display_ms * 1e6), 10'000'000, 150'000'000);
+ 		}
+@@ -1181,7 +1204,7 @@ void on_access_unit_stream(uint8_t stream, frame_encoder::access_unit && au)
+ 		if (!l->vs->admit(0, index, au.idr))
+ 			return;
+ 	}
+-	b.encoded++;
++	if (++b.encoded == 1) QUEST_NOTE("video.first",1);
+ 	l->vs->push(encoded_frame{
+ 	        .stream = stream,
+ 	        .index = index,
+@@ -1201,6 +1224,18 @@ XrFovf fov_of(const float t[4])
+ 
+ extern "C" {
+ 
++#ifdef MCVR_QUEST
++// Start discovery during game startup. The later init call waits for pairing.
++int mcvr_start_wireless(void) {
++	try {
++		start();
++		return 0;
++	} catch (const std::exception &) {
++		return -40;
++	}
++}
++#endif
++
+ uint64_t psvr2_now_us(void)
+ {
+ 	return uint64_t(now_ns() / 1000);
+@@ -1671,7 +1706,8 @@ void psvr2_haptic(int side, float amplitude, float seconds)
+ 	}
+ }
+ 
+-void psvr2_headset_haptic(float) {}
++int psvr2_headset_haptic(float) { return -1; }
++void psvr2_stop_gaze(void) {}
+ 
+ int ps5xr_remote_audio(const int16_t * pcm, uint32_t frames, uint32_t channels, uint32_t rate)
+ {
+@@ -1726,9 +1762,11 @@ int ps5xr_remote_audio(const int16_t * pcm, uint32_t frames, uint32_t channels,
+ 		XRLOG("remote: audio: %s", e.what());
+ 	}
+ 	q.erase(q.begin(), q.begin() + at);
++	static std::atomic<bool> reported{false};
++	if (at && !reported.exchange(true)) QUEST_NOTE("audio.hz",rate);
+ 	return int(frames);
+ }
+-void psvr2_set_trigger(int, uint32_t, const uint8_t[4]) {}
++int psvr2_set_trigger(int, uint32_t, const uint8_t[4]) { return -1; }
+ void psvr2_set_weapon_triggers(int) {}
+ void psvr2_inject(int, int, const psvr2_pose *, int, const psvr2_controller *, uint64_t) {}
+ 

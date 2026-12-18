@@ -443,11 +443,18 @@ public final class ClientStartup25 {
     console.println("PS5_PSVR2 "+vr);
     if("BUNDLED".equals(vr)) {
      try{
+      if(ProsperoLauncher.questSelected()){
+       int rc=psvr2(38,null,null,null,null);
+       if(rc!=0)throw new IllegalStateException("Quest backend unavailable ("+rc+")");
+       System.setProperty("mcvr.quest","true");
+       console.println("MCVR Quest waiting for Ghost VR Wireless");
+      }else{
       boolean manual=psvr2(10,null,null,null,null)==1;
       if(ProsperoVR.armPreload(work,manual)){
        float[] init={1,0,0,0,0,0,0};
        if(psvr2(7,init,null,null,null)==0)ProsperoVR.finishPreload(work);
       }else console.println("PS5_PSVR2 preload skipped after failure. Press L3 + R3 before Play to retry.");
+     }
      }
      catch(UnsatisfiedLinkError flat){console.println("PS5_PSVR2 native bridge unavailable");}
     }

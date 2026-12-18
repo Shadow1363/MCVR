@@ -3,19 +3,19 @@
     "url": "https://github.com/mateo-cogeanu/ProsperoCraft.git",
     "base": "4c65ac123fde8e09553fca636a0fa6258efbe191",
     "head": "f57f159d6c9125ace84f1010f3d4fa432f5c384e",
-    "tree": "85ecb0d3cec2dff8e4ecca0f9391ec915628ea69"
+    "tree": "fc6e8533ca6350d62cac99f870863acd2c1a7ad3"
   },
   "VivecraftMod": {
     "url": "https://github.com/Vivecraft/VivecraftMod.git",
     "base": "64ab33eb730962d7764000c49250c174742ffed6",
     "head": "83dffe49d1c3bc4915c8c6fba2292317376bca15",
-    "tree": "fc62e4317d123314d0b7a9c66f70d0821fd0237b"
+    "tree": "5671fb347c97de5c571714e4381ef1ed64ea3e82"
   },
   "Ghost-VR": {
     "url": "https://theghostonline.dev/theghostonline/Ghost-VR.git",
     "base": "676174a94f62cd0e0cc505efd60c35e051ded1d6",
     "head": "84667e2cd8569c87c9e9f970d131933c04f6ef08",
-    "tree": "316d55edab4b7f9935dbe9504f01129ce60a08b5"
+    "tree": "2adb643a358795065d1273522abd1239c62fe801"
   },
   "ps5-java25-homebrew": {
     "url": "https://github.com/mateo-cogeanu/ps5-java25-homebrew.git",

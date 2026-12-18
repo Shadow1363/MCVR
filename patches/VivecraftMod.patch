@@ -185,10 +185,10 @@ index 0000000..d10150e
 +}
 diff --git a/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java
 new file mode 100644
-index 0000000..3e51c20
+index 0000000..b8d7b20
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,41 @@
 +package org.vivecraft.client.gui.settings;
 +
 +import org.vivecraft.client.gui.framework.VROptionLayout;
@@ -200,6 +200,17 @@ index 0000000..3e51c20
 +    public GuiPSVRSettings(Screen previous) { super(previous); }
 +
 +    @Override public void init() {
++        if (org.vivecraft.client_vr.provider.psvr2.PSVR2.quest()) {
++            this.vrTitle = "vivecraft.options.screen.quest";
++            super.init(new VrOptions[]{
++                VrOptions.PSVR_INVENTORY, VrOptions.PSVR_REACH,
++                VrOptions.HUD_WRIST_OFFSET, VrOptions.TOUCH_HOTBAR,
++                VrOptions.PSVR_PITCH, VrOptions.PSVR_DEADZONE,
++                VrOptions.PSVR_RUMBLE, VrOptions.PSVR_FPS
++            }, true);
++            super.addDefaultButtons();
++            return;
++        }
 +        int rate = org.vivecraft.client_vr.ClientDataHolderVR.getInstance().vr instanceof
 +            org.vivecraft.client_vr.provider.psvr2.PSVR2 ps ? ps.activeRate() : 0;
 +        this.vrTitle = "vivecraft.options.screen.psvr." + rate;
@@ -526,10 +537,10 @@ index 0000000..fd711b7
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 new file mode 100644
-index 0000000..4ff4cec
+index 0000000..8bdbb72
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
-@@ -0,0 +1,516 @@
+@@ -0,0 +1,540 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +import java.lang.Math;
 +
@@ -571,6 +582,18 @@ index 0000000..4ff4cec
 +    private MethodHandle bridge;
 +    private StereoBuffers output;
 +    private boolean opened, lossless, activeFour;
++    private boolean pendingCapture;
++    public static boolean quest() { return Boolean.getBoolean("mcvr.quest"); }
++    private int streamRate;
++
++    // The remote encoder timestamps the TV flip. Submit only after present().
++    private void submitCapture() {
++        if (!opened || !pendingCapture) return;
++        pendingCapture = false;
++        int status = call(2, pose);
++        if (status < 0) { stop(status); return; }
++        countFrame(System.nanoTime(), status);
++    }
 +
 +    public boolean uncappedGameplay() {
 +        return opened && headIsTracking && mc.level != null && mc.player != null &&
@@ -614,7 +637,7 @@ index 0000000..4ff4cec
 +        if (now - sampleStart >= 1_000_000_000L) {
 +            double scale = 1e9 / (now - sampleStart);
 +            fps = Math.round(rendered * scale) + " render + " + Math.round(generated * scale) +
-+                " FG | " + Math.round((rendered + generated) * scale) + " submitted / " + timings.rate() + " Hz" + failure;
++                " FG | " + Math.round((rendered + generated) * scale) + " submitted / " + (quest() ? streamRate : timings.rate()) + " Hz" + failure;
 +            sampleStart = now;
 +            rendered = generated = 0;
 +        }
@@ -632,15 +655,15 @@ index 0000000..4ff4cec
 +    }
 +    public int activeRate() { return opened ? timings.rate() : 0; }
 +    public boolean skipTV() {
-+        return opened && timings.skipTV(dh.vrSettings.psSlowTV, headIsTracking && slot >= 0 && slot < 3);
++        return !quest() && opened && timings.skipTV(dh.vrSettings.psSlowTV, headIsTracking && slot >= 0 && slot < 3);
 +    }
 +    public void recordAcquire(long ns) { timings.acquire(ns); }
-+    public void recordPresent(long ns) { timings.present(ns); }
++    public void recordPresent(long ns) { timings.present(ns); if (quest()) submitCapture(); }
 +    public void recordLimit(long ns, int fps) { timings.limit(ns, fps); }
 +    public void startGpuTiming() {
 +        lateEyes = guiEyes = guiWidth = 0;
 +        vrStart = System.nanoTime();
-+        if (opened && slot >= 0 && slot < 3) output.gpu.start(dh.vrSettings.psGpuTiming);
++        if (!quest() && opened && slot >= 0 && slot < 3) output.gpu.start(dh.vrSettings.psGpuTiming);
 +    }
 +
 +    public void recordMirror(long ns) { timings.mirror(ns); }
@@ -679,8 +702,8 @@ index 0000000..4ff4cec
 +            initStatus = "Requires a PS VR2 build of MCVR";
 +            return false;
 +        }
-+        boolean try120 = dh.vrSettings.psTry120;
-+        boolean native90 = !try120 && dh.vrSettings.psNext90;
++        boolean try120 = !quest() && dh.vrSettings.psTry120;
++        boolean native90 = !quest() && !try120 && dh.vrSettings.psNext90;
 +        boolean four = dh.vrSettings.psLossless4;
 +        boolean requestFG = try120 && (four || dh.vrSettings.psLossless);
 +        activeFour = lossless = false;
@@ -698,7 +721,7 @@ index 0000000..4ff4cec
 +            dh.vrSettings.saveOptions();
 +        }
 +        timings.mode(try120 ? 120 : native90 ? 90 : 60);
-+        output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
++        output = new StereoBuffers(vk, quest() ? 1024 : dh.vrSettings.psEye.size);
 +        try {
 +            output.allocate();
 +        } catch (IllegalStateException failure) {
@@ -714,6 +737,10 @@ index 0000000..4ff4cec
 +            status = call(0, optics);
 +        }
 +        if (status != 0) {
++            if (quest()) {
++                initStatus = "Quest unavailable (" + status + "). Open Ghost VR Wireless and reconnect.";
++                return false;
++            }
 +            initStatus = "PS VR2 initialization failed (" + status + ")";
 +            if (status == -3 || status == -5) {
 +                int stage = (int) optics[0];
@@ -749,6 +776,7 @@ index 0000000..4ff4cec
 +            return false;
 +        }
 +        opened = true;
++        if (quest()) streamRate = call(39, optics);
 +        var device = vk.getVulkanDevice();
 +        if (device instanceof org.vivecraft.client_vr.extensions.vulkan.VulkanDeviceExtension ext) {
 +            var available = ext.vivecraft$getAvailableDeviceExtensions();
@@ -796,7 +824,7 @@ index 0000000..4ff4cec
 +    }
 +
 +    @Override public float getIPD() { return optics[4]; }
-+    @Override public String getName() { return "PS VR2"; }
++    @Override public String getName() { return quest() ? "Quest" : "PS VR2"; }
 +    @Override public String getRuntimeName() { return "MCVR Hmd2"; }
 +    @Override public boolean handleKeyboardInputs(int key, int keyCode, int action, int modifiers) {
 +        return false;
@@ -818,6 +846,7 @@ index 0000000..4ff4cec
 +        if (VRSettings.standingOnly()) dh.vrSettings.seated = false;
 +        boolean sense = !dh.vrSettings.seated && !dh.viewOnly;
 +        long begin = System.nanoTime();
++        pendingCapture = false;
 +        slot = call(sense ? 4 : (dh.viewOnly ? 12 : 1), pose);
 +        timings.poll(System.nanoTime() - begin);
 +        updateHands(sense && slot >= 0 && slot < 3);
@@ -841,6 +870,7 @@ index 0000000..4ff4cec
 +    }
 +
 +    @Override public String getOriginName(long origin) {
++        if (quest()) return origin == 1 ? "Left Touch" : origin == 2 ? "Right Touch" : "Quest";
 +        return origin == 1 ? "Left Sense" : origin == 2 ? "Right Sense" : "PS VR2";
 +    }
 +
@@ -876,7 +906,7 @@ index 0000000..4ff4cec
 +            reversed, System.nanoTime());
 +        float[] cmd = effects.command;
 +        boolean sending = cmd[0] > 0 || cmd[1] != 0 || cmd[2] != 0 || cmd[3] > 0;
-+        if (effectsActive || sending) call(13, cmd);
++        if (!quest() && (effectsActive || sending)) call(13, cmd);
 +        effectsActive = sending;
 +        feedback(0, left.tracked && !swapped);
 +        feedback(1, right.tracked && !swapped);
@@ -996,7 +1026,7 @@ index 0000000..4ff4cec
 +    @Override
 +    public VRRenderer createVRRenderer() {
 +        return new NullVRStereoRenderer(this) {
-+            @Override public String getName() { return "PS VR2"; }
++            @Override public String getName() { return quest() ? "Quest" : "PS VR2"; }
 +
 +            @Override public Vector2ic getRenderTextureSizes() {
 +                if (resolution == null) resolution = new Vector2i(output.eye, output.eye);
@@ -1015,6 +1045,10 @@ index 0000000..4ff4cec
 +                slot = -1;
 +                if (vrStart != 0) timings.render(System.nanoTime() - vrStart);
 +                vrStart = 0;
++                if (quest()) {
++                    pendingCapture = true;
++                    return;
++                }
 +                boolean batch = dh.vrSettings.psBatch;
 +                output.copy(target, framebufferEye[0].getColorTexture(), framebufferEye[1].getColorTexture(), batch);
 +                long before = System.nanoTime();
@@ -1040,6 +1074,7 @@ index 0000000..4ff4cec
 +            for (VRInputAction action : getInputActions()) action.unpressBindingImmediately();
 +        }
 +        if (opened) call(3, pose);
++        pendingCapture = false;
 +        opened = false;
 +        if (output != null) output.close();
 +        output = null;
@@ -1585,6 +1620,29 @@ index 0000000..01d6450
 +        }
 +    }
 +}
+diff --git a/common/src/main/java/org/vivecraft/client_vr/render/helpers/ShaderHelper.java b/common/src/main/java/org/vivecraft/client_vr/render/helpers/ShaderHelper.java
+index 895aa3f..5ea3bcf 100644
+--- a/common/src/main/java/org/vivecraft/client_vr/render/helpers/ShaderHelper.java
++++ b/common/src/main/java/org/vivecraft/client_vr/render/helpers/ShaderHelper.java
+@@ -221,6 +221,18 @@ public class ShaderHelper {
+      * draws the desktop mirror to the bound buffer
+      */
+     public static void drawMirror() {
++        if (DATA_HOLDER.vr instanceof org.vivecraft.client_vr.provider.psvr2.PSVR2 &&
++            org.vivecraft.client_vr.provider.psvr2.PSVR2.quest()) {
++            // Ghost VR captures the entire TV. No aspect crop, swap or camera overlay.
++            int width = MC.gameRenderer.mainRenderTarget.width / 2;
++            int height = MC.gameRenderer.mainRenderTarget.height;
++            for (int eye = 0; eye < 2; eye++) {
++                RenderTarget target = DATA_HOLDER.vrRenderer.framebufferEye[eye];
++                if (target != null) ShaderHelper.blitToScreen(target, eye * width, width, height, 0,
++                    0.0F, 0.0F, false, false, GraphicsHelper.INSTANCE.flipEyeVertically());
++            }
++            return;
++        }
+         if (DATA_HOLDER.vrSettings.renderAllPasses) {
+             int screenWidth = MC.gameRenderer.mainRenderTarget.width / 4;
+             int screenHeight = MC.gameRenderer.mainRenderTarget.height / 2;
 diff --git a/common/src/main/java/org/vivecraft/client_vr/render/helpers/VREffectsHelper.java b/common/src/main/java/org/vivecraft/client_vr/render/helpers/VREffectsHelper.java
 index 98c7901..66b0f18 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/render/helpers/VREffectsHelper.java
@@ -2167,10 +2225,10 @@ index e8ecf94..68b20ac 100644
                  MCVR.get().triggerHapticPulse(
                      player.getMainHandItem().getItem() instanceof FishingRodItem ? ControllerType.RIGHT :
 diff --git a/common/src/main/resources/assets/vivecraft/lang/en_us.json b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-index e353190..f0d3d54 100644
+index e353190..e93bbbd 100644
 --- a/common/src/main/resources/assets/vivecraft/lang/en_us.json
 +++ b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-@@ -1,4 +1,72 @@
+@@ -1,4 +1,73 @@
  {
 +  "vivecraft.options.psbite": "Fish on! Reel in",
 +  "vivecraft.options.psleft": "Test L2 resistance",
@@ -2207,6 +2265,7 @@ index e353190..f0d3d54 100644
 +  "vivecraft.options.screen.psvr": "PS VR2 & Sense",
 +  "vivecraft.options.screen.psvr.0": "PS VR2 & Sense - VR off",
 +  "vivecraft.options.screen.psvr.60": "PS VR2 & Sense - Active 60 FPS target / 120 Hz",
++  "vivecraft.options.screen.quest": "Quest & Touch - Ghost VR Wireless",
 +  "vivecraft.options.screen.psvr.120": "PS VR2 & Sense - Active 120 Hz native",
 +  "vivecraft.options.PSVR_TRY120": "Native 120 Hz",
 +  "vivecraft.options.screen.psdisplay.button": "Display & Frame Gen...",
@@ -2243,7 +2302,7 @@ index e353190..f0d3d54 100644
    "_comment0": "Key bindings",
    "vivecraft.key.hotbarNext": "Hotbar Next",
    "vivecraft.key.hotbarPrev": "Hotbar Previous",
-@@ -564,6 +632,7 @@
+@@ -564,6 +633,7 @@
    "vivecraft.options.menuworldfallback.panorama": "Panorama",
    "vivecraft.options.vrprovider.openvr": "OpenVR/SteamVR",
    "vivecraft.options.vrprovider.nullvr": "NullVR",
@@ -2251,7 +2310,7 @@ index e353190..f0d3d54 100644
    "vivecraft.options.realisticjump.auto": "Auto",
    "vivecraft.options.autoopenkeyboard.chat": "Chat",
    "vivecraft.options.disableshaderoptimization.auto": "Auto",
-@@ -678,7 +747,7 @@
+@@ -678,7 +748,7 @@
    "vivecraft.options.GUI_ANISOTROPIC_FILTERING.tooltip": "Anisotropic Filtering reduces the blurriness of mipmaps at shallow angles.\nOnly active if 'Use Mipmaps' is enabled.",
    "vivecraft.options.VR_ENABLED.tooltip": "Change between VR/NONVR",
    "vivecraft.options.VR_REMEMBER_ENABLED.tooltip": "Activates VR on startup, if it was enabled the last time.",

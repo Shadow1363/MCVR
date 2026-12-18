@@ -4,7 +4,7 @@ import java.util.*;
 /** Controller model. Native UI is independent; downloads and authentication use workers. */
 public final class ProsperoLauncher {
  static final int FIELD_COUNT=131;
- private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=13,SETTINGS_VISIBLE=6;
+ private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=14,SETTINGS_VISIBLE=6;
  private static final int MEMORY_PICKER=13;
  private ProsperoHeap heap;
  private static final int LOSSLESS_PICKER=14;
@@ -86,6 +86,8 @@ public final class ProsperoLauncher {
  interface Microphone {void prepare()throws java.io.IOException;}
  private final Microphone microphone;
  private static ProsperoLauncher current;
+ private boolean quest;
+ static boolean questSelected(){return current!=null && current.quest;}
  private String draftServerVersion;
  private boolean serverConsent;
  private String serverBoot="",serverMessage="";
@@ -236,6 +238,7 @@ public final class ProsperoLauncher {
     }
     return;
    }
+   case 13->{if(confirm&&!busy)quest=!quest;return;}
    case 11->{if(confirm&&heap!=null)dropdown(MEMORY_PICKER,heap.selected);return;}
    case 10->{if(confirm&&!busy){page=STORAGE_PAGE;storageScan(false);}return;}
    default->{return;}
@@ -1326,6 +1329,7 @@ public final class ProsperoLauncher {
    if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
    f[85]=heap==null?ProsperoHeap.LABELS.get(1):ProsperoHeap.LABELS.get(heap.selected);
    f[87]=losslessStatus;
+   f[88]=quest?"Quest":"PS VR2";
    f[86]=heap==null?"Restart MCVR after changing the preset.":heap.detail();
    f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);
    f[107]=library.settings().serverBeta?"ON":"OFF";

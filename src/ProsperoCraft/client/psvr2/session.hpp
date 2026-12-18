@@ -4,7 +4,18 @@
 #include <initializer_list>
 #include "psvr2.h"
 
+#ifdef MCVR_QUEST
+extern "C" int psvr2_is_remote();
+extern "C" int mcvr_select_quest();
+#endif
 namespace prospero_vr {
+inline bool wireless() {
+#ifdef MCVR_QUEST
+    return psvr2_is_remote()!=0;
+#else
+    return false;
+#endif
+}
 // Derive the eye size from exact stereo RGBA capacities, never a client-supplied stride.
 constexpr unsigned eyeSize(int64_t capacity) {
     for (unsigned size : {1024u,1280u,1440u,1600u})
@@ -22,7 +33,7 @@ static_assert(PSVR2_BTN_TRIGGER == 1 && PSVR2_BTN_GRIP == 2 && PSVR2_BTN_A == 4 
 inline void read_hand(int side, uint64_t display, float *out) {
     psvr2_controller c{};
     psvr2_get_controller(side, display, &c);
-    if (c.source != 1 || !c.connected || !c.tracked) return;
+    if (c.source != (wireless() ? 4 : 1) || !c.connected || !c.tracked) return;
     float norm = 0;
     for (float q : c.pose.quat) norm += q*q;
     if (!(norm > .99f && norm < 1.01f)) return;
@@ -116,7 +127,11 @@ struct Session {
             right[i] = info.fov[i < 2 ? 1-i : i];
         }
         data[4] = info.ipd;
-        if (psvr2_output_start(eye, eye, buffers, 3,
+        // The capture helper reads the TV, never the square PS VR2 surfaces.
+        unsigned w = wireless() ? info.output_w : eye;
+        unsigned h = wireless() ? info.output_h : eye;
+        if (!w || !h || (wireless() && (w>960 || h>1080))) { close(); return -5; }
+        if (psvr2_output_start(w, h, buffers, 3,
                 target == 120 ? PSVR2_MODE_120 : target == 90 ? PSVR2_MODE_90 : PSVR2_MODE_120_HALF)) {
             close();
             return -5;

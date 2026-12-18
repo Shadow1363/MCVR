@@ -29,3 +29,9 @@ No affiliation with or endorsement by Sony, Mojang, Microsoft or the upstream pr
 ## Stereo frame generation
 
 The [MCVR frame generation backend](lsfg/README.md) adapts [PS5SX2](https://github.com/Swordpdf/PS5SX2/tree/6ca7271e90ae0b7907d602fdd2543ba1796edfb6/ps5/coreorbis/orbis-shims/lsfg) by Swordpdf, based on the Eden Emulator Project and lsfg-vk. Copyright © 2026 swordpdf and Eden Emulator Project, © 2025 lsfg-vk. The adapted code is GPL-3.0-or-later. Lossless Scaling and its shaders are supplied separately by their owner.
+
+## Quest preview
+
+MCVR integrates the [Ghost VR Wireless backend](https://theghostonline.dev/theghostonline/Ghost-VR) by theghostonline with the [WiVRn](https://github.com/WiVRn/WiVRn) v26.9 server components by Guillaume Meunier, Patrick Nicolas and contributors. The Quest client and Ghost VR capture helper are separate upstream components. MCVR does not redistribute either executable.
+
+The native build includes Monado math helpers (f037264d), Eigen 3.4.0, Boost.PFR 1.89.0, OpenXR headers 1.1.58 and OpenSSL libcrypto 3.5.5. See the [Ghost VR notices](src/Ghost-VR/THIRD_PARTY_NOTICES.md) for additional upstream credits and the Quest license files in the app. The matching source archives accompany this preview.

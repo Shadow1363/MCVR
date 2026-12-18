@@ -39,6 +39,18 @@ public final class PSVR2 extends NullVR {
     private MethodHandle bridge;
     private StereoBuffers output;
     private boolean opened, lossless, activeFour;
+    private boolean pendingCapture;
+    public static boolean quest() { return Boolean.getBoolean("mcvr.quest"); }
+    private int streamRate;
+
+    // The remote encoder timestamps the TV flip. Submit only after present().
+    private void submitCapture() {
+        if (!opened || !pendingCapture) return;
+        pendingCapture = false;
+        int status = call(2, pose);
+        if (status < 0) { stop(status); return; }
+        countFrame(System.nanoTime(), status);
+    }
 
     public boolean uncappedGameplay() {
         return opened && headIsTracking && mc.level != null && mc.player != null &&
@@ -82,7 +94,7 @@ public final class PSVR2 extends NullVR {
         if (now - sampleStart >= 1_000_000_000L) {
             double scale = 1e9 / (now - sampleStart);
             fps = Math.round(rendered * scale) + " render + " + Math.round(generated * scale) +
-                " FG | " + Math.round((rendered + generated) * scale) + " submitted / " + timings.rate() + " Hz" + failure;
+                " FG | " + Math.round((rendered + generated) * scale) + " submitted / " + (quest() ? streamRate : timings.rate()) + " Hz" + failure;
             sampleStart = now;
             rendered = generated = 0;
         }
@@ -100,15 +112,15 @@ public final class PSVR2 extends NullVR {
     }
     public int activeRate() { return opened ? timings.rate() : 0; }
     public boolean skipTV() {
-        return opened && timings.skipTV(dh.vrSettings.psSlowTV, headIsTracking && slot >= 0 && slot < 3);
+        return !quest() && opened && timings.skipTV(dh.vrSettings.psSlowTV, headIsTracking && slot >= 0 && slot < 3);
     }
     public void recordAcquire(long ns) { timings.acquire(ns); }
-    public void recordPresent(long ns) { timings.present(ns); }
+    public void recordPresent(long ns) { timings.present(ns); if (quest()) submitCapture(); }
     public void recordLimit(long ns, int fps) { timings.limit(ns, fps); }
     public void startGpuTiming() {
         lateEyes = guiEyes = guiWidth = 0;
         vrStart = System.nanoTime();
-        if (opened && slot >= 0 && slot < 3) output.gpu.start(dh.vrSettings.psGpuTiming);
+        if (!quest() && opened && slot >= 0 && slot < 3) output.gpu.start(dh.vrSettings.psGpuTiming);
     }
 
     public void recordMirror(long ns) { timings.mirror(ns); }
@@ -147,8 +159,8 @@ public final class PSVR2 extends NullVR {
             initStatus = "Requires a PS VR2 build of MCVR";
             return false;
         }
-        boolean try120 = dh.vrSettings.psTry120;
-        boolean native90 = !try120 && dh.vrSettings.psNext90;
+        boolean try120 = !quest() && dh.vrSettings.psTry120;
+        boolean native90 = !quest() && !try120 && dh.vrSettings.psNext90;
         boolean four = dh.vrSettings.psLossless4;
         boolean requestFG = try120 && (four || dh.vrSettings.psLossless);
         activeFour = lossless = false;
@@ -166,7 +178,7 @@ public final class PSVR2 extends NullVR {
             dh.vrSettings.saveOptions();
         }
         timings.mode(try120 ? 120 : native90 ? 90 : 60);
-        output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
+        output = new StereoBuffers(vk, quest() ? 1024 : dh.vrSettings.psEye.size);
         try {
             output.allocate();
         } catch (IllegalStateException failure) {
@@ -182,6 +194,10 @@ public final class PSVR2 extends NullVR {
             status = call(0, optics);
         }
         if (status != 0) {
+            if (quest()) {
+                initStatus = "Quest unavailable (" + status + "). Open Ghost VR Wireless and reconnect.";
+                return false;
+            }
             initStatus = "PS VR2 initialization failed (" + status + ")";
             if (status == -3 || status == -5) {
                 int stage = (int) optics[0];
@@ -217,6 +233,7 @@ public final class PSVR2 extends NullVR {
             return false;
         }
         opened = true;
+        if (quest()) streamRate = call(39, optics);
         var device = vk.getVulkanDevice();
         if (device instanceof org.vivecraft.client_vr.extensions.vulkan.VulkanDeviceExtension ext) {
             var available = ext.vivecraft$getAvailableDeviceExtensions();
@@ -264,7 +281,7 @@ public final class PSVR2 extends NullVR {
     }
 
     @Override public float getIPD() { return optics[4]; }
-    @Override public String getName() { return "PS VR2"; }
+    @Override public String getName() { return quest() ? "Quest" : "PS VR2"; }
     @Override public String getRuntimeName() { return "MCVR Hmd2"; }
     @Override public boolean handleKeyboardInputs(int key, int keyCode, int action, int modifiers) {
         return false;
@@ -286,6 +303,7 @@ public final class PSVR2 extends NullVR {
         if (VRSettings.standingOnly()) dh.vrSettings.seated = false;
         boolean sense = !dh.vrSettings.seated && !dh.viewOnly;
         long begin = System.nanoTime();
+        pendingCapture = false;
         slot = call(sense ? 4 : (dh.viewOnly ? 12 : 1), pose);
         timings.poll(System.nanoTime() - begin);
         updateHands(sense && slot >= 0 && slot < 3);
@@ -309,6 +327,7 @@ public final class PSVR2 extends NullVR {
     }
 
     @Override public String getOriginName(long origin) {
+        if (quest()) return origin == 1 ? "Left Touch" : origin == 2 ? "Right Touch" : "Quest";
         return origin == 1 ? "Left Sense" : origin == 2 ? "Right Sense" : "PS VR2";
     }
 
@@ -344,7 +363,7 @@ public final class PSVR2 extends NullVR {
             reversed, System.nanoTime());
         float[] cmd = effects.command;
         boolean sending = cmd[0] > 0 || cmd[1] != 0 || cmd[2] != 0 || cmd[3] > 0;
-        if (effectsActive || sending) call(13, cmd);
+        if (!quest() && (effectsActive || sending)) call(13, cmd);
         effectsActive = sending;
         feedback(0, left.tracked && !swapped);
         feedback(1, right.tracked && !swapped);
@@ -464,7 +483,7 @@ public final class PSVR2 extends NullVR {
     @Override
     public VRRenderer createVRRenderer() {
         return new NullVRStereoRenderer(this) {
-            @Override public String getName() { return "PS VR2"; }
+            @Override public String getName() { return quest() ? "Quest" : "PS VR2"; }
 
             @Override public Vector2ic getRenderTextureSizes() {
                 if (resolution == null) resolution = new Vector2i(output.eye, output.eye);
@@ -483,6 +502,10 @@ public final class PSVR2 extends NullVR {
                 slot = -1;
                 if (vrStart != 0) timings.render(System.nanoTime() - vrStart);
                 vrStart = 0;
+                if (quest()) {
+                    pendingCapture = true;
+                    return;
+                }
                 boolean batch = dh.vrSettings.psBatch;
                 output.copy(target, framebufferEye[0].getColorTexture(), framebufferEye[1].getColorTexture(), batch);
                 long before = System.nanoTime();
@@ -508,6 +531,7 @@ public final class PSVR2 extends NullVR {
             for (VRInputAction action : getInputActions()) action.unpressBindingImmediately();
         }
         if (opened) call(3, pose);
+        pendingCapture = false;
         opened = false;
         if (output != null) output.close();
         output = null;

@@ -34,6 +34,7 @@
   "vivecraft.options.screen.psvr": "PS VR2 & Sense",
   "vivecraft.options.screen.psvr.0": "PS VR2 & Sense - VR off",
   "vivecraft.options.screen.psvr.60": "PS VR2 & Sense - Active 60 FPS target / 120 Hz",
+  "vivecraft.options.screen.quest": "Quest & Touch - Ghost VR Wireless",
   "vivecraft.options.screen.psvr.120": "PS VR2 & Sense - Active 120 Hz native",
   "vivecraft.options.PSVR_TRY120": "Native 120 Hz",
   "vivecraft.options.screen.psdisplay.button": "Display & Frame Gen...",

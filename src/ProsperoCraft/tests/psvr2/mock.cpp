@@ -1,4 +1,8 @@
 #define MCVR_LSFG 1
+#define MCVR_QUEST 1
+static bool remote;
+extern "C" int psvr2_is_remote(){return remote;}
+extern "C" int mcvr_select_quest(){remote=true;return 0;}
 #include "../../client/psvr2/bridge.hpp"
 extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
  return flow==75 && size==3 && bytes[0]==42 && bytes[2]==84 ? 0 : -3;
@@ -57,7 +61,7 @@ void psvr2_get_controller(int side, uint64_t time, psvr2_controller *c) {
     assert(time == current * 100 && side == samples % 2);
     ++samples;
     assert(polls == (samples + 1) / 2);
-    c->source = (current == 2 && side == 0) ? 2 : 1;
+    c->source = remote ? 4 : (current == 2 && side == 0) ? 2 : 1;
     c->connected = !(current == 5 && side == 1);
     c->tracked = !(current == 6 && side == 0);
     c->pose = {{side ? .3f : -.3f,1,-.5f},{0,0,0,1}};
@@ -85,6 +89,7 @@ void psvr2_shutdown() { ++closes; }
 void psvr2_get_info(psvr2_info *info) {
     *info = {};
     info->ipd = .064f;
+    info->output_w=960; info->output_h=1080;
     info->fov[0] = 1.2f;
     info->fov[1] = 1.1f;
     info->fov[2] = info->fov[3] = 1.f;
@@ -98,6 +103,7 @@ int psvr2_vblank(uint64_t *count,uint64_t *time){
     return 0;
 }
 int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
+    if(remote){assert(w==960 && h==1080 && count==3);rate=60;return 0;}
     assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3);
     assert(mode == ((starts==2 || starts==5) ? PSVR2_MODE_90 : starts==6 ? PSVR2_MODE_120 : PSVR2_MODE_120_HALF));
     rate = mode == PSVR2_MODE_120 ? 120 : mode == PSVR2_MODE_90 ? 90 : 60;

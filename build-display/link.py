@@ -46,7 +46,11 @@ def build(vr):
     if vr:
      args.extend(w/'lsfg30'/(src.name+'.o') for src in sorted(Path('lsfg/ps5sx2').glob('*.cpp')))
      args.append(w/'lsfg30/probe.cpp.o')
-     args.extend([w/'main-vr.o',w/'psvr2.c.o',w/'gvr_stats.c.o',w/'log.c.o'])
+     q=w/'quest'
+     args.extend([w/'main-vr.o',q/'dispatch.o',q/'hmd.o',w/'gvr_stats.c.o',w/'log.c.o'])
+     remote=sorted((q/'obj').glob('*.cpp.o'))
+     assert len(remote)==22
+     args.extend(remote+[q/'wivrn-deps/openssl-3.5.5/libcrypto.a',sdk/'libc++experimental.a'])
      continue
    args.append(p)
   else: args.append(x)
@@ -71,7 +75,7 @@ def build(vr):
  if not vr: assert sha(out)==release['eboot_sha256'],'Unmodified eboot mismatch'
  else:
   symbols=subprocess.check_output(['llvm-nm','-C',pie],text=True)
-  for target in ['prospero_vr::dispatch','psvr2_init_output','psvr2_begin_frame','psvr2_submit','psvr2_shutdown','psvr2_get_controller','psvr2_poll','psvr2_haptic','scePadVrControllerReadState','scePadVrControllerSetTriggerEffects']:
+  for target in ['remote_psvr2_submit','remote_psvr2_get_controller','mcvr_select_quest','ps5xr_remote_audio','prospero_vr::dispatch','psvr2_init_output','psvr2_begin_frame','psvr2_submit','psvr2_shutdown','psvr2_get_controller','psvr2_poll','psvr2_haptic','scePadVrControllerReadState','scePadVrControllerSetTriggerEffects']:
    assert target in symbols,target
   assert b'psvr2\0' in out.read_bytes()
 build(False)
