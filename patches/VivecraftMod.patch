@@ -1881,6 +1881,35 @@ index d6bd456..db3351c 100644
          } else {
              if (VRState.VR_ENABLED && !VRState.VR_INITIALIZED) {
                  // show message that the game is connecting to the vr runtime
+diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
+index 1a4eec8..ab80c33 100644
+--- a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
++++ b/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
+@@ -26,12 +26,24 @@ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ import org.vivecraft.client_vr.ClientDataHolderVR;
+ import org.vivecraft.client_vr.VRState;
++import org.vivecraft.client_vr.provider.psvr2.PSVR2;
+ import org.vivecraft.client_vr.extensions.HudExtension;
+ import org.vivecraft.client_xr.render_pass.RenderPassType;
+ 
+ @Mixin(Hud.class)
+ public abstract class HudVRMixin implements HudExtension {
+ 
++    // Skip just the debug layer. Leave the player's F3 and profiler toggles unchanged.
++    @Inject(method = "extractDebugOverlay", at = @At("HEAD"), cancellable = true)
++    private void vivecraft$hideMenuDebug(CallbackInfo ci) {
++        if (VRState.VR_RUNNING && ClientDataHolderVR.getInstance().vr instanceof PSVR2 &&
++            (this.minecraft.gui.screen() != null || org.vivecraft.client_vr.MethodHolder.isInMenuRoom() ||
++                org.vivecraft.client_vr.gameplay.screenhandlers.RadialHandler.isShowing() ||
++                org.vivecraft.client_vr.gameplay.screenhandlers.KeyboardHandler.SHOWING)) {
++            ci.cancel();
++        }
++    }
++
+     @Unique
+     public boolean vivecraft$showPlayerList;
+ 
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
 index 710c6c2..223045f 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
@@ -1919,6 +1948,35 @@ index 710c6c2..223045f 100644
              ClientDataHolderVR.getInstance().hapticTracker.handleExplode(clientboundExplodePacket.center());
          }
      }
+diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/renderer/FirstPersonHandsAndItemsRendererVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/renderer/FirstPersonHandsAndItemsRendererVRMixin.java
+index f70c7d7..131c0ab 100644
+--- a/common/src/main/java/org/vivecraft/mixin/client_vr/renderer/FirstPersonHandsAndItemsRendererVRMixin.java
++++ b/common/src/main/java/org/vivecraft/mixin/client_vr/renderer/FirstPersonHandsAndItemsRendererVRMixin.java
+@@ -35,6 +35,7 @@ import org.vivecraft.client.extensions.FirstPersonHandsAndItemsStateExtension;
+ import org.vivecraft.client.network.ClientNetworking;
+ import org.vivecraft.client_vr.ClientDataHolderVR;
+ import org.vivecraft.client_vr.VRState;
++import org.vivecraft.client_vr.provider.psvr2.PSVR2;
+ import org.vivecraft.client_vr.extensions.EntityRenderDispatcherVRExtension;
+ import org.vivecraft.client_vr.gameplay.trackers.BowTracker;
+ import org.vivecraft.client_vr.gameplay.trackers.TelescopeTracker;
+@@ -94,6 +95,16 @@ public abstract class FirstPersonHandsAndItemsRendererVRMixin {
+         }
+     }
+ 
++    // Vitrail can submit a second, camera-relative pair directly, bypassing
++    // GameRenderer.renderItemInHand. Vivecraft submits each tracked arm separately.
++    @Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
++    private void vivecraft$skipCameraHands(CallbackInfo ci) {
++        if (VRState.VR_RUNNING && !org.vivecraft.client_xr.render_pass.RenderPassType.isVanilla() &&
++            ClientDataHolderVR.getInstance().vr instanceof PSVR2) {
++            ci.cancel();
++        }
++    }
++
+     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
+     private void vivecraft$overrideArmItem(
+         PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float partialTick, float pitch,
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/renderer/LevelRendererVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/renderer/LevelRendererVRMixin.java
 index f3957e3..ccdeefe 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/renderer/LevelRendererVRMixin.java

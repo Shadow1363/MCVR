@@ -29,6 +29,10 @@ The launcher skips Controlify and its keyboard add-on for the bundled VR instanc
 
 **Known limitations** include inconsistent controller vibration, experimental adaptive trigger feedback and a standing-only control mode. Eye tracking and foveation are disabled.
 
+## Shader hands and menus in v0.5.1
+
+A PS5 Pro player confirmed the fix for shader hands and held items obstructing the view during interactions. The session used BSL v10.1.9 with Vitrail. Minecraft debug text and the profiler now hide temporarily in VR menus. This change leaves third-party FPS counters alone.
+
 ## Test 28 shader reports
 
 PS5 Pro, Minecraft 26.3, PS VR2, Fabric Loader 0.20.1, Fabric API 0.169.4, Sodium 0.9.2, Sodium Extra 0.9.5, ImmediatelyFast 1.17.2, Vitrail 0.13.0-beta, 1440 pixels per eye, 6 GB Java heap. These results apply to the tested files and settings.

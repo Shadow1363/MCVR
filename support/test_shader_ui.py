@@ -54,3 +54,23 @@ public class PackChain {
         subprocess.run(['javac','-d',tmp,'-cp',vr,source],check=True)
         subprocess.run(['java','-ea','-cp',tmp+os.pathsep+vr,'Check',*args],check=True)
 print('PASS absent Vitrail and live pack toggles')
+
+# The shader engine can submit an extra pair directly. Vivecraft uses individual
+# controller transforms instead. Blocking submitArmWithItem would lose tracked items.
+if len(sys.argv)>2:
+    assert 'GameRender.submitHands:' in dump(shader,'dev.vitrail.render.HandDraw')
+    assert 'FirstPersonHandsAndItemsRenderer.submitHandsWithItems:' in dump(shader,'dev.vitrail.render.GameRender')
+arms=dump(vr,'org.vivecraft.client_vr.render.helpers.VRArmHelper')
+assert arms.count('FirstPersonHandsAndItemsRenderer.submitArmWithItem:')>=2
+assert 'FirstPersonHandsAndItemsRenderer.submitHandsWithItems:' not in arms
+def guard(mixin,name,target,checks):
+    bytecode=dump(vr,'org.vivecraft.mixin.client_vr.'+mixin,True)
+    header='private void vivecraft$'+name+'('
+    assert header in bytecode, 'Missing '+name
+    method=bytecode.split(header,1)[1].split('\n\n',1)[0]
+    for token in ['method=["'+target+'"]','cancellable=true','VRState.VR_RUNNING','psvr2/PSVR2','CallbackInfo.cancel:',*checks]:
+        assert token in method,(name,token)
+    assert 'toggleDebugOverlay' not in method and 'toggleProfilerChart' not in method
+guard('renderer.FirstPersonHandsAndItemsRendererVRMixin','skipCameraHands','submitHandsWithItems',['RenderPassType.isVanilla:'])
+guard('gui.HudVRMixin','hideMenuDebug','extractDebugOverlay',['Gui.screen:','MethodHolder.isInMenuRoom:','KeyboardHandler.SHOWING','RadialHandler.isShowing:'])
+print('PASS camera-hand guard, tracked arm path and menu-only debug suppression')

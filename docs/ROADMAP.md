@@ -1,6 +1,6 @@
 # MCVR roadmap
 
-**Current release · [v0.5](https://github.com/Shadow1363/MCVR/releases/tag/v0.5)** adds experimental shader support, a compatible mod preset and a separate VR menu pass. [Pack results](COMPATIBILITY.md#test-28-shader-reports) cover limitations on PS5 Pro.
+**Current release · [v0.5.1](https://github.com/Shadow1363/MCVR/releases/tag/v0.5.1)** fixes duplicate hands with shaders and hides Minecraft debug overlays in VR menus. [Pack results](COMPATIBILITY.md#test-28-shader-reports) cover limitations on PS5 Pro.
 
 | Version | Focus | What counts as success |
 | --- | --- | --- |
