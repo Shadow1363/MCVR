@@ -1,6 +1,10 @@
-# Hybrid VR + TV · Test 48
+# Hybrid VR + TV · Test 49
 
 This experimental loader runs two players in a shared local Minecraft 26.3 world. P1 uses PS VR2 and Sense controllers. P2 uses a DualSense and the whole TV. The players share a JVM and audio. The existing Fabric PSVR2 and Fabric Couch Co-op instances keep their own modes.
+
+## Retesting guest login
+
+Reuse a Test 48 hybrid instance. On the first join, check that selecting a profile takes P2 into the world and that P1 can still move. Then leave as P2 and rejoin with the same profile. Test 49 keeps the loading screen but defers its forced redraw until the next normal TV pass. Look for `hybrid deferred guest screen` in the startup log. If P2 disconnects, check `/exceptions.log` for the first login packet error.
 
 ## First run
 

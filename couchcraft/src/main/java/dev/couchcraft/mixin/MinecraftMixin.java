@@ -58,6 +58,16 @@ public abstract class MinecraftMixin {
 
 	// ---------------------------------------------------------------- runTick
 
+	// Guest login calls setScreenAndShow inside packet handling. Keep Gui.setScreen, but
+	// let the next TV pass draw it. A nested frame would use the guest renderer in P1's VR scope.
+	@WrapWithCondition(method = "setScreenAndShow", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/Minecraft;renderFrame(Z)V"), require = 1)
+	private boolean couchcraft$allowForcedFrame(Minecraft instance, boolean advanceGameTime) {
+		if (!Hybrid.ENABLED || !Couch.isGuestActive()) return true;
+		dev.couchcraft.input.ConsolePads.note("hybrid deferred guest screen");
+		return false;
+	}
+
 	@Inject(method = "runTick", at = @At("HEAD"))
 	private void couchcraft$frameStart(final boolean advanceGameTime, final CallbackInfo ci) {
 		Couch.frameStart((Minecraft)(Object)this);
