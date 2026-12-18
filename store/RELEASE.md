@@ -8,6 +8,6 @@ Download **PPSA73642.zip** (00.007.039). Back up your worlds before installing. 
 
 The two views share a single game process. Reuse the same guest profile to keep its world inventory. The TV mode uses a modified [Couchcraft by Zortos](https://github.com/zortos293/Couchcraft). Keep shaders, Sodium and Controlify out of this instance.
 
-**Known limitation** — Controller text entry is unavailable in this version. Use the default guest name or an existing profile. VR plus TV play and four-player support are outside this release.
+VR plus TV play and four-player support are outside this release.
 
 For VR, keep using **Fabric PSVR2**. The source archive, relink kit and checksums are provided separately below.

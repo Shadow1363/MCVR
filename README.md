@@ -7,7 +7,7 @@
 
 **[MCVR v0.65 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.65/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.65/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
-**New in v0.65** · [Two-player TV co-op](couchcraft/README.md) with two DualSense controllers and saved local guests. Choose **Fabric Couch Co-op**, open a singleplayer world and press **Options** on P2. Controller text entry is a known limitation.
+**New in v0.65** · [Two-player TV co-op](couchcraft/README.md) with two DualSense controllers and saved local guests. Choose **Fabric Couch Co-op**, open a singleplayer world and press **Options** on P2.
 
 **VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
