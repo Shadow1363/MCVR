@@ -1,7 +1,7 @@
 <div align="center">
   <img src="branding/preview.png" alt="MCVR blue visor above a block skyline" width="800">
   <h1>MCVR</h1>
-  <p>Minecraft Java Edition on PS5 · Four-player TV split screen and native PS VR2 with Sense controllers.</p>
+  <p>Minecraft Java Edition on PS5 · Four-player split screen, local or online · Native PS VR2 with Sense controllers · Up to 120 fps · Shaders</p>
   <p><a href="#four-player-split-screen">TV co-op</a> · <a href="#ps-vr2-gameplay">VR gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
