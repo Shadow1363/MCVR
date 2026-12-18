@@ -33,3 +33,7 @@ The [MCVR frame generation backend](lsfg/README.md) adapts [PS5SX2](https://gith
 ## Couchcraft
 
 The optional TV co-op mode adapts [Couchcraft by Zortos](https://github.com/zortos293/Couchcraft/tree/4daf9d24d172f4c3e7e0223c2812672a1dbabff2) under the [MIT license](notices/Couchcraft-MIT.txt). MCVR supports up to four players, binds PS5 user slots to DualSense controllers and defaults to a left/right split.
+
+## OfflineSkins
+
+MCVR adapts [zlainsama’s OfflineSkins](https://github.com/zlainsama/OfflineSkins/tree/7d538fdbefc0c769c193ad4dc272c19e907a0712) name-based skin lookup and arm model detection for the Fabric couch client. See the [MIT license](notices/OfflineSkins-MIT.txt).

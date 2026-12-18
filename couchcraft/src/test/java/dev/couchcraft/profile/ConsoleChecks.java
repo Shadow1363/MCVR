@@ -1,6 +1,13 @@
 package dev.couchcraft.profile;
 
 import dev.couchcraft.CouchConfig;
+import dev.couchcraft.skin.SkinFiles;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import java.util.Arrays;
 import dev.couchcraft.context.Layouts;
 import dev.couchcraft.input.Gamepads;
 import dev.couchcraft.input.PadController;
@@ -36,6 +43,7 @@ public final class ConsoleChecks {
             assert right.x() + right.width() == width && right.height() == 1080;
             assert Layouts.compute(1, width, 1080, Layouts.TwoPlayer.STACKED).getFirst().width() == width;
         }
+        checkSkinFiles();
         var dir = Files.createTempDirectory("couch-test");
         try {
             Profiles.load(dir);
@@ -57,6 +65,38 @@ public final class ConsoleChecks {
             System.out.println("PASS console slots, viewport bounds, profile rename and disk reload");
         } finally {
             Files.deleteIfExists(dir.resolve("couchcraft-profiles.json"));
+            Files.delete(dir);
+        }
+    }
+
+    private static void checkSkinFiles() throws Exception {
+        var dir = Files.createTempDirectory("mcvr-skin-test");
+        try {
+            for (int height : new int[]{32, 64, 48}) {
+                var out = new ByteArrayOutputStream();
+                ImageIO.write(new BufferedImage(64, height, BufferedImage.TYPE_INT_ARGB), "png", out);
+                try {
+                    var bytes = SkinFiles.read(new ByteArrayInputStream(out.toByteArray()));
+                    assert height != 48;
+                    SkinFiles.save(dir.resolve("guest_a.png"), bytes);
+                    try (var stream = Files.newInputStream(SkinFiles.local(dir, "Guest_A"))) {
+                        assert Arrays.equals(bytes, SkinFiles.read(stream));
+                    }
+                } catch (IOException e) {
+                    if (height != 48) throw e;
+                }
+            }
+            for (String bad : new String[]{"../test", "abc/def", "", "bad:name"}) {
+                try { SkinFiles.local(dir, bad); throw new AssertionError(); }
+                catch (IllegalArgumentException expected) {}
+            }
+            for (int size : new int[]{0, 12, 524289}) {
+                try { SkinFiles.read(new ByteArrayInputStream(new byte[size])); throw new AssertionError(); }
+                catch (IOException expected) {}
+            }
+            System.out.println("PASS named PNG, offline cache replacement, classic and legacy dimensions, invalid paths/data");
+        } finally {
+            Files.deleteIfExists(dir.resolve("guest_a.png"));
             Files.delete(dir);
         }
     }

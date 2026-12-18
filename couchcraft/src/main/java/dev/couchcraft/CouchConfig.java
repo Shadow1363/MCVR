@@ -36,6 +36,7 @@ public final class CouchConfig {
 	public float cursorSpeed = 300.0F;
 	public boolean rumble = true;
 	public boolean showJoinHint = true;
+	public boolean publicSkinLookup = true;
 
 	public static CouchConfig get() {
 		return instance;

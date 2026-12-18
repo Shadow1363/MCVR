@@ -269,7 +269,11 @@ public final class CouchScreen extends OptionsSubScreen {
 					config.twoPlayerLayout = value.name();
 					Couch.markLayoutDirty();
 				}),
-			null
+			CycleButton.onOffBuilder(config.publicSkinLookup)
+				.create(Component.literal("Mojang skin lookup"), (button, value) -> {
+					config.publicSkinLookup = value;
+					dev.couchcraft.skin.CouchSkins.reset();
+				})
 		);
 	}
 

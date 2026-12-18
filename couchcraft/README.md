@@ -1,4 +1,4 @@
-# MCVR TV co-op · Test 40
+# MCVR TV co-op · Test 41
 
 This local fork of [Zortos’s Couchcraft 0.2.0](https://github.com/zortos293/Couchcraft/tree/4daf9d24d172f4c3e7e0223c2812672a1dbabff2) uses one Minecraft 26.3 process and one local world. See the [MIT license](LICENSE), [upstream PC notes](UPSTREAM.md) and [MCVR build instructions](../docs/BUILD.md).
 
@@ -16,3 +16,15 @@ The PS5 user selects a controller slot. A separate local guest profile selects t
 The launcher skips Controlify and the VR preset for couch instances. Keep Sodium, Iris, Vitrail and Vivecraft out of this test. VR plus TV and remote multiplayer co-op are outside this build.
 
 For problems, capture the live Minecraft log at `http://<PS5-IP>:8765/exceptions.log` and note the last successful step. Look for `[Couchcraft]` lines for controller detection, profile selection and joining.
+
+## Profile skins · Test 41
+
+Use a guest name matching a Minecraft Java username. On joining a local world, MCVR looks up the name in this order.
+
+1. An exact or lowercase PNG in `instances/<instance-id>/game/cachedImages/skins/`, such as `Player2.png`. Both host and guests can use these files. Use a 64×64 or legacy 64×32 Minecraft skin.
+2. A previously downloaded skin in the `.mcvr` subfolder.
+3. For guests, a public Java profile with that name, if **Couch Co-op → Mojang skin lookup** is enabled. This setting defaults to on and sends guest names to Mojang when no local override exists and the cache is missing or older than a day. Turn it off before joining guests to use only local and cached skins. The signed-in host keeps Minecraft’s normal skin unless overridden.
+
+The skin affects appearance on this console only. Guest UUIDs and inventories stay with their local profiles. Rename a profile while it is inactive and rejoin to change the name used for lookup. If nothing matches, Minecraft supplies the fallback.
+
+To test, join with a guest matching a known custom skin. Check the other player's view and the log for `Applied public skin`. Leave and rejoin with lookup disabled and check for `Applied cached skin`. Then add an override, rejoin and check for `Applied local skin`. Reopen the world for host changes.

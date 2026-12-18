@@ -602,6 +602,7 @@ public final class Couch {
 	}
 
 	public static void removeAllGuests(final Minecraft minecraft) {
+		dev.couchcraft.skin.CouchSkins.reset();
 		for (PlayerContext context : List.copyOf(CONTEXTS)) {
 			if (!context.primary) {
 				removeGuestNow(minecraft, context);
@@ -645,6 +646,7 @@ public final class Couch {
 		}
 
 		CONTEXTS.remove(context);
+		dev.couchcraft.skin.CouchSkins.forget(context.profileId);
 		if (context.connection != null) {
 			GUEST_IDS.remove(context.name.toLowerCase(Locale.ROOT));
 		}
