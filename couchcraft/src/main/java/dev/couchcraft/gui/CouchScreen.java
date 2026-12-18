@@ -69,7 +69,7 @@ public final class CouchScreen extends OptionsSubScreen {
 
 		if (Couch.canAddGuest(this.minecraft)) {
 			this.list.addSmall(
-				label(text("couchcraft.screen.add_hint", "P2: Press Options")),
+				label(text("couchcraft.screen.add_hint", "P2-P4: Press Options")),
 				Button.builder(text("couchcraft.screen.add", "Add player"), button -> this.minecraft.gui.setScreen(new ProfileSelectScreen(this, null, null, profile -> {
 					Couch.requestAddGuest(null, profile);
 					this.minecraft.gui.setScreen(new CouchScreen(this.lastScreen));

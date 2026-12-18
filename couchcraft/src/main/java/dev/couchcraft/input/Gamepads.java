@@ -29,7 +29,7 @@ public final class Gamepads {
 	private static int refreshCountdown;
 
 	public static int seat(int id) {
-		return id == 1 || id == 2 ? id - 1 : -1;
+		return id >= 1 && id <= dev.couchcraft.context.Couch.MAX_PLAYERS ? id - 1 : -1;
 	}
 
 	private Gamepads() {
@@ -96,7 +96,7 @@ public final class Gamepads {
 					Gamepad pad = new Gamepad(id, handle, name == null ? "Controller" : name);
 					SDLGamepad.SDL_SetGamepadPlayerIndex(handle, id - 1);
 					PADS.put(id, pad);
-					LOGGER.info("[Couchcraft] Controller connected: {}", pad.name());
+					LOGGER.info("[Couchcraft] Controller connected: {} slot {}", pad.name(), id);
 				}
 			}
 		}

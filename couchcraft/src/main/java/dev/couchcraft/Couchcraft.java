@@ -11,6 +11,6 @@ public final class Couchcraft implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		CouchConfig.load();
-		LOGGER.info("[Couchcraft] Loaded. Single-client split screen for two PS5 users.");
+		LOGGER.info("[Couchcraft] Loaded. Single-client split screen for up to four PS5 users.");
 	}
 }

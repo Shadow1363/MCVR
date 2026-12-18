@@ -24,7 +24,7 @@ public final class CouchConfig {
 	/** "STACKED" (P1 on top, the console default) or "SIDE_BY_SIDE". */
 	public String twoPlayerLayout = Layouts.TwoPlayer.SIDE_BY_SIDE.name();
 	/** Names for players 2-4. Each name maps to a stable offline UUID, so guests keep their inventory and spawn. */
-	public String[] guestNames = {"Player2"};
+	public String[] guestNames = {"Player2", "Player3", "Player4"};
 	/** When the world has cheats enabled, guests may use commands too. */
 	public boolean guestsInheritCheats = true;
 	/** Full-tilt right stick turn speed, degrees per second. */

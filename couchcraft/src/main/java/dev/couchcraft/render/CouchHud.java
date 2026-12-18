@@ -60,7 +60,7 @@ public final class CouchHud {
 		drawBadge(graphics, minecraft, context);
 		if (context.primary && minecraft.level != null && CouchConfig.get().showJoinHint && Gamepads.anyUnclaimed()) {
 			if (Couch.canAddGuest(minecraft)) {
-				drawHint(graphics, minecraft, Component.translatableWithFallback("couchcraft.hint.join", "P2: Press Options to join"));
+				drawHint(graphics, minecraft, Component.translatableWithFallback("couchcraft.hint.join", "P2-P4: Press Options to join"));
 			} else if (context.pad == null) {
 				drawHint(graphics, minecraft, Component.translatableWithFallback("couchcraft.hint.p1", "Connect the host DualSense"));
 			}

@@ -1,7 +1,7 @@
 {
 	"couchcraft.joining": "%s is joining…",
 	"couchcraft.left": "Left the couch",
-	"couchcraft.hint.join": "P2: Press Options to join",
+	"couchcraft.hint.join": "P2-P4: Press Options to join",
 	"couchcraft.hint.p1": "Connect the host DualSense",
 	"couchcraft.screen.open": "Couch Co-op…",
 	"couchcraft.screen.title": "Couch Co-op · Controllers",

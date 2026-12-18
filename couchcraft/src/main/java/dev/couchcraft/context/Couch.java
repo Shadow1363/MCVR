@@ -39,7 +39,7 @@ import org.slf4j.Logger;
  * which is exactly vanilla. Everything Couchcraft does happens inside short, nested scopes.
  */
 public final class Couch {
-	public static final int MAX_PLAYERS = 2;
+	public static final int MAX_PLAYERS = 4;
 	private static final Logger LOGGER = LogUtils.getLogger();
 
 	private static final List<PlayerContext> CONTEXTS = new ArrayList<>();
@@ -74,7 +74,7 @@ public final class Couch {
 			PlayerContext primary = PlayerContext.primary(minecraft);
 			CONTEXTS.add(primary);
 			current = primary;
-			LOGGER.info("[Couchcraft] Ready. Press Options on P2 on a controller in a singleplayer world to join.");
+			LOGGER.info("[Couchcraft] Ready. Press Options on a guest controller in a singleplayer world to join.");
 		}
 
 		if (!PENDING_REMOVALS.isEmpty()) {
@@ -111,14 +111,15 @@ public final class Couch {
 			}
 		}
 
-		// The PS5 SDL driver exposes console user slots as IDs 1 and 2, even after reconnect.
+		// The PS5 SDL driver exposes console user slots as IDs 1 through 4, even after reconnect.
 		for (Gamepad pad : Gamepads.connected()) {
 			if (pad.isActive()) minecraft.getFramerateLimitTracker().onInputReceived();
 			if (pad.owner() != null) continue;
-			if (Gamepads.seat(Gamepads.number(pad)) == 0) {
+			int seat = Gamepads.seat(Gamepads.number(pad));
+			if (seat == 0) {
 				if (primary().pad == null) attachPad(primary(), pad);
-			} else if (Gamepads.seat(Gamepads.number(pad)) == 1) {
-				PlayerContext guest = firstPadlessGuest();
+			} else if (seat > 0) {
+				PlayerContext guest = padlessGuest(seat);
 				if (guest != null) {
 					attachPad(guest, pad);
 				} else if (pad.pressed(Gamepad.START) && minecraft.level != null && minecraft.player != null
@@ -192,9 +193,9 @@ public final class Couch {
 		}
 	}
 
-	private static @Nullable PlayerContext firstPadlessGuest() {
+	private static @Nullable PlayerContext padlessGuest(int seat) {
 		for (PlayerContext context : CONTEXTS) {
-			if (!context.primary && context.pad == null) {
+			if (context.slot == seat && context.pad == null) {
 				return context;
 			}
 		}
@@ -211,7 +212,7 @@ public final class Couch {
 		pad.claim(context);
 		pad.consumeAll();
 		context.badgeSince = System.currentTimeMillis();
-		LOGGER.info("[Couchcraft] {} is now using controller '{}'", context.name, pad.name());
+		LOGGER.info("[Couchcraft] P{} bound to DualSense slot {}", context.slot + 1, Gamepads.number(pad));
 	}
 
 	/**
@@ -439,7 +440,7 @@ public final class Couch {
 
 	/** A free pad pressed START: the new player gets their viewport straight away and picks who they are there. */
 	public static @Nullable PlayerContext beginJoin(final Minecraft minecraft, final Gamepad pad) {
-		PlayerContext guest = createGuest(minecraft);
+		PlayerContext guest = createGuest(minecraft, pad);
 		if (guest == null) {
 			return null;
 		}
@@ -471,7 +472,7 @@ public final class Couch {
 			return null;
 		}
 
-		PlayerContext guest = createGuest(minecraft);
+		PlayerContext guest = createGuest(minecraft, pad);
 		if (guest == null) {
 			return null;
 		}
@@ -516,13 +517,14 @@ public final class Couch {
 	}
 
 	/** Creates a guest's viewport and engines, without logging in yet. Must run in the resting state. */
-	private static @Nullable PlayerContext createGuest(final Minecraft minecraft) {
+	private static @Nullable PlayerContext createGuest(final Minecraft minecraft, final @Nullable Gamepad pad) {
 		if (!canAddGuest(minecraft) || current != primary()) {
 			return null;
 		}
 
-		int slot = freeSlot();
-		if (slot < 0) {
+		// A late P2 must not claim a disconnected P3's viewport or identity.
+		int slot = pad == null ? freeSlot() : Gamepads.seat(Gamepads.number(pad));
+		if (slot <= 0 || CONTEXTS.stream().anyMatch(c -> c.slot == slot)) {
 			return null;
 		}
 

@@ -3,7 +3,7 @@
 	"id": "couchcraft",
 	"version": "${version}",
 	"name": "Couchcraft",
-	"description": "True single-client split screen. Two players on one Minecraft window, one process, one world — controllers first, like the old days.",
+	"description": "True single-client split screen. Up to four players on one Minecraft window, one process, one world — controllers first, like the old days.",
 	"authors": [
 		"Zortos"
 	],
