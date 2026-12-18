@@ -77,6 +77,10 @@ public final class ProfileSelectScreen extends OptionsSubScreen implements Curso
 		for (Profile profile : Profiles.all()) {
 			PlayerContext user = Profiles.playerUsing(profile);
 			MutableComponent label = Component.literal(profile.name());
+			String linked = System.getProperty("mcvr.guest.java." + profile.id());
+			if (linked != null && linked.matches("[A-Za-z0-9_]{1,16}")) {
+				label.append(Component.literal("  · Java: " + linked).withStyle(ChatFormatting.AQUA));
+			}
 			if (user != null) {
 				label.append(Component.literal("  · P" + (user.slot + 1)).withColor(user.color() & 0xFFFFFF));
 			}

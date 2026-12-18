@@ -498,15 +498,18 @@ inline void compose_content(Canvas& c) noexcept {
   c.rounded(track_x,settings_top+slide+offset*(settings_height-thumb)/((count-settings_rows_visible)*settings_pitch),6,thumb,3,ink(0x91bb9d));
   control_label(c,settings_x,939+slide,"D-PAD / Right stick / Mouse wheel   Scroll",23,0x9cb9a7);
  }else if(page==3){
+  const bool guest_link=std::strcmp(fields[71].data(),"GUEST")==0;
   const bool local_profile=std::strcmp(fields[5].data(),"Offline profile")==0;
   const bool local_available=std::strcmp(fields[71].data(),"LOCAL")==0;
-  label(c,70,185+slide,"Accounts",64);label(c,75,270+slide,"Choose a Microsoft account or a local offline profile.",24,0x91ad9b);
-  c.rounded(70,340+slide,1000,548,28,ink(0x10221c));label(c,116,391+slide,local_profile?"OFFLINE PROFILE":"MICROSOFT ACCOUNT",24,0x8fbb9b);title(c,116,447+slide,local_profile?fields[81].data():fields[5].data(),42,750);if(signed_in&&!local_profile)player_head(c,929,389+slide,96);
+  label(c,70,185+slide,guest_link?"Guest account":"Accounts",64);label(c,75,270+slide,guest_link?"Use a separate Microsoft account that owns Minecraft Java.":"Choose a Microsoft account or a local offline profile.",24,0x91ad9b);
+  c.rounded(70,340+slide,1000,548,28,ink(0x10221c));label(c,116,391+slide,guest_link?"COUCH PROFILE":local_profile?"OFFLINE PROFILE":"MICROSOFT ACCOUNT",24,0x8fbb9b);title(c,116,447+slide,local_profile?fields[81].data():fields[5].data(),42,750);if(signed_in&&!local_profile&&!guest_link)player_head(c,929,389+slide,96);
   if(fields[3][0]){login_qr(c,747,514+slide,7);label(c,116,539+slide,"ENTER THIS CODE",24,0x8eaf9a);label(c,115,584+slide,fields[3].data(),64,0xc9f5cd);wrap(c,117,699+slide,"https://www.microsoft.com/link",600,2);}
+  else if(guest_link)wrap(c,117,547+slide,"Verifying the guest account. The host stays signed in.",850,5);
   else wrap(c,117,547+slide,local_profile
       ?"Download and play singleplayer or join servers configured for offline mode. Changing your offline username creates a different player identity."
       :"Microsoft sign-in provides your owned Java profile and access to authenticated servers. You can also create an offline profile with a username.",850,5);
-  action(c,1140,366+slide,700,local_profile?"USE MICROSOFT ACCOUNT":signed_in?"SIGN OUT":"SIGN IN WITH MICROSOFT",row==0,true);
+  if(guest_link)wrap(c,1140,366+slide,"This console remembers the link. Unlink it in Guest accounts. Online couch play is not enabled. Press Circle to cancel.",680,6);
+  else action(c,1140,366+slide,700,local_profile?"USE MICROSOFT ACCOUNT":signed_in?"SIGN OUT":"SIGN IN WITH MICROSOFT",row==0,true);
   if(local_available){
    action(c,1140,466+slide,700,fields[72][0]?"USE OFFLINE PROFILE":"CREATE OFFLINE PROFILE",row==1,false);
    action(c,1140,566+slide,700,"EDIT OFFLINE USERNAME",row==2,false);
@@ -522,8 +525,9 @@ inline void compose_content(Canvas& c) noexcept {
    wrap(c,790,351+slide,fields[108].data(),1010,2,24);
   }
   label(c,768,441+slide,std::strcmp(fields[69].data(),"DEVELOPMENT")==0?"DEVELOPMENT TEST":std::strcmp(fields[69].data(),"PENDING")==0?"COMING SOON":"JAVA EDITION",24,0x94b69f);
-  const char* actions[]={fields[6].data(),"INSTANCE SETTINGS","REPAIR DOWNLOAD","PLAY OFFLINE"};
-  int y=505;for(int i=0;i<4;i++){if(i==3&&std::strcmp(fields[71].data(),"OFFLINE")!=0)continue;action(c,760,y+slide,1080,actions[i],row==i,i==0&&std::strcmp(fields[69].data(),"PENDING")!=0);y+=100;}
+  const bool couch_accounts=std::strcmp(fields[71].data(),"COUCH")==0;
+  const char* actions[]={fields[6].data(),"INSTANCE SETTINGS","REPAIR DOWNLOAD",couch_accounts?"GUEST ACCOUNTS":"PLAY OFFLINE"};
+  int y=505;for(int i=0;i<4;i++){if(i==3&&!couch_accounts&&std::strcmp(fields[71].data(),"OFFLINE")!=0)continue;action(c,760,y+slide,1080,actions[i],row==i,i==0&&std::strcmp(fields[69].data(),"PENDING")!=0);y+=100;}
   if(y<920)wrap(c,790,y+8+slide,fields[65].data(),1000,1);
  }else if(page==16){
   constexpr int panel_end=settings_x+settings_width, panel_height=server_bottom-server_top;
@@ -926,7 +930,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
   if(page==2)settings_offset=int(settings_scroll.value(now_ms()));
 #endif
   const std::string_view server_status=page==16?fields[83].data():"";
-  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):page==12?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
+  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):page==12?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
       server_status=="SELECT"||server_status=="EULA"||server_status=="RUNNING"||server_status=="STOPPED"||server_status=="FAILED",!std::strcmp(fields[103].data(),"VANILLA"),
       !std::strcmp(fields[123].data(),"GRID"),fields[124][0]);
 #ifdef PROSPERO_TOOLKIT
