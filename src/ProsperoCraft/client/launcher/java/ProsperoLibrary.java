@@ -11,8 +11,8 @@ public final class ProsperoLibrary {
  static final int GAME_WIDTH=1920,GAME_HEIGHT=1080,LOCKED_RESOLUTION=2;
  static final int[][] RESOLUTIONS={{1280,720},{1600,900},{1920,1080},{2560,1440},{3840,2160}};
  static String resolutionLabel(int i){return RESOLUTIONS[i][0]+" x "+RESOLUTIONS[i][1];}
- static final class Instance {String id=UUID.randomUUID().toString(),name,version,loader="vanilla";int icon;boolean ready,defaultContentPending,psvr2;
- String loaderLabel(){return psvr2?"Fabric PSVR2":"fabric".equals(loader)?"Fabric":"Vanilla";}
+ static final class Instance {String id=UUID.randomUUID().toString(),name,version,loader="vanilla";int icon;boolean ready,defaultContentPending,psvr2,couch;
+ String loaderLabel(){return couch?"Fabric Couch Co-op":psvr2?"Fabric PSVR2":"fabric".equals(loader)?"Fabric":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}
  static final class Settings {int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,serverBeta=false,showIntro=true,showControls=true;}
@@ -64,7 +64,7 @@ public final class ProsperoLibrary {
   if(state==null||state.schema!=1||state.instances==null||state.settings==null||state.instances.size()>256)throw new IOException();if(state.favorites==null)state.favorites=new ArrayList<>();if(state.favorites.size()>1024)throw new IOException();
   for(var f:state.favorites)if(f==null||f.instance==null||!f.instance.matches("[a-f0-9-]{36}")||!ProsperoDestinations.valid(f.kind==null?"":f.kind,f.target)||f.name==null||f.name.length()>80)throw new IOException();
   Set<String> ids=new HashSet<>();
-  for(var i:state.instances){if(i==null||!i.id.matches("[a-f0-9-]{36}")||!ids.add(i.id)||!ProsperoVersions.valid(i.version)||i.icon<0||i.icon>=ICONS.length)throw new IOException();clean(i.name);if(i.loader==null)i.loader="vanilla";if(!Set.of("vanilla","fabric").contains(i.loader)||i.psvr2&&(!"fabric".equals(i.loader)||!VR_VERSION.equals(i.version)))throw new IOException();}
+  for(var i:state.instances){if(i==null||!i.id.matches("[a-f0-9-]{36}")||!ids.add(i.id)||!ProsperoVersions.valid(i.version)||i.icon<0||i.icon>=ICONS.length)throw new IOException();clean(i.name);if(i.loader==null)i.loader="vanilla";if(!Set.of("vanilla","fabric").contains(i.loader)||i.psvr2&&i.couch||(i.psvr2||i.couch)&&(!"fabric".equals(i.loader)||!VR_VERSION.equals(i.version)))throw new IOException();}
   if(state.serverInstances==null)state.serverInstances=new ArrayList<>();
   if(state.selectedServer==null)state.selectedServer="";
   if(state.serverInstances.size()>64)throw new IOException("Too many server instances");
@@ -152,10 +152,14 @@ public final class ProsperoLibrary {
   return add(name,version,icon,loader,false);
  }
  synchronized Instance add(String name,String version,int icon,String loader,boolean psvr2)throws Exception {
+  return add(name,version,icon,loader,psvr2,false);
+ }
+ synchronized Instance add(String name,String version,int icon,String loader,boolean psvr2,boolean couch)throws Exception {
+  if(couch&&(psvr2||!"fabric".equals(loader)||!VR_VERSION.equals(version)))throw new IOException("Couch Co-op requires Fabric "+VR_VERSION);
   if(psvr2&&(!"fabric".equals(loader)||!VR_VERSION.equals(version)))throw new IOException("Fabric PSVR2 requires Minecraft "+VR_VERSION);
   if(!Set.of("vanilla","fabric").contains(loader))throw new IOException("This loader is coming soon");
   if(state.instances.size()>=256)throw new IOException("This library is full");if(!ProsperoVersions.valid(version)||icon<0||icon>=ICONS.length)throw new IOException("Invalid instance choice");
-  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.defaultContentPending=Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
+  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.couch=couch;instance.defaultContentPending=!couch&&Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
  }
  static Path instanceDir(Path library,Instance i){return library.resolve("instances").resolve(i.id);}
  Path gameRoot(Instance i){return legacyInstances.contains(i.id)?legacy:root;}
@@ -241,7 +245,7 @@ public final class ProsperoLibrary {
    if(state.instances.size()>=256)throw new IOException("This library is full");
    String name;int n=1;var names=state.instances.stream().map(instance->instance.name).toList();
    do{String suffix=n==1?" Copy":" Copy "+n;name=original.name.substring(0,Math.min(original.name.length(),40-suffix.length())).stripTrailing()+suffix;n++;}while(names.contains(name));
-   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
+   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.couch=original.couch;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
    source=game(original).getParent();
   }
   noLink(root.resolve("instances"));noLink(source);Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);

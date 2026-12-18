@@ -436,6 +436,7 @@ public final class ClientStartup25 {
    if(!gamePreflight())throw new IllegalStateException("Original artifact preflight failed; inspect startup logs");
    stage("PS5_LAUNCH phase=PREPARE_INSTANCE");
    Path work=ProsperoLauncher.selectedWork();prepareWork(work);prepareAudio(work);
+   ProsperoLauncher.prepareCouch();
    try{console.println("PS5_CONTROLIFY_KEYBOARD "+ProsperoLauncher.prepareControlifyKeyboard());}
    catch(IOException|RuntimeException failure){console.println("PS5_CONTROLIFY_KEYBOARD SKIPPED reason="+failure.getClass().getSimpleName());}
    try{

@@ -18,6 +18,16 @@ final class ProsperoVR {
  static void finishPreload(Path game)throws java.io.IOException {
   Files.deleteIfExists(game.resolve(".psvr2-preloading"));
  }
+ static void prepareCouch(Path bundled)throws java.io.IOException {
+  if(!Files.isRegularFile(bundled))throw new java.io.IOException("Missing Couchcraft mod");
+  addMod(bundled);
+  String key="fabric.debug.disableModIds";
+  var disabled=new java.util.LinkedHashSet<>(Arrays.asList(System.getProperty(key,"").split(",")));
+  disabled.remove("");
+  disabled.addAll(Arrays.asList("controlify","prosperocraft_controlify_keyboard","vivecraft","sodium","sodium-extra","iris","vitrail","immediatelyfast"));
+  System.setProperty(key,String.join(",",disabled));
+  System.setProperty("ps5.temporaryControls","0");
+ }
  static String prepare(boolean psvr2,String version,String loader,Path game,Path bundled)throws Exception {
   if(!psvr2||!"26.3".equals(version)||!"fabric".equals(loader))
    return "OFF";
@@ -28,10 +38,7 @@ final class ProsperoVR {
     if(ProsperoDependencies.providedIds(file).contains("vivecraft"))return "EXISTING_MOD";
    }
   }
-  String path=bundled.toAbsolutePath().normalize().toString();
-  String existing=System.getProperty("fabric.addMods","");
-  if(!Arrays.asList(existing.split(Pattern.quote(File.pathSeparator))).contains(path))
-   System.setProperty("fabric.addMods",existing.isEmpty()?path:existing+File.pathSeparator+path);
+  addMod(bundled);
   // Keep the virtual gamepad mouse and its dependent keyboard mixin out of this instance.
   String key="fabric.debug.disableModIds";
   var disabled=new java.util.LinkedHashSet<>(Arrays.asList(System.getProperty(key,"").split(",")));
@@ -41,5 +48,11 @@ final class ProsperoVR {
   System.setProperty(key,String.join(",",disabled));
   System.setProperty("prosperocraft.psvr2","true");
   return "BUNDLED";
+ }
+ private static void addMod(Path bundled){
+  String path=bundled.toAbsolutePath().normalize().toString();
+  String existing=System.getProperty("fabric.addMods","");
+  if(!Arrays.asList(existing.split(Pattern.quote(File.pathSeparator))).contains(path))
+   System.setProperty("fabric.addMods",existing.isEmpty()?path:existing+File.pathSeparator+path);
  }
 }

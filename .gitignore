@@ -25,3 +25,7 @@ PSVR2-test-*/
 /PPSA73642/lossless/
 [Ll]ossless.[Dd][Ll][Ll]
 lsfg-vk.[Dd][Ll][Ll]
+
+/couchcraft/.gradle/
+/couchcraft/build/
+/couchcraft/logs/

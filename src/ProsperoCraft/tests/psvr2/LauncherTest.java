@@ -21,6 +21,12 @@ public class LauncherTest {
     var copy=library.duplicate(vr,(text,done,size)->{},()->false);
     assert copy.psvr2&&copy.icon==32&&!copy.defaultContentPending;
     try{library.add("Wrong","26.2",1,"fabric",true);throw new AssertionError();}catch(java.io.IOException expected){}
+    var couch=library.add("Together","26.3",32,"fabric",false,true);
+    assert !couch.psvr2&&!couch.defaultContentPending&&couch.loaderLabel().equals("Fabric Couch Co-op");
+    assert library.duplicate(couch,(text,done,size)->{},()->false).couch;
+    try{library.add("Wrong","26.2",1,"fabric",false,true);throw new AssertionError();}catch(java.io.IOException expected){}
+    try{library.add("Wrong","26.3",1,"fabric",true,true);throw new AssertionError();}catch(java.io.IOException expected){}
+    assert new ProsperoLibrary(root).instances().stream().filter(i->i.couch).count()==2;
     var saved=new ProsperoLibrary(root).instances();
     assert saved.stream().filter(i->i.psvr2).count()==2;
     assert saved.stream().anyMatch(i->i.name.equals("Sky")&&i.psvr2);
@@ -31,6 +37,12 @@ public class LauncherTest {
    } finally {
     try(var paths=Files.walk(root)){for(var path:paths.sorted(java.util.Comparator.reverseOrder()).toList())Files.delete(path);}
    }
+   ProsperoVR.prepareCouch(jar);
+   ProsperoVR.prepareCouch(jar);
+   assert System.getProperty("fabric.addMods").equals(jar.toString());
+   assert System.getProperty("fabric.debug.disableModIds").contains("controlify");
+   assert "0".equals(System.getProperty("ps5.temporaryControls"));
+   for(String key:new String[]{"fabric.addMods","fabric.debug.disableModIds","ps5.temporaryControls"})System.clearProperty(key);
    assert ProsperoVR.armPreload(game,false);
    assert !ProsperoVR.armPreload(game,false);
    assert ProsperoVR.armPreload(game,true);

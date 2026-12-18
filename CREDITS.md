@@ -29,3 +29,7 @@ No affiliation with or endorsement by Sony, Mojang, Microsoft or the upstream pr
 ## Stereo frame generation
 
 The [MCVR frame generation backend](lsfg/README.md) adapts [PS5SX2](https://github.com/Swordpdf/PS5SX2/tree/6ca7271e90ae0b7907d602fdd2543ba1796edfb6/ps5/coreorbis/orbis-shims/lsfg) by Swordpdf, based on the Eden Emulator Project and lsfg-vk. Copyright © 2026 swordpdf and Eden Emulator Project, © 2025 lsfg-vk. The adapted code is GPL-3.0-or-later. Lossless Scaling and its shaders are supplied separately by their owner.
+
+## Couchcraft
+
+The optional TV co-op mode adapts [Couchcraft by Zortos](https://github.com/zortos293/Couchcraft/tree/4daf9d24d172f4c3e7e0223c2812672a1dbabff2) under the [MIT license](notices/Couchcraft-MIT.txt). MCVR limits play to two seats, binds PS5 user slots to DualSense controllers and defaults to a left/right split.
