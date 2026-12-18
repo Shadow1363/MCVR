@@ -20,6 +20,7 @@ import org.vivecraft.client.network.ClientNetworking;
 import org.vivecraft.client.utils.ClientUtils;
 import org.vivecraft.client_vr.ClientDataHolderVR;
 import org.vivecraft.client_vr.VRState;
+import org.vivecraft.client_vr.provider.psvr2.HybridTV;
 import org.vivecraft.client_vr.gameplay.screenhandlers.GuiHandler;
 
 @Mixin(ClientPacketListener.class)
@@ -36,6 +37,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void vivecraft$init(CallbackInfo ci) {
+        if (HybridTV.guest()) return;
         if (ClientNetworking.NEEDS_RESET) {
             ClientNetworking.resetServerSettings();
             ClientNetworking.resetOnceServerSettings();
@@ -55,6 +57,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
 
     @Unique
     private void vivecraft$resetServerState() {
+        if (HybridTV.guest()) return;
         // clear old data
         ClientNetworking.resetServerSettings();
 
@@ -72,6 +75,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
 
     @Inject(method = "close", at = @At("TAIL"))
     private void vivecraft$cleanup(CallbackInfo ci) {
+        if (HybridTV.guest()) return;
         ClientNetworking.resetServerSettings();
         ClientNetworking.resetOnceServerSettings();
         ClientNetworking.NEEDS_RESET = true;

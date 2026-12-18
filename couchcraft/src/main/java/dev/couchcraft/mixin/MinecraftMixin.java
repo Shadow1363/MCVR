@@ -8,6 +8,7 @@ import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuSurface;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.couchcraft.context.Couch;
+import dev.couchcraft.context.Hybrid;
 import dev.couchcraft.context.PlayerContext;
 import dev.couchcraft.dev.DevHarness;
 import dev.couchcraft.mixin.access.MinecraftAccessor;
@@ -144,7 +145,7 @@ public abstract class MinecraftMixin {
 		final GameRenderer instance, final DeltaTracker deltaTracker, final boolean advanceGameTime, final Operation<Void> original
 	) {
 		Couch.asPrimary(() -> original.call(instance, deltaTracker, advanceGameTime));
-		if (!Couch.isSplit()) {
+		if (Hybrid.ENABLED || !Couch.isSplit()) {
 			return;
 		}
 
@@ -166,7 +167,7 @@ public abstract class MinecraftMixin {
 	@WrapOperation(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V"))
 	private void couchcraft$renderEveryPlayer(final GameRenderer instance, final Operation<Void> original) {
 		Couch.asPrimary(() -> original.call(instance));
-		if (Couch.isSplit()) {
+		if (!Hybrid.ENABLED && Couch.isSplit()) {
 			Couch.forEachGuest(() -> original.call(Minecraft.getInstance().gameRenderer));
 			Compositor.composite(Couch.contexts(), this.window.getWidth(), this.window.getHeight());
 		}
@@ -184,7 +185,7 @@ public abstract class MinecraftMixin {
 	private void couchcraft$presentComposite(
 		final GpuSurface instance, final CommandEncoder encoder, final GpuTextureView texture, final Operation<Void> original
 	) {
-		GpuTextureView composite = Couch.isSplit() ? Compositor.view() : null;
+		GpuTextureView composite = !Hybrid.ENABLED && Couch.isSplit() ? Compositor.view() : null;
 		original.call(instance, encoder, composite != null ? composite : texture);
 	}
 
@@ -194,7 +195,9 @@ public abstract class MinecraftMixin {
 		if (Couch.isSplit()) {
 			for (PlayerContext context : Couch.contexts()) {
 				if (!context.primary) {
-					original.call(context.levelRenderer);
+					try (var ignored = Couch.enter(context)) {
+						original.call(context.levelRenderer);
+					}
 				}
 			}
 		}

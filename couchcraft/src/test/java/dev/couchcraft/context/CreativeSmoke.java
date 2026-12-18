@@ -19,6 +19,27 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Class.forName("net.minecraft.client.Minecraft",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, loader);
+            if (Hybrid.ENABLED) {
+                if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vivecraft"))
+                    throw new AssertionError("missing Vivecraft");
+                for (String name : java.util.List.of("renderer.GameRenderer", "renderer.LevelRenderer", "gui.Gui",
+                        "player.LocalPlayer", "player.KeyboardInput", "MouseHandler", "KeyboardHandler"))
+                    Class.forName("net.minecraft.client." + name, false, loader);
+                Class.forName("com.mojang.blaze3d.platform.Window", false, loader);
+                Hybrid.initialize();
+                var bridge = Class.forName("org.vivecraft.client_vr.provider.psvr2.HybridTV");
+                var state = Class.forName("org.vivecraft.client_vr.VRState");
+                var running = state.getField("VR_RUNNING");
+                running.setBoolean(null, true);
+                Hybrid.select(true);
+                if (running.getBoolean(null) || !Boolean.TRUE.equals(bridge.getMethod("guest").invoke(null)))
+                    throw new AssertionError("guest still in VR");
+                Hybrid.select(false);
+                if (!running.getBoolean(null) || Boolean.TRUE.equals(bridge.getMethod("guest").invoke(null)))
+                    throw new AssertionError("headset state lost");
+                running.setBoolean(null, false);
+                System.out.println("PASS hybrid renderer mixins and headset state restoration");
+            }
             if (PadMath.direction(0.05f,0f)!=0 || PadMath.direction(0.3f,1f)!=0
                     || PadMath.direction(-0.7f,0.7f)!=-1 || PadMath.direction(1f,0.7f)!=1
                     || !PadMath.crouch(false,true,true,true) || !PadMath.crouch(true,true,false,false)

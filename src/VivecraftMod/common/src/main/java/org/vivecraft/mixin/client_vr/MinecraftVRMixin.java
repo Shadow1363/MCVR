@@ -68,6 +68,7 @@ import org.vivecraft.client.utils.UpdateChecker;
 import org.vivecraft.client_vr.ClientDataHolderVR;
 import org.vivecraft.client_vr.MethodHolder;
 import org.vivecraft.client_vr.VRState;
+import org.vivecraft.client_vr.provider.psvr2.HybridTV;
 import org.vivecraft.client_vr.provider.psvr2.PSVR2;
 import org.vivecraft.client_vr.extensions.GameRendererExtension;
 import org.vivecraft.client_vr.extensions.MinecraftExtension;
@@ -271,6 +272,9 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
     private boolean vivecraft$skippedTV;
 
     @Unique
+    private GpuTextureView vivecraft$guestTV;
+
+    @Unique
     private static PSVR2 vivecraft$psvr2Timing() {
         return VRState.VR_RUNNING && ClientDataHolderVR.getInstance().vr instanceof PSVR2 ps && ps.isActive()
             ? ps : null;
@@ -317,6 +321,7 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
     @Inject(method = "renderFrame", at = @At("HEAD"))
     private void vivecraft$backupPoll(CallbackInfo ci) {
         this.vivecraft$skippedTV = false;
+        this.vivecraft$guestTV = null;
         if (VRState.VR_RUNNING) {
             // do a backup polling, in case the frame is not rendered through runTick
             this.vivecraft$poll();
@@ -419,6 +424,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
                 ps.startGpuTiming();
             VRPassHelper.renderAndSubmit(renderLevel, this.deltaTracker);
             if (this.vivecraft$skippedTV) RenderPassManager.setGUIRenderPass();
+            else if (Boolean.getBoolean("mcvr.hybrid")) {
+                RenderPassManager.setGUIRenderPass();
+                this.vivecraft$guestTV = HybridTV.render(this.deltaTracker, renderLevel);
+            }
         }
     }
 
@@ -427,6 +436,11 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
         GpuSurface instance, CommandEncoder commandEncoder, GpuTextureView textureView, Operation<Void> original)
     {
         if (VRState.VR_RUNNING) {
+            if (this.vivecraft$guestTV != null) {
+                original.call(instance, commandEncoder, this.vivecraft$guestTV);
+                this.vivecraft$guestTV = null;
+                return;
+            }
             long mirrorStart = System.nanoTime();
             Profiler.get().popPush("vrMirror");
             RenderPassManager.setMirrorRenderPass();
@@ -617,6 +631,7 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void vivecraft$vrTick(CallbackInfo ci) {
+        if (HybridTV.guest()) return;
         ClientDataHolderVR dataHolder = ClientDataHolderVR.getInstance();
         dataHolder.tickCounter++;
 

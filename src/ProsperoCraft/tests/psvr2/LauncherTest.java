@@ -30,6 +30,11 @@ public class LauncherTest {
     var saved=new ProsperoLibrary(root).instances();
     assert saved.stream().filter(i->i.psvr2).count()==2;
     assert saved.stream().anyMatch(i->i.name.equals("Sky")&&i.psvr2);
+    var hybrid=library.add("Hybrid","26.3",32,"fabric",false,true,true);
+    assert hybrid.hybrid&&hybrid.couch&&!hybrid.psvr2&&!hybrid.defaultContentPending;
+    assert hybrid.loaderLabel().equals("Fabric Hybrid VR + TV");
+    assert library.duplicate(hybrid,(text,done,size)->{},()->false).hybrid;
+    assert new ProsperoLibrary(root).instances().stream().filter(i->i.hybrid).count()==2;
     Path file=root.resolve("library.json");
     Files.writeString(file,Files.readString(file).replaceFirst("\"vrProfilesRevision\" *: *1","\"vrProfilesRevision\":0"));
     var old=new ProsperoLibrary(root).instances().stream().filter(i->i.name.equals("psvr2")).findFirst().orElseThrow();
@@ -42,6 +47,12 @@ public class LauncherTest {
    assert System.getProperty("fabric.addMods").equals(jar.toString());
    assert System.getProperty("fabric.debug.disableModIds").contains("controlify");
    assert "0".equals(System.getProperty("ps5.temporaryControls"));
+   assert System.getProperty("fabric.debug.disableModIds").contains("vivecraft");
+   ProsperoVR.prepareCouch(jar,true);
+   assert Boolean.getBoolean("mcvr.hybrid");
+   assert !System.getProperty("fabric.debug.disableModIds").contains("vivecraft");
+   assert System.getProperty("fabric.debug.disableModIds").contains("sodium");
+   System.clearProperty("mcvr.hybrid");
    for(String key:new String[]{"fabric.addMods","fabric.debug.disableModIds","ps5.temporaryControls"})System.clearProperty(key);
    assert ProsperoVR.armPreload(game,false);
    assert !ProsperoVR.armPreload(game,false);

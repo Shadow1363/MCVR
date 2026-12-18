@@ -18,13 +18,18 @@ final class ProsperoVR {
  static void finishPreload(Path game)throws java.io.IOException {
   Files.deleteIfExists(game.resolve(".psvr2-preloading"));
  }
- static void prepareCouch(Path bundled)throws java.io.IOException {
+ static void prepareCouch(Path bundled)throws java.io.IOException {prepareCouch(bundled,false);}
+ static void prepareCouch(Path bundled,boolean hybrid)throws java.io.IOException {
   if(!Files.isRegularFile(bundled))throw new java.io.IOException("Missing Couchcraft mod");
   addMod(bundled);
   String key="fabric.debug.disableModIds";
   var disabled=new java.util.LinkedHashSet<>(Arrays.asList(System.getProperty(key,"").split(",")));
   disabled.remove("");
   disabled.addAll(Arrays.asList("controlify","prosperocraft_controlify_keyboard","vivecraft","sodium","sodium-extra","iris","vitrail","immediatelyfast"));
+  if(hybrid){
+   disabled.remove("vivecraft");
+   System.setProperty("mcvr.hybrid","true");
+  }
   System.setProperty(key,String.join(",",disabled));
   System.setProperty("ps5.temporaryControls","0");
  }
