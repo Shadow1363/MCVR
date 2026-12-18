@@ -1,10 +1,12 @@
-# Hybrid VR + TV · Test 50
+# Hybrid VR + TV · Test 51
 
 This experimental loader runs two players in a shared local Minecraft 26.3 world. P1 uses PS VR2 and Sense controllers. P2 uses a DualSense and the whole TV. The players share a JVM and audio. The existing Fabric PSVR2 and Fabric Couch Co-op instances keep their own modes.
 
 ## TV output with the headset worn
 
-Test 50 requests a separate TV output before entering VR mode. Ghost-VR normally enables the headset mirror at this stage. Hybrid leaves TV presentation to Minecraft, which supplies the headset preview until P2 joins. The regular PS VR2 loader retains its normal hardware mirror.
+Test 50 skipped the hardware mirror during startup and the console rejected VR mode at S19 with `0x80290019`. Test 51 preserves the usual mirror setup until the first successful stereo submission. Hybrid then asks the headset runtime to release the TV. The regular PS VR2 loader keeps the mirror enabled.
+
+Check `/psvr2.log` for `mirror.enable 0`, `video.enable 0`, `video.scanout 0`, `output.firstStereo 1` and `mirror.disable 0` in order. A nonzero disable result means the runtime refused the switch. The game leaves the mirror state intact for shutdown and avoids retrying on every frame.
 
 Keep the headset on during the join. Verify that the TV shows the profile picker, then P2’s world. Have P1 turn their head while P2 stands still and check that only P1’s view moves. The entry `output.hybridTV 1` in `/psvr2.log` records the requested route. It cannot confirm the physical TV image.
 

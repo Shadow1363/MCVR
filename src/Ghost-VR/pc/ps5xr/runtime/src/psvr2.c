@@ -2129,11 +2129,14 @@ static void mirror_apply(void)
         void *param[2] = {H.mirror_work, H.mirror_disp};
         int r2 = sceHmd2ReprojectionEnableMirroring(param);
         XRLOG("psvr2: TV mirror on: option 0x%08x enable 0x%08x", r1, r2);
+        pc_vr_note("mirror.enable", r2);
         H.mirror_on = r2 == 0;
     } else {
         int r = sceHmd2ReprojectionDisableMirroring();
         XRLOG("psvr2: TV mirror off: 0x%08x", r);
-        H.mirror_on = 0;
+        pc_vr_note("mirror.disable", r);
+        // If refused during VR, keep the real state so shutdown can retry.
+        if (r == 0) H.mirror_on = 0;
     }
 }
 
