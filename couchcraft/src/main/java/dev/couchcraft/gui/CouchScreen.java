@@ -116,7 +116,7 @@ public final class CouchScreen extends OptionsSubScreen {
 
 	private static Component playerLabel(final PlayerContext context) {
 		MutableComponent label = Component.literal("P" + (context.slot + 1)).withColor(context.color() & 0xFFFFFF).withStyle(ChatFormatting.BOLD);
-		if (!context.primary && context.profile == null) {
+		if (!context.primary && context.profile == null && context.online == null) {
 			return label.append(text("couchcraft.screen.choosing", "  choosing a profile…").withStyle(ChatFormatting.GRAY));
 		}
 

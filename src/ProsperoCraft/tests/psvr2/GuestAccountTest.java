@@ -6,7 +6,7 @@ public class GuestAccountTest {
  static final String HOST="0".repeat(32), FIRST="1".repeat(32);
  static final class Fake implements ProsperoAuth.Transport, ProsperoAuth.Clock {
   int devices,refreshes; boolean block,owns=true;
-  public long millis(){return 1000;}
+  public long millis(){return System.currentTimeMillis();}
   public void sleep(long ms)throws InterruptedException{if(block)Thread.sleep(15000);}
   public ProsperoAuth.Reply send(ProsperoAuth.Endpoint ep,String method,String type,String body,String bearer){
    String json=switch(ep){
@@ -59,6 +59,13 @@ public class GuestAccountTest {
    assert app.tick(0x4000)[85].startsWith("Verify");
    app.tick(0x4000);waitFor(app,false);
    assert fake.refreshes==1;
+   app.tick(0x4000);
+   for(int i=0;i<5;i++)app.tick(0x40);
+   app.tick(0x4000);
+   var enabled=waitFor(app,false);
+   assert enabled[2].contains("P2 online enabled"):enabled[2];
+   assert fake.refreshes==2;
+   assert ProsperoLauncher.takeCouchUser()==null;
    Files.writeString(config,profiles.replace("GuestOne","Renamed"));
    var manager=new ProsperoGuestAccounts(lib,instance);
    assert manager.actions().getFirst().label().contains("Renamed / VerifiedOne");

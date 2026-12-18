@@ -7,7 +7,9 @@ final class ProsperoGuestAccounts {
  static final String DISPLAY="mcvr.guest.java.";
  static final class Problem extends Exception { Problem(String text){super(text);} }
  record Guest(UUID id,String name){}
- record Action(Guest guest,String label,boolean remove){}
+ record Action(Guest guest,String label,boolean remove,boolean online){
+  Action(Guest guest,String label,boolean remove){this(guest,label,remove,false);}
+ }
  private static final class Link {
   String javaId,name,refresh;
   Link(String id,String user,String credential){javaId=id;name=user;refresh=credential;}
@@ -52,6 +54,10 @@ final class ProsperoGuestAccounts {
   for(var pair:links.entrySet()){
    var guest=profiles.getOrDefault(pair.getKey(),new Guest(pair.getKey(),"Deleted profile"));
    result.add(new Action(guest,"Unlink "+guest.name()+" / "+pair.getValue().name,true));
+  }
+  for(var guest:profiles.values()){
+   var link=links.get(guest.id());
+   if(link!=null)result.add(new Action(guest,"Enable P2 online - "+link.name,false,true));
   }
   return List.copyOf(result);
  }

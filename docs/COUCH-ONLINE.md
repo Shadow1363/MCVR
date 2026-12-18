@@ -1,6 +1,18 @@
-# Online couch co-op feasibility
+# Online couch co-op
 
-The four-player TV build shares one Minecraft process. It has one active host account and an integrated server. Test 43 adds saved guest account links for a future online mode. The guest connector opens local memory connections. The local player UUID is a save key and the skin lookup is cosmetic. Neither authenticates a remote player.
+## Test 44 · v0.69 two-player trial
+
+Use a private Java 26.3 server with online mode enabled, two accounts with Java Edition and multiplayer access, and two DualSense controllers. Allow both players on the server. Leave server resource packs off.
+
+1. Sign in as the host and open **Fabric Couch Co-op → Guest Accounts**. See Test 43 below for first-time linking.
+2. Scroll past the unlink rows to **Enable P2 online** for the second Java name. Wait for confirmation and launch this instance.
+3. Have P1 join through Multiplayer. Once P1 has spawned, press **Options** on P2. Check the join hint for the selected Java name.
+4. Check both names and distinct UUIDs on the server. Test independent movement, items and signed chat. Hold **Create + Options** on P2 for about two seconds. Verify P1 stays connected.
+5. Repeat with P2 omitted from the server allowlist. Check that only P2 is rejected. Try leaving as P1 during P2 login. Recheck four-player local play and saved inventories.
+
+Enable P2 again in the launcher before each attempt. Only the display name goes into the join hint. A one-use handoff supplies the client session in memory. Use trusted mods only, as client mods run in the same JVM. P2 connects to P1’s resolved endpoint with a separate authenticated Minecraft connection. Remote play uses the server’s player data. Singleplayer continues to use saved local profiles.
+
+Realms, server transfers, server pack requests, remote P3 and P4, and automatic reconnect are outside this test. Local checks cover simulated authorization, the client mixins and permission checks. Two real logins, chat, controller behavior and independent disconnects need PS5 validation.
 
 ## Test 43 · v0.68 guest accounts
 
@@ -12,15 +24,8 @@ The four-player TV build shares one Minecraft process. It has one active host ac
 
 Up to three distinct guest accounts are remembered per instance. Credentials stay in a separate encrypted launcher store. Its key is stored on the same filesystem, so protect the library and its backups. Anyone with access to the console can use the launcher. Copying a game instance does not copy its account links. Unlinking removes the local sign-in and does not revoke Microsoft permissions elsewhere.
 
-Local tests use simulated Microsoft, Xbox and Minecraft responses. Test 43 needs a real console sign-in. No remote guest connections are enabled yet.
+## Later tests
 
-## Next experiment · authenticated multiplayer
-
-Use a private Java server with normal account authentication, matching the client version. Start with two separately entitled accounts. Keep singleplayer guest saves untouched.
-
-1. Recheck linked Java IDs and ownership before every online join. Reject duplicate active accounts, including the current host.
-2. Give each player their own authenticated user, profile keys, chat state and connection lifecycle. Check each account’s multiplayer permissions. Route asynchronous login callbacks to the correct player even if another viewport is active.
-3. Have the host choose the server and each guest explicitly join. Verify distinct names and UUIDs on the server, independent movement and chat, then disconnect P2 and verify P1 stays connected. Check that expired sign-ins never fall back to the host account.
-4. Expand to three and four players. Measure CPU time, heap, renderer memory and network use. Exercise server transfers, respawns, resource packs and reconnects.
+Expand to three and four authenticated players after the two-player trial. Measure CPU time, heap, renderer memory and network use. Exercise respawns, resource packs, transfers and reconnects.
 
 A Bedwars server also needs compatible versions and rules allowing the client. Use its own party and team controls. Split screen shares information between players, which can affect fair play. Do not assume public server approval.

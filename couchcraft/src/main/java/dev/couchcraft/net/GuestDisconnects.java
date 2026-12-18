@@ -27,7 +27,14 @@ public final class GuestDisconnects {
 		PlayerContext guest = Couch.byConnection(connection);
 		if (guest != null) {
 			LOGGER.info("[Couchcraft] {} disconnected: {}", guest.name, details.reason().getString());
-			Couch.requestRemove(guest);
+			var mc = net.minecraft.client.Minecraft.getInstance();
+			mc.execute(() -> {
+				Couch.requestRemove(guest);
+				if (guest.online != null) Couch.asPrimary(() -> {
+					if (mc.player != null) mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+						"P2 disconnected: " + details.reason().getString()));
+				});
+			});
 		}
 
 		return true;

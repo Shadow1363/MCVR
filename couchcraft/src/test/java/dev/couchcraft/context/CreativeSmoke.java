@@ -1,6 +1,7 @@
 package dev.couchcraft.context;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import net.minecraft.SharedConstants;
+import dev.couchcraft.net.OnlineGuest;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.core.HolderLookup;
@@ -13,6 +14,20 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
         try {
             SharedConstants.tryDetectVersion();
             Bootstrap.bootStrap();
+            var loader = CreativeSmoke.class.getClassLoader();
+            Class.forName("net.minecraft.client.Minecraft",false,loader);
+            Class.forName("net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl",false,loader);
+            var listener = Class.forName("net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl",false,loader);
+            if (!OnlineGuest.Login.class.isAssignableFrom(listener)) throw new AssertionError("missing guest login binding");
+            var p1 = java.util.UUID.randomUUID();
+            var p2 = java.util.UUID.randomUUID();
+            if (!OnlineGuest.allowed(true,false,false,p1,p2,p2)
+                    || OnlineGuest.allowed(false,false,false,p1,p2,p2)
+                    || OnlineGuest.allowed(true,true,false,p1,p2,p2)
+                    || OnlineGuest.allowed(true,false,true,p1,p2,p2)
+                    || OnlineGuest.allowed(true,false,false,p1,p1,p1)
+                    || OnlineGuest.allowed(true,false,false,p1,p2,p1)) throw new AssertionError("online gate");
+            System.out.println("PASS guest login mixins, multiplayer permissions and account isolation checks");
             var lookup = VanillaRegistries.createWorldLookup();
             // No world data packs in the headless harness. Use empty tags and omit
             // the optional instrument registry, which needs the bound goat horn tag.

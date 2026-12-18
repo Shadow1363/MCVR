@@ -17,6 +17,14 @@ public abstract class ClientCommonPacketListenerImplMixin {
 	@Final
 	protected Connection connection;
 
+	@Inject(method = {"handleTransfer", "handleResourcePackPush"}, at = @At("HEAD"), cancellable = true)
+	private void couchcraft$singleServer(CallbackInfo ci) {
+		if (dev.couchcraft.context.Couch.isGuestConnection(connection) && !connection.isMemoryConnection()) {
+			ci.cancel();
+			connection.disconnect(net.minecraft.network.chat.Component.literal("P2 transfers and server packs are unavailable"));
+		}
+	}
+
 	@Inject(method = "onDisconnect", at = @At("HEAD"), cancellable = true)
 	private void couchcraft$guestOnly(final DisconnectionDetails details, final CallbackInfo ci) {
 		if (GuestDisconnects.handle(this.connection, details)) {

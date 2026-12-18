@@ -12,6 +12,8 @@ import net.minecraft.client.server.IntegratedServer;
 import dev.couchcraft.input.Gamepad;
 import dev.couchcraft.input.Gamepads;
 import dev.couchcraft.net.GuestConnector;
+import dev.couchcraft.net.OnlineGuest;
+import java.util.concurrent.CompletableFuture;
 import dev.couchcraft.render.Compositor;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,8 +45,8 @@ public final class Couch {
 	private static final Logger LOGGER = LogUtils.getLogger();
 
 	private static final List<PlayerContext> CONTEXTS = new ArrayList<>();
-	private static final Map<Connection, PlayerContext> BY_CONNECTION = new IdentityHashMap<>();
-	private static final Set<Connection> GUEST_CONNECTIONS = Collections.newSetFromMap(new WeakHashMap<>());
+	private static final Map<Connection, PlayerContext> BY_CONNECTION = Collections.synchronizedMap(new IdentityHashMap<>());
+	private static final Set<Connection> GUEST_CONNECTIONS = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 	/** Lower-case names of guests that are, or may still be, logged in. Read from the server thread. */
 	private static final Map<String, UUID> GUEST_IDS = new ConcurrentHashMap<>();
 	private static final List<PlayerContext> PENDING_REMOVALS = new ArrayList<>();
@@ -88,6 +90,7 @@ public final class Couch {
 		processPendingJoins(minecraft);
 		DevHarness.frame(minecraft);
 		Gamepads.poll();
+		finishOnline(minecraft);
 		handleControllerJoins(minecraft);
 		handleKeyboardShortcuts(minecraft);
 		handleAutoGuests(minecraft);
@@ -122,11 +125,71 @@ public final class Couch {
 				PlayerContext guest = padlessGuest(seat);
 				if (guest != null) {
 					attachPad(guest, pad);
+				} else if (seat == 1 && pad.pressed(Gamepad.START) && onlineAvailable(minecraft)) {
+					beginOnline(minecraft, pad);
 				} else if (pad.pressed(Gamepad.START) && minecraft.level != null && minecraft.player != null
 						&& canAddGuest(minecraft)) {
 					beginJoin(minecraft, pad);
 				}
 			}
+		}
+	}
+
+	private record Attempt(Connection host, Gamepad pad, CompletableFuture<OnlineGuest> result) {}
+	private static Attempt pendingOnline;
+
+	public static boolean onlineAvailable(Minecraft mc) {
+		return pendingOnline == null && !isSplit() && !mc.hasSingleplayerServer() && mc.level != null
+			&& mc.player != null && mc.getConnection() != null && mc.getCurrentServer() != null
+			&& !mc.getCurrentServer().isRealm() && System.getProperty("mcvr.online.guest") != null;
+	}
+
+	private static void beginOnline(Minecraft mc, Gamepad pad) {
+		try {
+			Connection host = mc.getConnection().getConnection();
+			pendingOnline = new Attempt(host, pad, OnlineGuest.prepare(mc, host));
+			mc.player.sendOverlayMessage(Component.literal("Checking P2 multiplayer access..."));
+			LOGGER.info("[Couchcraft] P2 online requested");
+		} catch (Exception failure) {
+			onlineFailure(mc, failure);
+		}
+	}
+
+	private static void onlineFailure(Minecraft mc, Throwable failure) {
+		LOGGER.warn("[Couchcraft] P2 online failed ({})", failure.getClass().getSimpleName());
+		if (mc.player != null) mc.player.sendSystemMessage(Component.literal("P2 could not join. Check multiplayer access and enable P2 again in the launcher."));
+	}
+
+	private static void finishOnline(Minecraft mc) {
+		var attempt = pendingOnline;
+		if (attempt == null || !attempt.result.isDone()) return;
+		pendingOnline = null;
+		OnlineGuest online = null;
+		PlayerContext guest = null;
+		try {
+			online = attempt.result.join();
+			Gamepad pad = attempt.pad;
+			if (!attempt.host.isConnected() || mc.getConnection() == null || mc.getConnection().getConnection() != attempt.host
+					|| !online.connection.isConnected() || !pad.isConnected() || pad.owner() != null
+					|| Gamepads.seat(Gamepads.number(pad)) != 1) throw new IllegalStateException();
+			guest = createGuest(mc, pad, true);
+			if (guest == null) throw new IllegalStateException();
+			guest.online = online;
+			guest.name = online.user.getName();
+			guest.profileId = online.user.getProfileId();
+			guest.connection = online.connection;
+			BY_CONNECTION.put(guest.connection, guest);
+			GUEST_CONNECTIONS.add(guest.connection);
+			attachPad(guest, pad);
+			try (Scope ignored = enter(guest)) {
+				guest.gui.setScreen(new GenericMessageScreen(Component.literal("Joining as " + guest.name)));
+				online.login(mc);
+			}
+			LOGGER.info("[Couchcraft] P2 online login started");
+		} catch (RuntimeException failure) {
+			if (guest != null) requestRemove(guest);
+			else if (online != null) online.close();
+			onlineFailure(mc, failure.getCause() == null ? failure : failure.getCause());
 		}
 	}
 
@@ -494,7 +557,7 @@ public final class Couch {
 	}
 
 	private static final List<PendingJoin> PENDING_JOINS = new ArrayList<>();
-	private static final Map<PlayerContext, Profile> PENDING_CONNECTS = new IdentityHashMap<>();
+	private static final Map<PlayerContext, Profile> PENDING_CONNECTS = Collections.synchronizedMap(new IdentityHashMap<>());
 
 	private static void processPendingJoins(final Minecraft minecraft) {
 		if (!PENDING_CONNECTS.isEmpty()) {
@@ -518,7 +581,13 @@ public final class Couch {
 
 	/** Creates a guest's viewport and engines, without logging in yet. Must run in the resting state. */
 	private static @Nullable PlayerContext createGuest(final Minecraft minecraft, final @Nullable Gamepad pad) {
-		if (!canAddGuest(minecraft) || current != primary()) {
+		return createGuest(minecraft, pad, false);
+	}
+
+	private static @Nullable PlayerContext createGuest(Minecraft minecraft, @Nullable Gamepad pad, boolean remote) {
+		boolean allowed = remote ? ready() && !isSplit() && !minecraft.hasSingleplayerServer()
+			&& minecraft.level != null && minecraft.player != null : canAddGuest(minecraft);
+		if (!allowed || current != primary()) {
 			return null;
 		}
 
@@ -601,7 +670,15 @@ public final class Couch {
 		}
 	}
 
+	public static void cancelOnlineJoin(final Minecraft minecraft) {
+		if (pendingOnline != null) {
+			pendingOnline.result.thenAccept(online -> minecraft.execute(online::close));
+			pendingOnline = null;
+		}
+	}
+
 	public static void removeAllGuests(final Minecraft minecraft) {
+		cancelOnlineJoin(minecraft);
 		dev.couchcraft.skin.CouchSkins.reset();
 		for (PlayerContext context : List.copyOf(CONTEXTS)) {
 			if (!context.primary) {
@@ -647,7 +724,9 @@ public final class Couch {
 
 		CONTEXTS.remove(context);
 		dev.couchcraft.skin.CouchSkins.forget(context.profileId);
-		if (context.connection != null) {
+		if (context.online != null) {
+			context.online.close();
+		} else if (context.connection != null) {
 			GUEST_IDS.remove(context.name.toLowerCase(Locale.ROOT));
 		}
 		if (context.pad != null) {

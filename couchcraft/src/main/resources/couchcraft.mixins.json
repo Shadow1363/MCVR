@@ -17,6 +17,7 @@
 		"IntegratedServerMixin",
 		"LevelExtractorMixin",
 		"MinecraftMixin",
+		"OnlineMinecraftMixin",
 		"MouseHandlerMixin",
 		"PauseScreenMixin",
 		"PacketProcessorMixin",

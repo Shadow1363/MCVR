@@ -10,6 +10,34 @@ public final class ProsperoLauncher {
  private List<ProsperoGuestAccounts.Action> guestChoices=List.of();
  private ProsperoGuestAccounts.Action pendingGuest;
  private String guestLogin="";
+ private ProsperoAuth.Session onlineGuest,onlineHost;
+ private String onlineInstance;
+ private UUID onlineProfile;
+
+ private void disarmGuest(){
+  onlineGuest=null;onlineHost=null;onlineInstance=null;onlineProfile=null;
+ }
+
+ private boolean onlineReady(){
+  long now=System.currentTimeMillis();
+  return onlineGuest!=null&&session!=null&&session==onlineHost&&!localProfileSelected()
+   &&detail!=null&&detail.couch&&detail.id.equals(onlineInstance)&&onlineGuest.valid(now)
+   &&session.valid(now)&&!onlineGuest.id.equalsIgnoreCase(session.id);
+ }
+
+ // Only the explicitly enabled guest is handed to the in-process Fabric client.
+ // Keep guest credentials out of JVM arguments, properties and the guest save.
+ public static synchronized Object takeCouchUser()throws Exception{
+  Class<?> caller=StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
+  if(!caller.getName().equals("dev.couchcraft.net.OnlineGuest")||current==null||!current.onlineReady())return null;
+  var guest=current.onlineGuest;
+  current.disarmGuest();
+  String id=guest.id;
+  UUID uuid=UUID.fromString(id.substring(0,8)+"-"+id.substring(8,12)+"-"+id.substring(12,16)+"-"+id.substring(16,20)+"-"+id.substring(20));
+  Class<?> type=Class.forName("net.minecraft.client.User",true,caller.getClassLoader());
+  return type.getConstructor(String.class,UUID.class,String.class,Optional.class,Optional.class)
+   .newInstance(guest.name,uuid,guest.accessToken(),Optional.empty(),Optional.empty());
+ }
 
  private void guestAccounts()throws Exception{
   var manager=new ProsperoGuestAccounts(library,detail);
@@ -33,6 +61,7 @@ public final class ProsperoLauncher {
    pendingGuest=null;
    if(index==1&&target!=null){
     new ProsperoGuestAccounts(library,detail).unlink(target.guest().id());
+    if(target.guest().id().equals(onlineProfile))disarmGuest();
     message="Guest unlinked on this console. Local saves are unchanged.";
    }
    return;
@@ -48,6 +77,13 @@ public final class ProsperoLauncher {
   var instance=detail;
   var manager=new ProsperoGuestAccounts(library,instance);
   manager.checkCapacity(guest.id());
+  if(action.online()){
+   disarmGuest();
+   if(session==null||localProfileSelected()||!session.valid(System.currentTimeMillis())){
+    message="Sign in with the host Microsoft account first.";return;
+   }
+   if(!manager.linked(guest.id())){message="Link this guest first.";return;}
+  }
   guestLogin=guest.name();
   page=3;row=0;
   message=manager.linked(guest.id())?"Checking saved Microsoft account...":"Connecting to Microsoft...";
@@ -58,6 +94,10 @@ public final class ProsperoLauncher {
      if(cancelled(attempt))return;
      manager.save(guest.id(),session==null?"":session.id,verified,auth.refreshCredential(verified));
      message=guest.name()+" linked to "+verified.name+". Local worlds and inventory are unchanged.";
+     if(action.online()){
+      onlineGuest=verified;onlineHost=session;onlineInstance=instance.id;onlineProfile=guest.id();
+      message="P2 online enabled for "+verified.name+". Join a Java server, then press Options on P2.";
+     }
      feedback("success");
     }
    }finally{
@@ -455,6 +495,8 @@ public final class ProsperoLauncher {
  }
  static void prepareCouch()throws java.io.IOException{
   if(!current.detail.couch)return;
+  if(current.onlineReady())System.setProperty("mcvr.online.guest",current.onlineGuest.name);
+  else current.disarmGuest();
   ProsperoVR.prepareCouch(Path.of("/app0/assets/java25/ports/couchcraft-mcvr.jar"));
   try{
    new ProsperoGuestAccounts(current.library,current.detail).publishNames(current.session==null?"":current.session.id);
@@ -555,7 +597,7 @@ public final class ProsperoLauncher {
    message="Microsoft account selected.";return;
   }
   if(session==null){signIn();return;}
-  cancel();session=null;avatar="";accounts.clear();message="Signed out. Saved account removed from this console.";
+  cancel();disarmGuest();session=null;avatar="";accounts.clear();message="Signed out. Saved account removed from this console.";
  }
  private void restoreAccount(){runTask("ACCOUNT",attempt->{String refresh;try{refresh=accounts.load();}catch(ProsperoAccountStore.SignInRequired changedApp){synchronized(this){if(!cancelled(attempt)){message=changedApp.getMessage();cached=null;}}return;}if(refresh.isEmpty())return;try{acceptAccount(auth.resume(refresh,accountView(attempt),()->cancelled(attempt)),attempt,false);}catch(ProsperoAuth.Failure failure){if(failure.code.equals("DECLINED")||failure.code.equals("REGISTRATION"))accounts.clear();throw failure;}});}
  private void signIn(){if(busy)return;message="Connecting to Microsoft";runTask("AUTH",attempt->acceptAccount(auth.signIn(accountView(attempt),()->cancelled(attempt)),attempt));}

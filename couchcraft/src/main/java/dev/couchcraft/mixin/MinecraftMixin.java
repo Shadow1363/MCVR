@@ -238,6 +238,8 @@ public abstract class MinecraftMixin {
 			ci.cancel();
 		} else if (Couch.isSplit()) {
 			Couch.removeAllGuests((Minecraft)(Object)this);
+		} else {
+			Couch.cancelOnlineJoin((Minecraft)(Object)this);
 		}
 	}
 

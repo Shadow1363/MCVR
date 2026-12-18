@@ -508,7 +508,7 @@ inline void compose_content(Canvas& c) noexcept {
   else wrap(c,117,547+slide,local_profile
       ?"Download and play singleplayer or join servers configured for offline mode. Changing your offline username creates a different player identity."
       :"Microsoft sign-in provides your owned Java profile and access to authenticated servers. You can also create an offline profile with a username.",850,5);
-  if(guest_link)wrap(c,1140,366+slide,"This console remembers the link. Unlink it in Guest accounts. Online couch play is not enabled. Press Circle to cancel.",680,6);
+  if(guest_link)wrap(c,1140,366+slide,"This console remembers the link. Unlink it in Guest accounts. Choose Enable P2 online before Play to test a server. Press Circle to cancel.",680,6);
   else action(c,1140,366+slide,700,local_profile?"USE MICROSOFT ACCOUNT":signed_in?"SIGN OUT":"SIGN IN WITH MICROSOFT",row==0,true);
   if(local_available){
    action(c,1140,466+slide,700,fields[72][0]?"USE OFFLINE PROFILE":"CREATE OFFLINE PROFILE",row==1,false);

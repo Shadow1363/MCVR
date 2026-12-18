@@ -61,6 +61,8 @@ public final class CouchHud {
 		if (context.primary && minecraft.level != null && CouchConfig.get().showJoinHint && Gamepads.anyUnclaimed()) {
 			if (Couch.canAddGuest(minecraft)) {
 				drawHint(graphics, minecraft, Component.translatableWithFallback("couchcraft.hint.join", "P2-P4: Press Options to join"));
+			} else if (Couch.onlineAvailable(minecraft)) {
+				drawHint(graphics, minecraft, Component.literal("P2: Options to join as " + System.getProperty("mcvr.online.guest")));
 			} else if (context.pad == null) {
 				drawHint(graphics, minecraft, Component.translatableWithFallback("couchcraft.hint.p1", "Connect the host DualSense"));
 			}
@@ -82,7 +84,7 @@ public final class CouchHud {
 
 	/** A name badge that fades out a few seconds after joining or picking up a controller. */
 	private static void drawBadge(final GuiGraphicsExtractor graphics, final Minecraft minecraft, final PlayerContext context) {
-		if (!context.primary && context.profile == null) {
+		if (!context.primary && context.profile == null && context.online == null) {
 			// Still picking a profile: the name isn't theirs yet.
 			return;
 		}

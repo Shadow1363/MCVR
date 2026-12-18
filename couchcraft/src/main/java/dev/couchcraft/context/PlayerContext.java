@@ -67,6 +67,7 @@ public final class PlayerContext {
 
 	public @Nullable Gamepad pad;
 	public final PadController controller;
+	public dev.couchcraft.net.@Nullable OnlineGuest online;
 	@Nullable Connection connection;
 	public final long createdAtMillis = System.currentTimeMillis();
 	/** When the name badge was last (re)shown: on joining and whenever this player picks up a controller. */
