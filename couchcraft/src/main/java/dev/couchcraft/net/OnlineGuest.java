@@ -45,19 +45,24 @@ public final class OnlineGuest implements AutoCloseable {
 
 	private static Connection enabledHost;
 
+	public static String key(int seat) {
+		if (seat < 1 || seat > 3) throw new IllegalArgumentException("Invalid guest slot");
+		return "mcvr.online.guest." + seat;
+	}
+
 	// The launcher rechecks both account sessions on every explicit Options press.
 	public static void checkHost(Minecraft mc) {
 		if (enabledHost == null) return;
 		if (enabledHost.isConnected() && (mc.getConnection() == null || mc.getConnection().getConnection() == enabledHost)) return;
 		enabledHost = null;
-		System.clearProperty("mcvr.online.guest");
+		for (int seat = 1; seat <= 3; seat++) System.clearProperty(key(seat));
 		try {
 			Class.forName("ProsperoLauncher", false, ClassLoader.getSystemClassLoader())
 				.getMethod("finishCouchUser").invoke(null);
 		} catch (ReflectiveOperationException ignored) {}
 	}
 
-	public static CompletableFuture<OnlineGuest> prepare(Minecraft mc, Connection host) throws Exception {
+	public static CompletableFuture<OnlineGuest> prepare(Minecraft mc, Connection host, int seat) throws Exception {
 		var target = mc.getCurrentServer();
 		if (target == null || target.isRealm() || !(host.getRemoteAddress() instanceof InetSocketAddress address)
 				|| address.isUnresolved() || !mc.allowsMultiplayer()) throw new IllegalStateException();
@@ -65,11 +70,11 @@ public final class OnlineGuest implements AutoCloseable {
 		var hostId = mc.getUser().getProfileId();
 		if (enabledHost != null && enabledHost != host) throw new IllegalStateException();
 		enabledHost = host;
-		String requested = System.getProperty("mcvr.online.guest");
+		String requested = System.getProperty(key(seat));
 		User user = (User)Class.forName("ProsperoLauncher", false, ClassLoader.getSystemClassLoader())
-			.getMethod("takeCouchUser").invoke(null);
+			.getMethod("takeCouchUser", int.class).invoke(null, seat);
 		if (user == null || !user.getName().equals(requested)) {
-			System.clearProperty("mcvr.online.guest");
+			System.clearProperty(key(seat));
 			throw new IllegalStateException();
 		}
 		return CompletableFuture.supplyAsync(() -> {
@@ -123,7 +128,7 @@ public final class OnlineGuest implements AutoCloseable {
 	}
 
 	public void close() {
-		if (connection.isConnected()) connection.disconnect(Component.literal("P2 left"));
+		if (connection.isConnected()) connection.disconnect(Component.literal("Guest left"));
 		social.stopOnlineMode();
 		updates.close();
 		telemetry.close();

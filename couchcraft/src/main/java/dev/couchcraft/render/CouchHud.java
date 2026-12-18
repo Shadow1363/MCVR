@@ -59,10 +59,11 @@ public final class CouchHud {
 
 		drawBadge(graphics, minecraft, context);
 		if (context.primary && minecraft.level != null && CouchConfig.get().showJoinHint && Gamepads.anyUnclaimed()) {
+			String online = Couch.onlineHint(minecraft);
 			if (Couch.canAddGuest(minecraft)) {
 				drawHint(graphics, minecraft, Component.translatableWithFallback("couchcraft.hint.join", "P2-P4: Press Options to join"));
-			} else if (Couch.onlineAvailable(minecraft)) {
-				drawHint(graphics, minecraft, Component.literal("P2: Options to join as " + System.getProperty("mcvr.online.guest")));
+			} else if (!online.isEmpty()) {
+				drawHint(graphics, minecraft, Component.literal(online));
 			} else if (context.pad == null) {
 				drawHint(graphics, minecraft, Component.translatableWithFallback("couchcraft.hint.p1", "Connect the host DualSense"));
 			}

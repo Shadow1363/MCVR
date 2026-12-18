@@ -10,28 +10,51 @@ public final class ProsperoLauncher {
  private List<ProsperoGuestAccounts.Action> guestChoices=List.of();
  private ProsperoGuestAccounts.Action pendingGuest;
  private String guestLogin="";
- private ProsperoAuth.Session onlineGuest,onlineHost;
+ private record Seat(UUID profile,ProsperoAuth.Session account){}
+ private final Map<Integer,Seat> onlineSeats=new HashMap<>();
+ private ProsperoAuth.Session onlineHost;
  private String onlineInstance;
- private UUID onlineProfile;
 
  private void disarmGuest(){
-  onlineGuest=null;onlineHost=null;onlineInstance=null;onlineProfile=null;
+  onlineSeats.clear();onlineHost=null;onlineInstance=null;
  }
 
- private boolean onlineReady(){
+ private void pruneSeats(){
   long now=System.currentTimeMillis();
-  return onlineGuest!=null&&session!=null&&session==onlineHost&&!localProfileSelected()
-   &&detail!=null&&detail.couch&&detail.id.equals(onlineInstance)&&onlineGuest.valid(now)
-   &&session.valid(now)&&!onlineGuest.id.equalsIgnoreCase(session.id);
+  if(session==null||session!=onlineHost||localProfileSelected()||!session.valid(now)
+      ||detail==null||!detail.couch||!detail.id.equals(onlineInstance)){disarmGuest();return;}
+  onlineSeats.values().removeIf(s->!s.account.valid(now)||s.account.id.equalsIgnoreCase(session.id));
  }
 
- // Only the explicitly enabled guest is handed to the in-process Fabric client.
- // Keep guest credentials out of JVM arguments, properties and the guest save.
- public static synchronized Object takeCouchUser()throws Exception{
+ void enableSeat(int slot,UUID profile,ProsperoAuth.Session verified)throws ProsperoGuestAccounts.Problem{
+  pruneSeats();
+  long now=System.currentTimeMillis();
+  if(slot<1||slot>3||detail==null||!detail.couch||session==null||localProfileSelected()
+      ||!session.valid(now)||!verified.valid(now)||session.id.equalsIgnoreCase(verified.id))
+   throw new ProsperoGuestAccounts.Problem("Check guest and host sign-ins.");
+  if(onlineSeats.containsKey(slot)||onlineSeats.values().stream().anyMatch(s->s.profile.equals(profile)||s.account.id.equalsIgnoreCase(verified.id)))
+   throw new ProsperoGuestAccounts.Problem("Disable the existing seat first.");
+  onlineHost=session;onlineInstance=detail.id;
+  onlineSeats.put(slot,new Seat(profile,verified));
+ }
+
+ void publishSeats(){
+  pruneSeats();
+  for(int seat=1;seat<=3;seat++){
+   String key="mcvr.online.guest."+seat;
+   Seat enabled=onlineSeats.get(seat);
+   if(enabled==null)System.clearProperty(key);else System.setProperty(key,enabled.account.name);
+  }
+ }
+
+ // Only the verified display name is published. Credentials stay in memory.
+ public static synchronized Object takeCouchUser(int slot)throws Exception{
   Class<?> caller=StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
-  if(!caller.getName().equals("dev.couchcraft.net.OnlineGuest")||current==null||!current.onlineReady())return null;
-  // Keep the enabled account available for manual retries while this host is connected.
-  var guest=current.onlineGuest;
+  if(!caller.getName().equals("dev.couchcraft.net.OnlineGuest")||current==null)return null;
+  current.pruneSeats();
+  var seat=current.onlineSeats.get(slot);
+  if(seat==null)return null;
+  var guest=seat.account;
   String id=guest.id;
   UUID uuid=UUID.fromString(id.substring(0,8)+"-"+id.substring(8,12)+"-"+id.substring(12,16)+"-"+id.substring(16,20)+"-"+id.substring(20));
   Class<?> type=Class.forName("net.minecraft.client.User",true,caller.getClassLoader());
@@ -46,7 +69,10 @@ public final class ProsperoLauncher {
 
  private void guestAccounts()throws Exception{
   var manager=new ProsperoGuestAccounts(library,detail);
-  guestChoices=manager.actions();
+  pruneSeats();
+  Map<Integer,UUID> enabled=new HashMap<>();
+  onlineSeats.forEach((slot,seat)->enabled.put(slot,seat.profile));
+  guestChoices=manager.actions(enabled);
   if(guestChoices.isEmpty()){
    message="Join a local world with a guest first, then return to Guest accounts.";
    return;
@@ -66,7 +92,7 @@ public final class ProsperoLauncher {
    pendingGuest=null;
    if(index==1&&target!=null){
     new ProsperoGuestAccounts(library,detail).unlink(target.guest().id());
-    if(target.guest().id().equals(onlineProfile))disarmGuest();
+    onlineSeats.values().removeIf(s->s.profile.equals(target.guest().id()));
     message="Guest unlinked on this console. Local saves are unchanged.";
    }
    return;
@@ -82,8 +108,12 @@ public final class ProsperoLauncher {
   var instance=detail;
   var manager=new ProsperoGuestAccounts(library,instance);
   manager.checkCapacity(guest.id());
-  if(action.online()){
-   disarmGuest();
+  if(action.seat()>0){
+   pruneSeats();
+   if(onlineSeats.containsKey(action.seat())){
+    onlineSeats.remove(action.seat());
+    message="P"+(action.seat()+1)+" online disabled. Account remains linked.";return;
+   }
    if(session==null||localProfileSelected()||!session.valid(System.currentTimeMillis())){
     message="Sign in with the host Microsoft account first.";return;
    }
@@ -99,9 +129,9 @@ public final class ProsperoLauncher {
      if(cancelled(attempt))return;
      manager.save(guest.id(),session==null?"":session.id,verified,auth.refreshCredential(verified));
      message=guest.name()+" linked to "+verified.name+". Local worlds and inventory are unchanged.";
-     if(action.online()){
-      onlineGuest=verified;onlineHost=session;onlineInstance=instance.id;onlineProfile=guest.id();
-      message="P2 online enabled for "+verified.name+". Join a Java server, then press Options on P2.";
+     if(action.seat()>0){
+      enableSeat(action.seat(),guest.id(),verified);
+      message="P"+(action.seat()+1)+" online enabled for "+verified.name+". "+onlineSeats.size()+" guest(s) ready. Press Options in game.";
      }
      feedback("success");
     }
@@ -500,8 +530,7 @@ public final class ProsperoLauncher {
  }
  static void prepareCouch()throws java.io.IOException{
   if(!current.detail.couch)return;
-  if(current.onlineReady())System.setProperty("mcvr.online.guest",current.onlineGuest.name);
-  else current.disarmGuest();
+  current.publishSeats();
   ProsperoVR.prepareCouch(Path.of("/app0/assets/java25/ports/couchcraft-mcvr.jar"));
   try{
    new ProsperoGuestAccounts(current.library,current.detail).publishNames(current.session==null?"":current.session.id);

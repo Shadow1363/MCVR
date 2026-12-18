@@ -47,7 +47,7 @@ public abstract class ClientHandshakePacketListenerImplMixin implements OnlineGu
 	private void couchcraft$onlineMode(ClientboundHelloPacket hello, CallbackInfo ci) {
 		if (couchcraft$online != null && !hello.shouldAuthenticate()) {
 			ci.cancel();
-			couchcraft$online.connection.disconnect(Component.literal("P2 requires server authentication"));
+			couchcraft$online.connection.disconnect(Component.literal("Guest requires server authentication"));
 		}
 	}
 
@@ -56,7 +56,7 @@ public abstract class ClientHandshakePacketListenerImplMixin implements OnlineGu
 		if (couchcraft$online != null && (!couchcraft$authenticated ||
 				!packet.gameProfile().id().equals(couchcraft$online.user.getProfileId()))) {
 			ci.cancel();
-			couchcraft$online.connection.disconnect(Component.literal("P2 account was not verified"));
+			couchcraft$online.connection.disconnect(Component.literal("Guest account was not verified"));
 		}
 	}
 

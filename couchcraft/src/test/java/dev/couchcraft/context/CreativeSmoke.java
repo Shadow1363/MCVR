@@ -25,6 +25,19 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
                     || PadMath.crouch(true,true,true,true) || PadMath.crouch(true,false,false,false)
                     || !PadMath.crouch(false,false,false,true)) throw new AssertionError("pad movement");
             System.out.println("PASS remote stick directions, crouch toggle and hold");
+            var joins = new Couch.JoinQueue<String>();
+            if (joins.offer(0,"host") || joins.offer(4,"invalid")
+                    || !joins.offer(3,"four") || !joins.offer(1,"two") || !joins.offer(2,"three")
+                    || joins.offer(3,"replacement") || !joins.contains(3)
+                    || !"four".equals(joins.next()) || !joins.offer(3,"retry")
+                    || !"two".equals(joins.next()) || !"three".equals(joins.next())
+                    || !"retry".equals(joins.next()) || joins.next()!=null) throw new AssertionError("guest queue");
+            joins.offer(1,"pending");
+            joins.clear();
+            if (joins.next()!=null || joins.contains(1)) throw new AssertionError("host disconnect");
+            for (int seat=1; seat<=3; seat++)
+                if (!OnlineGuest.key(seat).equals("mcvr.online.guest."+seat)) throw new AssertionError("seat mapping");
+            System.out.println("PASS out-of-order joins, duplicate press, retry and queued join cancellation");
             dev.couchcraft.input.PadSmoke.check();
             if (!dev.couchcraft.mixin.access.ChatAccess.class.isAssignableFrom(net.minecraft.client.gui.screens.ChatScreen.class)
                     || !dev.couchcraft.mixin.access.ContainerAccess.class.isAssignableFrom(net.minecraft.client.gui.screens.inventory.InventoryScreen.class))

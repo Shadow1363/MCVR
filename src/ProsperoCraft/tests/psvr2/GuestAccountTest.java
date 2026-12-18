@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 public class GuestAccountTest {
  static final String HOST="0".repeat(32), FIRST="1".repeat(32);
  static final class Fake implements ProsperoAuth.Transport, ProsperoAuth.Clock {
+  String expectedId=FIRST,expectedName="VerifiedOne";
   int devices,refreshes; boolean block,owns=true;
   public long millis(){return System.currentTimeMillis();}
   public void sleep(long ms)throws InterruptedException{if(block)Thread.sleep(15000);}
@@ -15,10 +16,17 @@ public class GuestAccountTest {
     case XBOX,XSTS->"{Token:'fixture-xbox',DisplayClaims:{xui:[{uhs:'123'}]}}";
     case MINECRAFT->"{access_token:'fixture-game',expires_in:3600}";
     case LICENSE->owns?"{items:[{name:'game_minecraft'}]}":"{items:[]}";
-    case PROFILE->"{name:'VerifiedOne',id:'"+FIRST+"'}";
+    case PROFILE->"{name:'"+expectedName+"',id:'"+expectedId+"'}";
    };
    return new ProsperoAuth.Reply(200,JsonParser.parseString(json).getAsJsonObject(),ep);
   }
+ }
+ static void pick(ProsperoLauncher app,int row,String expected)throws Exception{
+  app.tick(0x4000);
+  for(int i=0;i<row;i++)app.tick(0x40);
+  app.tick(0x4000);
+  var result=waitFor(app,false);
+  assert result[2].contains(expected):result[2];
  }
  static void set(ProsperoLauncher app,String name,Object value)throws Exception{
   var f=ProsperoLauncher.class.getDeclaredField(name);f.setAccessible(true);f.set(app,value);
@@ -65,7 +73,21 @@ public class GuestAccountTest {
    var enabled=waitFor(app,false);
    assert enabled[2].contains("P2 online enabled"):enabled[2];
    assert fake.refreshes==2;
-   assert ProsperoLauncher.takeCouchUser()==null;
+   assert ProsperoLauncher.takeCouchUser(1)==null;
+   app.enableSeat(3,c,new ProsperoAuth.Session("Three","3".repeat(32),"fixture-game",Long.MAX_VALUE));
+   app.enableSeat(2,b,new ProsperoAuth.Session("Two","2".repeat(32),"fixture-game",Long.MAX_VALUE));
+   app.publishSeats();
+   assert "VerifiedOne".equals(System.getProperty("mcvr.online.guest.1"));
+   assert "Two".equals(System.getProperty("mcvr.online.guest.2"));
+   assert "Three".equals(System.getProperty("mcvr.online.guest.3"));
+   try{app.enableSeat(2,d,user("4".repeat(32)));throw new AssertionError();}catch(ProsperoGuestAccounts.Problem expected){}
+   set(app,"session",user(HOST));app.publishSeats();
+   for(int i=1;i<=3;i++)assert System.getProperty("mcvr.online.guest."+i)==null;
+   try{app.enableSeat(1,a,user(HOST));throw new AssertionError();}catch(ProsperoGuestAccounts.Problem expected){}
+   app.enableSeat(2,b,user("2".repeat(32)));
+   try{app.enableSeat(3,c,user("2".repeat(32)));throw new AssertionError();}catch(ProsperoGuestAccounts.Problem expected){}
+   set(app,"session",user(HOST));app.publishSeats();
+   System.out.println("PASS three independent guest seats, duplicate rejection and host change");
    Files.writeString(config,profiles.replace("GuestOne","Renamed"));
    var manager=new ProsperoGuestAccounts(lib,instance);
    assert manager.actions().getFirst().label().contains("Renamed / VerifiedOne");
@@ -75,6 +97,21 @@ public class GuestAccountTest {
    }
    manager.save(b,HOST,user("2".repeat(32)),"fixture-refresh");
    manager.save(c,HOST,user("3".repeat(32)),"fixture-refresh");
+   fake.expectedId="3".repeat(32);fake.expectedName="Three";
+   pick(app,15,"P4 online enabled");
+   fake.expectedId="2".repeat(32);fake.expectedName="Two";
+   pick(app,10,"P3 online enabled");
+   fake.expectedId=FIRST;fake.expectedName="VerifiedOne";
+   pick(app,7,"P2 online enabled");
+   app.publishSeats();
+   assert "Three".equals(System.getProperty("mcvr.online.guest.3"));
+   assert "Two".equals(System.getProperty("mcvr.online.guest.2"));
+   pick(app,8,"P3 online disabled");
+   app.publishSeats();
+   assert System.getProperty("mcvr.online.guest.2")==null;
+   assert "VerifiedOne".equals(System.getProperty("mcvr.online.guest.1"));
+   assert "Three".equals(System.getProperty("mcvr.online.guest.3"));
+   System.out.println("PASS launcher menu P4, P3, P2 and independent P3 disable");
    try{manager.checkCapacity(d);throw new AssertionError();}catch(ProsperoGuestAccounts.Problem expected){}
    manager.publishNames(HOST);
    assert "VerifiedOne".equals(System.getProperty(ProsperoGuestAccounts.DISPLAY+a));

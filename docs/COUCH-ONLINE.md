@@ -1,5 +1,17 @@
 # Online couch co-op
 
+## Test 47 · three and four players online
+
+This local test extends the two-player v0.69 release. All four players share the TV and Minecraft process. Each online player needs their own eligible Java account, multiplayer permission and a controller assigned to a different PS5 user.
+
+1. In **Fabric Couch Co-op**, create any missing guest profiles by joining a local world. Return to the launcher and sign in as the host.
+2. In **Guest Accounts**, link the separate guest accounts. Scroll past the Verify and Unlink rows. Choose **Enable P2 online**, **Enable P3 online**, and optionally **Enable P4 online**, each with a different name. Reopen Guest Accounts after each selection. The assigned rows change to **Disable**. Disable a seat to reassign it without unlinking the account.
+3. Have P1 join a compatible server. Each enabled player presses **Options** on their own controller. Joins are queued in order of arrival. The player number follows the controller slot. Check the names before moving or sending chat.
+4. Confirm P1 has the top half with two guests below, then add the fourth player for a 2×2 grid. Try P3 leaving with **Touchpad + Options** held for two seconds and rejoining with **Options** while P2 and P4 continue. Verify that inventory, movement, chat and disconnects stay independent.
+5. Test on a server that allows multiple players from one network. Keep the app open after testing so the per-player entries in startup-tail.log can be reviewed. The extra views and connections still need PS5 performance testing.
+
+If the server sends a required pack that cannot be shared, or asks a guest to transfer servers, the affected guest can disconnect. Have P1 load the destination and pack first. After changing host connections, enable the guest accounts again. Spectator item use can still fail. Open the inventory with Triangle and select the item with Cross.
+
 ## Test 46 · rejoining, packs and controller chat
 
 - Enable P2 in the launcher as described below. After a guest disconnect, press **Options** on P2 to retry with the same account while P1 stays connected. Each attempt checks the launcher sessions, the Java profile and multiplayer permissions. Re-enable P2 after changing host servers or when the sign-in expires.

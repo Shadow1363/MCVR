@@ -21,8 +21,8 @@ public abstract class ClientCommonPacketListenerImplMixin {
 	private void couchcraft$singleServer(CallbackInfo ci) {
 		if (dev.couchcraft.context.Couch.isGuestConnection(connection) && !connection.isMemoryConnection()) {
 			ci.cancel();
-			dev.couchcraft.input.ConsolePads.note("P2 transfer requested");
-			connection.disconnect(net.minecraft.network.chat.Component.literal("P2 cannot follow a server transfer. Join the destination with P1 first."));
+			dev.couchcraft.input.ConsolePads.note("Guest transfer requested");
+			connection.disconnect(net.minecraft.network.chat.Component.literal("Guest cannot follow a server transfer. Join the destination with P1 first."));
 		}
 	}
 

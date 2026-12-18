@@ -32,7 +32,7 @@ public final class GuestDisconnects {
 				Couch.requestRemove(guest);
 				if (guest.online != null) Couch.asPrimary(() -> {
 					if (mc.player != null) mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-						"P2 disconnected: " + details.reason().getString() + " · P2 Options to retry"));
+						"P" + (guest.slot + 1) + " disconnected: " + details.reason().getString() + " · Options to retry"));
 				});
 			});
 		}

@@ -127,8 +127,8 @@ public final class Couch {
 				PlayerContext guest = padlessGuest(seat);
 				if (guest != null) {
 					attachPad(guest, pad);
-				} else if (seat == 1 && pad.pressed(Gamepad.START) && onlineAvailable(minecraft)) {
-					beginOnline(minecraft, pad);
+				} else if (pad.pressed(Gamepad.START) && onlineAvailable(minecraft, seat)) {
+					queueOnline(minecraft, pad, seat);
 				} else if (pad.pressed(Gamepad.START) && minecraft.level != null && minecraft.player != null
 						&& canAddGuest(minecraft)) {
 					beginJoin(minecraft, pad);
@@ -137,45 +137,89 @@ public final class Couch {
 		}
 	}
 
-	private record Attempt(Connection host, Gamepad pad, CompletableFuture<OnlineGuest> result) {}
-	private static Attempt pendingOnline;
-
-	public static boolean onlineAvailable(Minecraft mc) {
-		return pendingOnline == null && !isSplit() && !mc.hasSingleplayerServer() && mc.level != null
-			&& mc.player != null && mc.getConnection() != null && mc.getCurrentServer() != null
-			&& !mc.getCurrentServer().isRealm() && System.getProperty("mcvr.online.guest") != null;
-	}
-
-	private static void beginOnline(Minecraft mc, Gamepad pad) {
-		try {
-			Connection host = mc.getConnection().getConnection();
-			pendingOnline = new Attempt(host, pad, OnlineGuest.prepare(mc, host));
-			mc.player.sendOverlayMessage(Component.literal("Checking P2 multiplayer access..."));
-			LOGGER.info("[Couchcraft] P2 online requested");
-		} catch (Exception failure) {
-			onlineFailure(mc, failure);
+	private record Request(Connection host, Gamepad pad, int seat) {
+		boolean valid(Minecraft mc) {
+			return host.isConnected() && mc.getConnection() != null && mc.getConnection().getConnection() == host
+				&& pad.isConnected() && pad.owner() == null && Gamepads.seat(Gamepads.number(pad)) == seat;
 		}
 	}
+	private record Attempt(Request request, CompletableFuture<OnlineGuest> result) {}
+	private static Attempt pendingOnline;
+	/** One outstanding request per guest controller, in arrival order. Render thread only. */
+	static final class JoinQueue<T> {
+		private final java.util.LinkedHashMap<Integer,T> requests = new java.util.LinkedHashMap<>();
+		boolean offer(int seat, T request) {
+			return seat > 0 && seat < MAX_PLAYERS && requests.putIfAbsent(seat, request) == null;
+		}
+		boolean contains(int seat) { return requests.containsKey(seat); }
+		T next() {
+			var entry = requests.pollFirstEntry();
+			return entry == null ? null : entry.getValue();
+		}
+		void clear() { requests.clear(); }
+	}
+	private static final JoinQueue<Request> waiting = new JoinQueue<>();
 
-	private static void onlineFailure(Minecraft mc, Throwable failure) {
-		LOGGER.warn("[Couchcraft] P2 online failed ({})", failure.getClass().getSimpleName());
-		if (mc.player != null) mc.player.sendSystemMessage(Component.literal(System.getProperty("mcvr.online.guest") == null
-			? "P2 sign-in expired. Enable P2 again in the launcher."
-			: "P2 could not join. Check multiplayer access and press Options on P2 to retry."));
+	private static boolean onlineAvailable(Minecraft mc, int seat) {
+		if (seat < 1 || seat >= MAX_PLAYERS || mc.hasSingleplayerServer() || mc.level == null
+				|| mc.player == null || mc.getConnection() == null || mc.getCurrentServer() == null
+				|| mc.getCurrentServer().isRealm() || System.getProperty(OnlineGuest.key(seat)) == null) return false;
+		if (pendingOnline != null && pendingOnline.request.seat == seat) return false;
+		if (waiting.contains(seat)) return false;
+		for (PlayerContext player : CONTEXTS) if (player.slot == seat) return false;
+		return true;
 	}
 
+	public static String onlineHint(Minecraft mc) {
+		StringBuilder seats = new StringBuilder();
+		for (Gamepad pad : Gamepads.connected()) {
+			int seat = Gamepads.seat(Gamepads.number(pad));
+			if (pad.owner() == null && onlineAvailable(mc, seat)) {
+				if (!seats.isEmpty()) seats.append(", ");
+				seats.append("P").append(seat + 1);
+			}
+		}
+		return seats.isEmpty() ? "" : seats + ": Options to join";
+	}
+
+	private static void queueOnline(Minecraft mc, Gamepad pad, int seat) {
+		if (!waiting.offer(seat, new Request(mc.getConnection().getConnection(), pad, seat))) return;
+		mc.player.sendOverlayMessage(Component.literal("P" + (seat + 1) + " joining as " + System.getProperty(OnlineGuest.key(seat))));
+	}
+
+	private static void onlineFailure(Minecraft mc, int seat, Throwable failure) {
+		String who = "P" + (seat + 1);
+		dev.couchcraft.input.ConsolePads.note(who + " online failed " + failure.getClass().getSimpleName());
+		if (mc.player != null) mc.player.sendSystemMessage(Component.literal(System.getProperty(OnlineGuest.key(seat)) == null
+			? who + " sign-in expired. Enable this guest again in the launcher."
+			: who + " could not join. Check multiplayer access and press Options to retry."));
+	}
+
+	// Accept simultaneous Options presses, but only start one profile lookup and socket at a time.
 	private static void finishOnline(Minecraft mc) {
+		if (pendingOnline == null) {
+			Request next = waiting.next();
+			if (next == null || !next.valid(mc) || !onlineAvailable(mc, next.seat)) return;
+			try {
+				pendingOnline = new Attempt(next, OnlineGuest.prepare(mc, next.host, next.seat));
+			} catch (Exception failure) {
+				onlineFailure(mc, next.seat, failure);
+			}
+			return;
+		}
 		var attempt = pendingOnline;
-		if (attempt == null || !attempt.result.isDone()) return;
+		if (!attempt.result.isDone()) return;
 		pendingOnline = null;
+		int seat = attempt.request.seat;
 		OnlineGuest online = null;
 		PlayerContext guest = null;
 		try {
 			online = attempt.result.join();
-			Gamepad pad = attempt.pad;
-			if (!attempt.host.isConnected() || mc.getConnection() == null || mc.getConnection().getConnection() != attempt.host
-					|| !online.connection.isConnected() || !pad.isConnected() || pad.owner() != null
-					|| Gamepads.seat(Gamepads.number(pad)) != 1) throw new IllegalStateException();
+			Gamepad pad = attempt.request.pad;
+			if (!attempt.request.valid(mc) || !online.connection.isConnected()) throw new IllegalStateException();
+			for (PlayerContext active : CONTEXTS) {
+				if (active.slot == seat || active.profileId.equals(online.user.getProfileId())) throw new IllegalStateException();
+			}
 			guest = createGuest(mc, pad, true);
 			if (guest == null) throw new IllegalStateException();
 			guest.online = online;
@@ -189,11 +233,11 @@ public final class Couch {
 				guest.gui.setScreen(new GenericMessageScreen(Component.literal("Joining as " + guest.name)));
 				online.login(mc);
 			}
-			LOGGER.info("[Couchcraft] P2 online login started");
+			dev.couchcraft.input.ConsolePads.note("P" + (seat + 1) + " online login started");
 		} catch (RuntimeException failure) {
 			if (guest != null) requestRemove(guest);
 			else if (online != null) online.close();
-			onlineFailure(mc, failure.getCause() == null ? failure : failure.getCause());
+			onlineFailure(mc, seat, failure.getCause() == null ? failure : failure.getCause());
 		}
 	}
 
@@ -589,7 +633,7 @@ public final class Couch {
 	}
 
 	private static @Nullable PlayerContext createGuest(Minecraft minecraft, @Nullable Gamepad pad, boolean remote) {
-		boolean allowed = remote ? ready() && !isSplit() && !minecraft.hasSingleplayerServer()
+		boolean allowed = remote ? ready() && CONTEXTS.size() < MAX_PLAYERS && !minecraft.hasSingleplayerServer()
 			&& minecraft.level != null && minecraft.player != null : canAddGuest(minecraft);
 		if (!allowed || current != primary()) {
 			return null;
@@ -675,6 +719,7 @@ public final class Couch {
 	}
 
 	public static void cancelOnlineJoin(final Minecraft minecraft) {
+		waiting.clear();
 		if (pendingOnline != null) {
 			pendingOnline.result.thenAccept(online -> minecraft.execute(online::close));
 			pendingOnline = null;

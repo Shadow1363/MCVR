@@ -7,8 +7,8 @@ final class ProsperoGuestAccounts {
  static final String DISPLAY="mcvr.guest.java.";
  static final class Problem extends Exception { Problem(String text){super(text);} }
  record Guest(UUID id,String name){}
- record Action(Guest guest,String label,boolean remove,boolean online){
-  Action(Guest guest,String label,boolean remove){this(guest,label,remove,false);}
+ record Action(Guest guest,String label,boolean remove,int seat){
+  Action(Guest guest,String label,boolean remove){this(guest,label,remove,0);}
  }
  private static final class Link {
   String javaId,name,refresh;
@@ -44,7 +44,8 @@ final class ProsperoGuestAccounts {
   }catch(RuntimeException bad){throw new Problem("Cannot read the couch profile list.");}
  }
 
- List<Action> actions(){
+ List<Action> actions(){return actions(Map.of());}
+ List<Action> actions(Map<Integer,UUID> enabled){
   List<Action> result=new ArrayList<>();
   for(var guest:profiles.values()){
    var link=links.get(guest.id());
@@ -55,9 +56,15 @@ final class ProsperoGuestAccounts {
    var guest=profiles.getOrDefault(pair.getKey(),new Guest(pair.getKey(),"Deleted profile"));
    result.add(new Action(guest,"Unlink "+guest.name()+" / "+pair.getValue().name,true));
   }
-  for(var guest:profiles.values()){
-   var link=links.get(guest.id());
-   if(link!=null)result.add(new Action(guest,"Enable P2 online - "+link.name,false,true));
+  for(int seat=1;seat<=3;seat++){
+   UUID assigned=enabled.get(seat);
+   for(var guest:profiles.values()){
+    var link=links.get(guest.id());
+    if(link==null)continue;
+    boolean active=guest.id().equals(assigned);
+    if(!active&&(assigned!=null||enabled.containsValue(guest.id())))continue;
+    result.add(new Action(guest,(active?"Disable":"Enable")+" P"+(seat+1)+" online - "+link.name,false,seat));
+   }
   }
   return List.copyOf(result);
  }

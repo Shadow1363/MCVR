@@ -34,7 +34,7 @@ public final class GuestPacks {
 						field(entry, "removalReason") != null)) return true;
 			}
 		} catch (ReflectiveOperationException | RuntimeException unavailable) {
-			ConsolePads.note("P2 pack state unavailable");
+			ConsolePads.note("Guest pack state unavailable");
 		}
 		return false;
 	}
@@ -42,11 +42,11 @@ public final class GuestPacks {
 	public static void respond(Minecraft mc, Connection guest, ClientboundResourcePackPushPacket pack) {
 		if (!guest.isConnected() || Couch.byConnection(guest) == null) return;
 		if (loaded(mc, pack.hash())) {
-			ConsolePads.note("P2 shared active pack");
+			ConsolePads.note("Guest shared active pack");
 			for (Action action : List.of(Action.ACCEPTED, Action.DOWNLOADED, Action.SUCCESSFULLY_LOADED))
 				guest.send(new ServerboundResourcePackPacket(pack.id(), action));
 		} else {
-			ConsolePads.note(pack.required() ? "P2 required pack unavailable" : "P2 declined optional pack");
+			ConsolePads.note(pack.required() ? "Guest required pack unavailable" : "Guest declined optional pack");
 			guest.send(new ServerboundResourcePackPacket(pack.id(), Action.DECLINED));
 			if (pack.required()) guest.disconnect(Component.literal("Required pack missing. Let P1 load the same server pack first."));
 		}
