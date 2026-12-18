@@ -5,9 +5,11 @@
   <p><a href="#ps-vr2-gameplay">Gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v0.6 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.6/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.6/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.65 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.65/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.65/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
-**New in v0.6** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
+**New in v0.65** · [Two-player TV co-op](couchcraft/README.md) with two DualSense controllers and saved local guests. Choose **Fabric Couch Co-op**, open a singleplayer world and press **Options** on P2. Controller text entry is a known limitation.
+
+**VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
 MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods and support.
 
@@ -20,9 +22,9 @@ MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion
 ## First launch
 
 > [!IMPORTANT]
-> MCVR v0.6 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.6) for this build.
+> MCVR v0.65 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.65) for this build.
 
-You need a PS5 configured for compatible native homebrew, PS VR2, both Sense controllers and your own Minecraft Java Edition account. Minecraft game files are not included.
+You need a PS5 configured for compatible native homebrew and your own Minecraft Java Edition account. VR requires PS VR2 and both Sense controllers. Minecraft game files are not included.
 
 1. Extract the entire ZIP. Install the **PPSA73642** folder with its `sce_sys` directory intact. Never rename it to the earlier title ID.
 2. Turn on the headset and both controllers, then open **MCVR**. Sign in through the launcher.
@@ -38,7 +40,7 @@ Upload a shader pack ZIP under **Shaders** through the browser manager. Join you
 
 ### Performance
 
-MCVR defaults to a 4 GB Java heap and 60 FPS with 120 Hz reprojection. In v0.6, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
+MCVR defaults to a 4 GB Java heap and 60 FPS with 120 Hz reprojection. In v0.65, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
 
 Enable **FPS overlay** to see rendered, generated and submitted stereo frames per second. [Lossless 2x or 4x](lsfg/README.md) is an opt-in experiment that requires your own compatible Lossless.dll. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
 
