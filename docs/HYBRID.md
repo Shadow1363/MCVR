@@ -1,6 +1,14 @@
-# Hybrid VR + TV · Test 51
+# Hybrid VR + TV · Test 52
 
-This experimental loader runs two players in a shared local Minecraft 26.3 world. P1 uses PS VR2 and Sense controllers. P2 uses a DualSense and the whole TV. The players share a JVM and audio. The existing Fabric PSVR2 and Fabric Couch Co-op instances keep their own modes.
+This experimental loader runs one headset player and up to three TV guests in a shared local Minecraft 26.3 world. P1 uses PS VR2 and Sense controllers. Each TV guest uses a separate DualSense. The players share a JVM and audio. The existing Fabric PSVR2 and Fabric Couch Co-op instances keep their own modes.
+
+## Four-player trial
+
+Use a separate PS5 user for each DualSense. Have guests press Options and choose distinct profiles one at a time. The first guest fills the TV. Two share the TV using the configured split. With three guests the first TV player gets the top half and the others share the bottom. P1 keeps the headset. Test removing the middle guest and rejoining. Look for the new P2, P3 and P4 frame sizes in `/startup-tail.log`.
+
+Start with the v0.8 hybrid setup, without extra mods. Then try **Sodium** alone via Mods → Browse, using the Fabric build for 26.3. Desktop checks use 0.9.4+mc26.3. Test Fabric Couch Co-op separately with the same Sodium version. Sodium is optional and is not bundled. Sodium Extra, Iris, Vitrail and ImmediatelyFast remain disabled for these loaders. If rendering breaks, disable Sodium and restart. The startup log records whether Sodium loaded.
+
+To run both desktop checks with a local jar, use `VivecraftMod/gradlew -p couchcraft creativeChecks hybridChecks -PsodiumJar=/absolute/path/to/sodium.jar`. Check actual chunk visibility, independent inventories and headset tracking on console before combining loaders.
 
 ## TV output with the headset worn
 
@@ -23,7 +31,7 @@ Reuse an existing hybrid instance. On the first join, check that selecting a pro
 5. Face different directions. Verify that P1 sees stereo in the headset and P2 sees one full-screen flat camera. Open each inventory separately and test movement while the other player is in a menu.
 6. Have P2 hold **Touchpad + Options** to leave. Check that the TV returns to mirroring P1. Press Options to rejoin and check the saved guest inventory.
 
-Only one local guest is enabled. Turning off VR removes the guest. Hybrid online sign-in, four-player hybrid and shader compatibility are outside this test. TV refresh can differ from headset refresh.
+Up to three local guests can join. Turning off VR removes the guest. Hybrid online sign-in and shader compatibility are outside this test. TV refresh can differ from headset refresh.
 
 ## Diagnostics
 

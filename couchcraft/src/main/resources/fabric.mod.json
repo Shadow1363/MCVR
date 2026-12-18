@@ -28,7 +28,6 @@
 		"java": ">=25"
 	},
 	"breaks": {
-		"sodium": "*",
 		"iris": "*"
 	}
 }

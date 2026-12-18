@@ -98,5 +98,18 @@ tasks.register('hybridChecks', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'mcvr.hybrid', 'true'
     systemProperty 'prosperocraft.psvr2', 'true'
-    systemProperty 'fabric.addMods', fileTree('../VivecraftMod/build/libs') { include '*fabric.jar' }.singleFile.absolutePath
+    def vr = fileTree('../VivecraftMod/build/libs') { include '*fabric.jar' }.singleFile
+    systemProperty 'fabric.addMods', vr.absolutePath
+}
+
+// Supply a local Fabric Sodium jar with -PsodiumJar=/absolute/path/to/sodium.jar.
+if (project.hasProperty('sodiumJar')) {
+    ['creativeChecks', 'hybridChecks'].each { taskName ->
+        tasks.named(taskName, JavaExec) {
+            def mods = [file(project.property('sodiumJar'))]
+            if (taskName == 'hybridChecks') mods.add(fileTree('../VivecraftMod/build/libs') { include '*fabric.jar' }.singleFile)
+            systemProperty 'fabric.addMods', files(mods).asPath
+            systemProperty 'mcvr.test.sodium', 'true'
+        }
+    }
 }

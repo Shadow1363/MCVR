@@ -53,7 +53,7 @@ public final class CouchHud {
 
 		Minecraft minecraft = Minecraft.getInstance();
 		graphics.nextStratum();
-		if (!Hybrid.ENABLED && Couch.isSplit()) {
+		if (Couch.isSplit() && (!Hybrid.ENABLED || (!context.primary && Couch.contexts().size() > 2))) {
 			// A permanent hairline in the player's color along the top edge of their view.
 			graphics.fill(0, 0, graphics.guiWidth(), 1, context.color());
 		}

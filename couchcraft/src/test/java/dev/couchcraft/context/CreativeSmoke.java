@@ -19,6 +19,13 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Class.forName("net.minecraft.client.Minecraft",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, loader);
+            if (Boolean.getBoolean("mcvr.test.sodium")) {
+                var extension = Class.forName("net.caffeinemc.mods.sodium.client.world.LevelRendererExtension", false, loader);
+                if (!extension.isAssignableFrom(net.minecraft.client.renderer.LevelRenderer.class))
+                    throw new AssertionError("Sodium level renderer mixin missing");
+                Class.forName("net.minecraft.client.renderer.GameRenderer", false, loader);
+                System.out.println("PASS Sodium level renderer hybrid=" + Hybrid.ENABLED);
+            }
             if (Hybrid.ENABLED) {
                 if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vivecraft"))
                     throw new AssertionError("missing Vivecraft");
@@ -31,6 +38,20 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
                 var state = Class.forName("org.vivecraft.client_vr.VRState");
                 var running = state.getField("VR_RUNNING");
                 running.setBoolean(null, true);
+                for (int guests : new int[]{1, 2, 3, 2, 1}) {
+                    var views = Layouts.compute(guests, 1920, 1080, Layouts.TwoPlayer.SIDE_BY_SIDE);
+                    for (int i = 0; i < guests; i++) {
+                        Hybrid.select(true);
+                        if (running.getBoolean(null)) throw new AssertionError("guest inherited VR");
+                        var view = views.get(i);
+                        var frame = VirtualWindow.Frame.of(view, 1, 1, 2);
+                        if (frame.framebufferWidth() != view.width() || frame.framebufferHeight() != view.height())
+                            throw new AssertionError("bad TV frame");
+                        Hybrid.select(false);
+                        if (!running.getBoolean(null)) throw new AssertionError("VR lost between guests");
+                    }
+                }
+                System.out.println("PASS hybrid one to three TV windows and back");
                 Hybrid.select(true);
                 if (running.getBoolean(null) || !Boolean.TRUE.equals(bridge.getMethod("guest").invoke(null)))
                     throw new AssertionError("guest still in VR");

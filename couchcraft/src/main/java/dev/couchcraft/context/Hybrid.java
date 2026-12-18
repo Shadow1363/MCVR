@@ -2,6 +2,9 @@ package dev.couchcraft.context;
 
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.couchcraft.input.ConsolePads;
+import dev.couchcraft.CouchConfig;
+import dev.couchcraft.render.Compositor;
+import java.util.List;
 import dev.couchcraft.mixin.access.MinecraftAccessor;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
@@ -9,12 +12,13 @@ import java.util.function.Consumer;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 
-/** The TV player uses a full-size, independent vanilla renderer after stereo submission. */
+/** Only the TV guests share the compositor after stereo submission. */
 public final class Hybrid {
 	public static final boolean ENABLED = Boolean.getBoolean("mcvr.hybrid");
 	private static BooleanSupplier running = () -> false;
 	private static Consumer<Boolean> switchView;
 	private static boolean firstFrame;
+	private static Layout tv;
 
 	private Hybrid() {}
 
@@ -39,26 +43,40 @@ public final class Hybrid {
 		if (ENABLED && switchView != null) switchView.accept(guest);
 	}
 
-	static VirtualWindow.Frame tvFrame(Minecraft mc) {
+	record Layout(int width, int height, double sx, double sy, List<Viewport> views) {
+		VirtualWindow.Frame frame(Minecraft mc, int index) {
+			var v = views.get(index);
+			int scale = VirtualWindow.Frame.calculateScale(v.width(), v.height(), mc.options.guiScale().get(), mc.isEnforceUnicode());
+			return VirtualWindow.Frame.of(v, sx, sy, scale);
+		}
+	}
+
+	static Layout layout(Minecraft mc, int guests) {
 		select(true);
 		try {
 			var window = mc.getWindow();
 			int w = Math.max(1, window.getWidth()), h = Math.max(1, window.getHeight());
-			int scale = VirtualWindow.Frame.calculateScale(w, h, mc.options.guiScale().get(), mc.isEnforceUnicode());
-			return VirtualWindow.Frame.of(new Viewport(0, 0, w, h),
-				(double)Math.max(1, window.getScreenWidth()) / w,
-				(double)Math.max(1, window.getScreenHeight()) / h, scale);
+			return new Layout(w, h, (double)Math.max(1, window.getScreenWidth()) / w,
+				(double)Math.max(1, window.getScreenHeight()) / h,
+				Layouts.compute(guests, w, h, CouchConfig.get().twoPlayerLayout()));
 		} finally {
 			select(false);
 		}
 	}
 
+	static void apply(Layout layout) {
+		tv = layout;
+		firstFrame = true;
+		if (layout.views.size() == 1) Compositor.release();
+	}
+
 	private static GpuTextureView draw(DeltaTracker delta, boolean advance) {
 		if (!active() || !Couch.isSplit()) return null;
-		var guest = Couch.contexts().get(1);
+		var players = Couch.contexts();
+		var guests = players.subList(1, players.size());
 		var mc = Minecraft.getInstance();
 		int limit = mc.gameRenderer.gameRenderState().framerateLimit;
-		try (var ignored = Couch.enter(guest)) {
+		Couch.forEachGuest(() -> {
 			mc.gui.update();
 			if (advance && mc.level != null) mc.level.update();
 			mc.gameRenderer.update(delta);
@@ -66,12 +84,14 @@ public final class Hybrid {
 			mc.gameRenderer.gameRenderState().framerateLimit = limit;
 			mc.gameRenderer.extract(delta, advance);
 			mc.gameRenderer.render();
-			var target = mc.gameRenderer.mainRenderTarget();
-			if (!firstFrame) {
-				ConsolePads.note("hybrid TV frame " + target.width + "x" + target.height);
-				firstFrame = true;
+			if (firstFrame) {
+				var target = mc.gameRenderer.mainRenderTarget();
+				ConsolePads.note("hybrid TV P" + (Couch.current().slot + 1) + " " + target.width + "x" + target.height);
 			}
-			return target.getColorTextureView();
-		}
+		});
+		firstFrame = false;
+		if (guests.size() == 1) return guests.getFirst().gameRenderer.mainRenderTarget().getColorTextureView();
+		Compositor.composite(guests, tv.width, tv.height);
+		return Compositor.view();
 	}
 }

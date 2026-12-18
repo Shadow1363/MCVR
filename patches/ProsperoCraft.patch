@@ -2234,7 +2234,7 @@ index 097f9cc..c37cd02 100644
  }
 diff --git a/client/launcher/java/ProsperoVR.java b/client/launcher/java/ProsperoVR.java
 new file mode 100644
-index 0000000..eca1885
+index 0000000..76b3ebc
 --- /dev/null
 +++ b/client/launcher/java/ProsperoVR.java
 @@ -0,0 +1,63 @@
@@ -2265,7 +2265,7 @@ index 0000000..eca1885
 +  String key="fabric.debug.disableModIds";
 +  var disabled=new java.util.LinkedHashSet<>(Arrays.asList(System.getProperty(key,"").split(",")));
 +  disabled.remove("");
-+  disabled.addAll(Arrays.asList("controlify","prosperocraft_controlify_keyboard","vivecraft","sodium","sodium-extra","iris","vitrail","immediatelyfast"));
++  disabled.addAll(Arrays.asList("controlify","prosperocraft_controlify_keyboard","vivecraft","sodium-extra","iris","vitrail","immediatelyfast"));
 +  if(hybrid){
 +   disabled.remove("vivecraft");
 +   System.setProperty("mcvr.hybrid","true");
@@ -3643,7 +3643,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..92fab3a
+index 0000000..b218db4
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -3676,7 +3676,7 @@ index 0000000..92fab3a
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T51 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T52 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -3692,7 +3692,7 @@ index 0000000..92fab3a
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T51 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T52 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -4739,10 +4739,10 @@ index 0000000..203268e
 +}
 diff --git a/tests/psvr2/LauncherTest.java b/tests/psvr2/LauncherTest.java
 new file mode 100644
-index 0000000..11ce578
+index 0000000..74b7b2a
 --- /dev/null
 +++ b/tests/psvr2/LauncherTest.java
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,86 @@
 +import java.nio.file.*;
 +import java.io.File;
 +
@@ -4793,10 +4793,12 @@ index 0000000..11ce578
 +   assert System.getProperty("fabric.debug.disableModIds").contains("controlify");
 +   assert "0".equals(System.getProperty("ps5.temporaryControls"));
 +   assert System.getProperty("fabric.debug.disableModIds").contains("vivecraft");
++   assert !java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")).contains("sodium");
 +   ProsperoVR.prepareCouch(jar,true);
 +   assert Boolean.getBoolean("mcvr.hybrid");
 +   assert !System.getProperty("fabric.debug.disableModIds").contains("vivecraft");
-+   assert System.getProperty("fabric.debug.disableModIds").contains("sodium");
++   assert !java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")).contains("sodium");
++   assert System.getProperty("fabric.debug.disableModIds").contains("sodium-extra");
 +   System.clearProperty("mcvr.hybrid");
 +   for(String key:new String[]{"fabric.addMods","fabric.debug.disableModIds","ps5.temporaryControls"})System.clearProperty(key);
 +   assert ProsperoVR.armPreload(game,false);
@@ -5280,7 +5282,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..93334de
+index 0000000..7629543
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -5305,14 +5307,14 @@ index 0000000..93334de
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T51 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T52 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T51 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T52 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T51 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T52 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

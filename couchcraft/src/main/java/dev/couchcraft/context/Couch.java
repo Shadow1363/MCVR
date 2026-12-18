@@ -78,6 +78,8 @@ public final class Couch {
 			CONTEXTS.add(primary);
 			current = primary;
 			Hybrid.initialize();
+			ConsolePads.note("sodium " + net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("sodium")
+				.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("off"));
 			LOGGER.info("[Couchcraft] Ready. Press Options on a guest controller in a singleplayer world to join.");
 		}
 
@@ -138,9 +140,15 @@ public final class Couch {
 					if (Gamepads.seat(Gamepads.number(pad)) == 0 && primary().pad == null) attachPad(primary(), pad);
 					continue;
 				}
-				// The Sense pair belongs to P1. The first DualSense to opt in owns the TV.
+				// The Sense pair belongs to P1. Assign the TV seats in join order.
 				if (pad.pressed(Gamepad.START)) {
-					PlayerContext returning = padlessGuest(1);
+					PlayerContext returning = null;
+					for (PlayerContext player : CONTEXTS) {
+						if (!player.primary && player.pad == null && pad.deviceKey().equals(player.lastDevice)) {
+							returning = player;
+							break;
+						}
+					}
 					if (returning != null) attachPad(returning, pad);
 					else if (canAddGuest(minecraft) && minecraft.level != null && minecraft.player != null) {
 						ConsolePads.note("hybrid TV join");
@@ -349,6 +357,7 @@ public final class Couch {
 		}
 
 		context.pad = pad;
+		context.lastDevice = pad.deviceKey();
 		pad.claim(context);
 		pad.consumeAll();
 		context.badgeSince = System.currentTimeMillis();
@@ -524,14 +533,18 @@ public final class Couch {
 			layoutDirty = false;
 			primary().frame = null;
 			if (isSplit()) {
-				var guest = CONTEXTS.get(1);
-				guest.frame = Hybrid.tvFrame(minecraft);
-				guest.viewport = new Viewport(0, 0, guest.frame.framebufferWidth(), guest.frame.framebufferHeight());
-				try (Scope ignored = enter(guest)) {
-					var screen = guest.gui.screen();
-					if (screen != null) screen.resize(guest.frame.guiScaledWidth(), guest.frame.guiScaledHeight());
-					guest.mouseHandler.setIgnoreFirstMove();
+				var layout = Hybrid.layout(minecraft, CONTEXTS.size() - 1);
+				for (int i = 1; i < CONTEXTS.size(); i++) {
+					var guest = CONTEXTS.get(i);
+					guest.viewport = layout.views().get(i - 1);
+					guest.frame = layout.frame(minecraft, i - 1);
+					try (Scope ignored = enter(guest)) {
+						var screen = guest.gui.screen();
+						if (screen != null) screen.resize(guest.frame.guiScaledWidth(), guest.frame.guiScaledHeight());
+						guest.mouseHandler.setIgnoreFirstMove();
+					}
 				}
+				Hybrid.apply(layout);
 			}
 			return;
 		}
@@ -590,7 +603,7 @@ public final class Couch {
 	// ---------------------------------------------------------------- guests
 
 	public static boolean canAddGuest(final Minecraft minecraft) {
-		return ready() && (Hybrid.ENABLED ? Hybrid.active() && !isSplit() : CONTEXTS.size() < MAX_PLAYERS) && minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null;
+		return ready() && (!Hybrid.ENABLED || Hybrid.active()) && CONTEXTS.size() < MAX_PLAYERS && minecraft.hasSingleplayerServer() && minecraft.getSingleplayerServer() != null;
 	}
 
 	private static int freeSlot() {
@@ -695,7 +708,7 @@ public final class Couch {
 		}
 
 		// A late P2 must not claim a disconnected P3's viewport or identity.
-		int slot = Hybrid.ENABLED ? 1 : pad == null ? freeSlot() : Gamepads.seat(Gamepads.number(pad));
+		int slot = (Hybrid.ENABLED || pad == null) ? freeSlot() : Gamepads.seat(Gamepads.number(pad));
 		if (slot <= 0 || CONTEXTS.stream().anyMatch(c -> c.slot == slot)) {
 			return null;
 		}
@@ -712,8 +725,9 @@ public final class Couch {
 		Viewport viewport;
 		VirtualWindow.Frame frame;
 		if (Hybrid.ENABLED) {
-			frame = Hybrid.tvFrame(minecraft);
-			viewport = new Viewport(0, 0, frame.framebufferWidth(), frame.framebufferHeight());
+			var layout = Hybrid.layout(minecraft, CONTEXTS.size());
+			viewport = layout.views().get(index - 1);
+			frame = layout.frame(minecraft, index - 1);
 			Hybrid.select(true);
 		} else {
 			List<Viewport> viewports = Layouts.compute(CONTEXTS.size() + 1, minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight(), CouchConfig.get().twoPlayerLayout());

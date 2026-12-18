@@ -66,6 +66,7 @@ public final class PlayerContext {
 	VirtualWindow.@Nullable Frame frame;
 
 	public @Nullable Gamepad pad;
+	@Nullable String lastDevice;
 	public final PadController controller;
 	public int serverPositions;
 	private long lastReport, lastFrame, worstGap;

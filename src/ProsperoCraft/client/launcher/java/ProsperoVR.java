@@ -25,7 +25,7 @@ final class ProsperoVR {
   String key="fabric.debug.disableModIds";
   var disabled=new java.util.LinkedHashSet<>(Arrays.asList(System.getProperty(key,"").split(",")));
   disabled.remove("");
-  disabled.addAll(Arrays.asList("controlify","prosperocraft_controlify_keyboard","vivecraft","sodium","sodium-extra","iris","vitrail","immediatelyfast"));
+  disabled.addAll(Arrays.asList("controlify","prosperocraft_controlify_keyboard","vivecraft","sodium-extra","iris","vitrail","immediatelyfast"));
   if(hybrid){
    disabled.remove("vivecraft");
    System.setProperty("mcvr.hybrid","true");
