@@ -2914,10 +2914,10 @@ index be39582..5841079 100644
  }
 diff --git a/client/psvr2/bridge.hpp b/client/psvr2/bridge.hpp
 new file mode 100644
-index 0000000..ef8acd6
+index 0000000..5bafb6f
 --- /dev/null
 +++ b/client/psvr2/bridge.hpp
-@@ -0,0 +1,368 @@
+@@ -0,0 +1,379 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <jni.h>
@@ -3081,6 +3081,13 @@ index 0000000..ef8acd6
 +        return mask;
 +    }
 +    static Session session;
++    // One Minecraft launch per process. Preserve the selected route across VR restarts.
++    static bool hybridTV = false;
++    if (op == 46) {
++        if (session.active) return -1;
++        hybridTV = true;
++        return 0;
++    }
 +    static uint64_t start, last, worst, blankCount, blankTime;
 +    static unsigned submitted, generated, slow;
 +#ifdef MCVR_LSFG
@@ -3261,6 +3268,10 @@ index 0000000..ef8acd6
 +        blankCount = blankTime = 0;
 +        const int target = op == 24 ? 120 : op == 22 ? 90 : 60;
 +        pc_vr_note("output.request.hz", target);
++        // Ghost-VR enables Hmd2 mirroring by default before entering VR mode.
++        // Leave VideoOut to the game's swapchain for the independent TV player.
++        if (hybridTV && !session.active) psvr2_set_mirror(0);
++        pc_vr_note("output.hybridTV", hybridTV ? 1 : 0);
 +        result = session.open(buffers, data, eye, target);
 +        if (!result) {
 +            pc_vr_note("output.render.hz", int(psvr2_frame_hz()));
@@ -3627,7 +3638,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..4c8eef3
+index 0000000..07625a6
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -3660,7 +3671,7 @@ index 0000000..4c8eef3
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T49 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T50 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -3676,7 +3687,7 @@ index 0000000..4c8eef3
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T49 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T50 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -3980,7 +3991,7 @@ index 0000000..3b5c0a5
 +};
 +}
 diff --git a/client/startup/ClientStartup25.java b/client/startup/ClientStartup25.java
-index d3b4df9..8a79949 100644
+index d3b4df9..57658a8 100644
 --- a/client/startup/ClientStartup25.java
 +++ b/client/startup/ClientStartup25.java
 @@ -8,6 +8,17 @@ import org.lwjgl.system.MemoryUtil;
@@ -4001,7 +4012,7 @@ index d3b4df9..8a79949 100644
   public static native void checkpoint(String text);
   public static native void nativeSnapshot(long elapsedMillis,int phase);
   public static native boolean launcherMenu();
-@@ -425,8 +436,24 @@ public final class ClientStartup25 {
+@@ -425,8 +436,27 @@ public final class ClientStartup25 {
     if(!gamePreflight())throw new IllegalStateException("Original artifact preflight failed; inspect startup logs");
     stage("PS5_LAUNCH phase=PREPARE_INSTANCE");
     Path work=ProsperoLauncher.selectedWork();prepareWork(work);prepareAudio(work);
@@ -4013,6 +4024,9 @@ index d3b4df9..8a79949 100644
 +    console.println("PS5_PSVR2 "+vr);
 +    if("BUNDLED".equals(vr)) {
 +     try{
++      // The hybrid renderer owns TV presentation even when the headset was preloaded.
++      if(Boolean.getBoolean("mcvr.hybrid") && psvr2(46,null,null,null,null)!=0)
++       throw new IllegalStateException("Hybrid TV routing must precede VR output");
 +      boolean manual=psvr2(10,null,null,null,null)==1;
 +      if(ProsperoVR.armPreload(work,manual)){
 +       float[] init={1,0,0,0,0,0,0};
@@ -4335,10 +4349,10 @@ index 0000000..03e3025
 +}
 diff --git a/tests/psvr2/ClientStartup25.java b/tests/psvr2/ClientStartup25.java
 new file mode 100644
-index 0000000..9f4071a
+index 0000000..d71ddf2
 --- /dev/null
 +++ b/tests/psvr2/ClientStartup25.java
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,145 @@
 +import java.nio.ByteBuffer;
 +
 +public class ClientStartup25 {
@@ -4442,7 +4456,9 @@ index 0000000..9f4071a
 +        assert call(1) == 3;
 +        assert call(4) == 1 && data[7]==1 && data[18]==0 && call(2) == 0;
 +        assert call(4) == 2 && data[7]==0 && data[18]==0;
++        assert call(46) == -1; // never change the output route mid-session
 +        assert call(3) == 0 && call(3) == 0;
++        assert psvr2(46,null,null,null,null) == 0;
 +        verify();
 +        for(int eye:new int[]{1280,1440,1600}){
 +            int size=eye*eye*8;
@@ -5069,10 +5085,10 @@ index 0000000..afd8dcc
 +}
 diff --git a/tests/psvr2/mock.cpp b/tests/psvr2/mock.cpp
 new file mode 100644
-index 0000000..33ea2b9
+index 0000000..1f12cd6
 --- /dev/null
 +++ b/tests/psvr2/mock.cpp
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,181 @@
 +#define MCVR_LSFG 1
 +#include "../../client/psvr2/bridge.hpp"
 +extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
@@ -5172,6 +5188,8 @@ index 0000000..33ea2b9
 +    info->fov[1] = 1.1f;
 +    info->fov[2] = info->fov[3] = 1.f;
 +}
++static int mirror = 1;
++void psvr2_set_mirror(int on) { mirror = on; }
 +static int rate;
 +float psvr2_frame_hz(){return float(rate);}
 +float psvr2_refresh_hz(){return rate==90?90.f:120.f;}
@@ -5181,6 +5199,7 @@ index 0000000..33ea2b9
 +    return 0;
 +}
 +int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
++    assert(mirror == (starts < 4));
 +    assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3);
 +    assert(mode == ((starts==2 || starts==5) ? PSVR2_MODE_90 : starts==6 ? PSVR2_MODE_120 : PSVR2_MODE_120_HALF));
 +    rate = mode == PSVR2_MODE_120 ? 120 : mode == PSVR2_MODE_90 ? 90 : 60;
@@ -5253,7 +5272,7 @@ index 0000000..33ea2b9
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..e91a16d
+index 0000000..364dcc1
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,41 @@
@@ -5278,13 +5297,13 @@ index 0000000..e91a16d
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T49 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T50 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T49 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T50 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

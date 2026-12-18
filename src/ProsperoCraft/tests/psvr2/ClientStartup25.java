@@ -101,7 +101,9 @@ public class ClientStartup25 {
         assert call(1) == 3;
         assert call(4) == 1 && data[7]==1 && data[18]==0 && call(2) == 0;
         assert call(4) == 2 && data[7]==0 && data[18]==0;
+        assert call(46) == -1; // never change the output route mid-session
         assert call(3) == 0 && call(3) == 0;
+        assert psvr2(46,null,null,null,null) == 0;
         verify();
         for(int eye:new int[]{1280,1440,1600}){
             int size=eye*eye*8;

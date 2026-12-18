@@ -1,10 +1,16 @@
-# Hybrid VR + TV · Test 49
+# Hybrid VR + TV · Test 50
 
 This experimental loader runs two players in a shared local Minecraft 26.3 world. P1 uses PS VR2 and Sense controllers. P2 uses a DualSense and the whole TV. The players share a JVM and audio. The existing Fabric PSVR2 and Fabric Couch Co-op instances keep their own modes.
 
+## TV output with the headset worn
+
+Test 50 requests a separate TV output before entering VR mode. Ghost-VR normally enables the headset mirror at this stage. Hybrid leaves TV presentation to Minecraft, which supplies the headset preview until P2 joins. The regular PS VR2 loader retains its normal hardware mirror.
+
+Keep the headset on during the join. Verify that the TV shows the profile picker, then P2’s world. Have P1 turn their head while P2 stands still and check that only P1’s view moves. The entry `output.hybridTV 1` in `/psvr2.log` records the requested route. It cannot confirm the physical TV image.
+
 ## Retesting guest login
 
-Reuse a Test 48 hybrid instance. On the first join, check that selecting a profile takes P2 into the world and that P1 can still move. Then leave as P2 and rejoin with the same profile. Test 49 keeps the loading screen but defers its forced redraw until the next normal TV pass. Look for `hybrid deferred guest screen` in the startup log. If P2 disconnects, check `/exceptions.log` for the first login packet error.
+Reuse an existing hybrid instance. On the first join, check that selecting a profile takes P2 into the world and that P1 can still move. Then leave as P2 and rejoin with the same profile. Test 49 introduced a fix that keeps the loading screen but defers its forced redraw until the next normal TV pass. Look for `hybrid deferred guest screen` in the startup log. If P2 disconnects, check `/exceptions.log` for the first login packet error.
 
 ## First run
 

@@ -444,6 +444,9 @@ public final class ClientStartup25 {
     console.println("PS5_PSVR2 "+vr);
     if("BUNDLED".equals(vr)) {
      try{
+      // The hybrid renderer owns TV presentation even when the headset was preloaded.
+      if(Boolean.getBoolean("mcvr.hybrid") && psvr2(46,null,null,null,null)!=0)
+       throw new IllegalStateException("Hybrid TV routing must precede VR output");
       boolean manual=psvr2(10,null,null,null,null)==1;
       if(ProsperoVR.armPreload(work,manual)){
        float[] init={1,0,0,0,0,0,0};

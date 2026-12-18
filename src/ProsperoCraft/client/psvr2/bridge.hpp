@@ -161,6 +161,13 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         return mask;
     }
     static Session session;
+    // One Minecraft launch per process. Preserve the selected route across VR restarts.
+    static bool hybridTV = false;
+    if (op == 46) {
+        if (session.active) return -1;
+        hybridTV = true;
+        return 0;
+    }
     static uint64_t start, last, worst, blankCount, blankTime;
     static unsigned submitted, generated, slow;
 #ifdef MCVR_LSFG
@@ -341,6 +348,10 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         blankCount = blankTime = 0;
         const int target = op == 24 ? 120 : op == 22 ? 90 : 60;
         pc_vr_note("output.request.hz", target);
+        // Ghost-VR enables Hmd2 mirroring by default before entering VR mode.
+        // Leave VideoOut to the game's swapchain for the independent TV player.
+        if (hybridTV && !session.active) psvr2_set_mirror(0);
+        pc_vr_note("output.hybridTV", hybridTV ? 1 : 0);
         result = session.open(buffers, data, eye, target);
         if (!result) {
             pc_vr_note("output.render.hz", int(psvr2_frame_hz()));
