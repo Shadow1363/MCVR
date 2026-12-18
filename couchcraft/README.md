@@ -28,3 +28,19 @@ Use a guest name matching a Minecraft Java username. On joining a local world, M
 The skin affects appearance on this console only. Guest UUIDs and inventories stay with their local profiles. Rename a profile while it is inactive and rejoin to change the name used for lookup. If nothing matches, Minecraft supplies the fallback.
 
 To test, join with a guest matching a known custom skin. Check the other player's view and the log for `Applied public skin`. Leave and rejoin with lookup disabled and check for `Applied cached skin`. Then add an override, rejoin and check for `Applied local skin`. Reopen the world for host changes.
+
+## Creative inventory search · Test 42
+
+Open the magnifying-glass tab in Creative. P2–P4 get a keyboard inside their own view. P1 can keep using the physical mouse and keyboard. Any controller can open or reopen the overlay with L3 or by clicking the search field.
+
+| Control | Action |
+| --- | --- |
+| Left stick or D-pad | Point at a key |
+| Cross | Press the highlighted key |
+| Square / Triangle | Delete / space |
+| R2, Options or Search | Apply the draft and return to items |
+| Circle or L3 | Discard the draft |
+
+To check isolation, leave P1 searching for `stone` and search for `oak`, `glass` and `wool` on P2–P4. Take an item on each screen, switch tabs on one controller and check that the others keep their results. The log records search refresh duration in microseconds without query text.
+
+The headless Fabric check uses Minecraft 26.3 with empty test tags and omits the optional instrument registry. It exercises per-player grids and catalogue invalidation. Physical input, frame pacing and graphics still require console testing.

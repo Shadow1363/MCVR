@@ -67,6 +67,13 @@ public final class CouchHud {
 		}
 
 		if (context.pad != null && minecraft.gui.screen() != null && context.controller.hasCursor()) {
+			var keyboard = context.controller.keyboard;
+			if (keyboard.open()) {
+				keyboard.draw(graphics, minecraft, context.slot);
+				graphics.nextStratum();
+				drawCursor(graphics, keyboard.pointerX(graphics.guiWidth()), keyboard.pointerY(graphics.guiHeight()), context.color());
+				return;
+			}
 			int x = (int)context.controller.cursorGuiX(minecraft.getWindow());
 			int y = (int)context.controller.cursorGuiY(minecraft.getWindow());
 			drawCursor(graphics, x, y, context.color());

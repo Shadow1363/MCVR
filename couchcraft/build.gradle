@@ -69,3 +69,18 @@ tasks.register('consoleChecks', JavaExec) {
 }
 check.dependsOn consoleChecks
 tasks.named('test') { exclude '**/ConsoleChecks.class' } // Run via JavaExec above
+
+// Isolate the Fabric pre-launch test from the user's normal run directory.
+tasks.register('creativeChecks', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+    workingDir = layout.buildDirectory.dir('creative-checks').get().asFile
+    doFirst { workingDir.mkdirs() }
+    maxHeapSize = '1600m'
+    enableAssertions = true
+    systemProperty 'fabric.development', 'true'
+    systemProperty 'java.awt.headless', 'true'
+}
+tasks.named('test') { exclude '**/CreativeSmoke.class' }
+check.dependsOn creativeChecks

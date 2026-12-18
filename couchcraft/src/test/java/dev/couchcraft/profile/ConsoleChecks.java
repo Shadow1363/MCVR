@@ -11,6 +11,7 @@ import java.util.Arrays;
 import dev.couchcraft.context.Layouts;
 import dev.couchcraft.input.Gamepads;
 import dev.couchcraft.input.PadController;
+import dev.couchcraft.input.SearchKeyboard;
 import java.nio.file.Files;
 
 public final class ConsoleChecks {
@@ -43,6 +44,18 @@ public final class ConsoleChecks {
             assert right.x() + right.width() == width && right.height() == 1080;
             assert Layouts.compute(1, width, 1080, Layouts.TwoPlayer.STACKED).getFirst().width() == width;
         }
+        assert SearchKeyboard.hit(-1, 20) == -1 && SearchKeyboard.hit(200, 0) == -1;
+        assert SearchKeyboard.hit(0, 100) == -1 && SearchKeyboard.hit(199, 99) == 43;
+        for (int i=0; i<40; i++) assert SearchKeyboard.hit(i%10*20+10, i/10*20+10) == i;
+        String query = "";
+        for (int i : new int[]{37, 21, 14, 18, 35, 12}) query = SearchKeyboard.edit(query, i);
+        assert query.equals("#stone");
+        assert SearchKeyboard.edit(query, 41).equals("#ston");
+        assert SearchKeyboard.edit(query, 42).isEmpty();
+        assert SearchKeyboard.edit(query, 40).equals("#stone ");
+        assert SearchKeyboard.edit("a".repeat(50), 10).length() == 50;
+        assert SearchKeyboard.edit(query, 43).equals(query);
+        System.out.println("PASS creative keyboard hit testing, item tags, editing and length limits");
         checkSkinFiles();
         var dir = Files.createTempDirectory("couch-test");
         try {

@@ -1,0 +1,51 @@
+package dev.couchcraft.context;
+import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.flag.FeatureFlags;
+import dev.couchcraft.mixin.access.CreativeScreenAccess;
+
+public class CreativeSmoke implements PreLaunchEntrypoint {
+    public void onPreLaunch() {
+        try {
+            SharedConstants.tryDetectVersion();
+            Bootstrap.bootStrap();
+            var lookup = VanillaRegistries.createWorldLookup();
+            // No world data packs in the headless harness. Use empty tags and omit
+            // the optional instrument registry, which needs the bound goat horn tag.
+            var bind = net.minecraft.core.Holder.Reference.class.getDeclaredMethod("bindTags",java.util.Collection.class);
+            bind.setAccessible(true);
+            for(var r : lookup.listRegistries().toList()) for(var item : r.listElements().toList()) bind.invoke(item,java.util.List.of());
+            for (var pending : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup)) pending.apply();
+            var states = new CreativeState[4];
+            var providers = new HolderLookup.Provider[4];
+            var grids = new java.util.HashSet<>();
+            var items = new Object[4];
+            for (int i=0; i<4; i++) {
+                var state = states[i] = new CreativeState();
+                providers[i] = HolderLookup.Provider.create(lookup.listRegistries().filter(r -> !r.key().equals(net.minecraft.core.registries.Registries.INSTRUMENT)));
+                state.load();
+                if (!grids.add(CreativeScreenAccess.couchcraft$grid())) throw new AssertionError("grid");
+                if (!CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS,i%2==0,providers[i])) throw new AssertionError("initial");
+                if(i%2==0) CreativeScreenAccess.couchcraft$select(CreativeModeTabs.searchTab());
+                items[i] = CreativeModeTabs.searchTab().getDisplayItems();
+                state.save();
+            }
+            for (int i=0;i<400;i++) {
+                int slot = i%4;
+                states[slot].load();
+                if (CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS,slot%2==0,providers[slot])) throw new AssertionError("rebuild");
+                if (items[slot]!=CreativeModeTabs.searchTab().getDisplayItems()) throw new AssertionError("items");
+                if ((CreativeScreenAccess.couchcraft$selected()==CreativeModeTabs.searchTab())!=(slot%2==0)) throw new AssertionError("selected");
+                states[slot].save();
+            }
+            if (!CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS,true,providers[3])) throw new AssertionError("permission change");
+            if (!CreativeModeTabs.tryRebuildTabContents(FeatureFlags.DEFAULT_FLAGS,true,providers[0])) throw new AssertionError("registry change");
+            System.out.println("PASS four creative grids and 400 switches with zero redundant rebuilds, permission change rebuilt");
+            System.exit(0);
+        } catch(Throwable t) {t.printStackTrace(); System.exit(1);}
+    }
+}

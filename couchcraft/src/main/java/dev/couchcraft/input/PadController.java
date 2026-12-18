@@ -34,6 +34,7 @@ public final class PadController {
 	private static final long LEAVE_HOLD_NANOS = 1_200_000_000L;
 
 	private final PlayerContext context;
+	public final SearchKeyboard keyboard = new SearchKeyboard();
 	/** Which world bindings this controller is currently holding down, so releases always match presses. */
 	private final boolean[] holding = new boolean[Binding.values().length];
 	private long lastFrameNanos = Util.getNanos();
@@ -95,6 +96,7 @@ public final class PadController {
 		this.lastFrameNanos = now;
 		Gamepad pad = this.context.pad;
 		if (pad == null) {
+			this.keyboard.reset();
 			this.releaseWorldBindings(minecraft.options);
 			return;
 		}
@@ -108,6 +110,7 @@ public final class PadController {
 		}
 
 		Screen screen = minecraft.gui.screen();
+		if (screen != this.cursorScreen) this.keyboard.reset();
 		if (screen != null || minecraft.player == null) {
 			this.releaseWorldBindings(minecraft.options);
 			if (screen != null) {
@@ -227,6 +230,8 @@ public final class PadController {
 			LogUtils.getLogger().info("[Couchcraft] P{} menu {} {}x{}", context.slot + 1,
 				screen.getClass().getSimpleName(), screenWidth, screenHeight);
 		}
+
+		if (keyboard.handle(screen, pad, dt, context.slot, heldMenuButton >= 0, cursorGuiX(window), cursorGuiY(window))) return;
 
 		if (this.hintFramesLeft > 0) {
 			this.hintFramesLeft--;
