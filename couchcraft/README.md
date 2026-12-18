@@ -13,7 +13,7 @@ This local fork of [Zortos’s Couchcraft 0.2.0](https://github.com/zortos293/Co
 
 The PS5 user selects a controller slot. A separate local guest profile selects the Minecraft identity. Profiles live in the instance’s `config/couchcraft-profiles.json`. The world saves player data by UUID. No second Microsoft login is provided.
 
-The launcher skips Controlify and the VR preset for couch instances. Keep Sodium, Iris, Vitrail and Vivecraft out of this test. VR plus TV and remote multiplayer co-op are outside this build.
+The launcher skips Controlify and the VR preset for couch instances. Keep Sodium, Iris, Vitrail and Vivecraft out of this test. TV co-op supports four local players or [two online players](../docs/COUCH-ONLINE.md). Simultaneous VR and TV play is unavailable.
 
 For problems, capture the live Minecraft log at `http://<PS5-IP>:8765/exceptions.log` and note the last successful step. Look for `[Couchcraft]` lines for controller detection, profile selection and joining.
 

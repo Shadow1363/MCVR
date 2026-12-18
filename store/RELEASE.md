@@ -1,17 +1,13 @@
-# MCVR v0.67.1 · Creative inventory search
+# MCVR v0.69 · Two-player online split screen
 
-Download **PPSA73642.zip** (00.007.042). Back up your worlds before installing. This replaces other MCVR builds, including the Quest preview. Minecraft Java Edition ownership is required.
+Install **PPSA73642.zip** (00.007.046). Back up worlds before updating. This replaces previous MCVR installations including the Quest preview. Four-player local co-op remains available.
 
-**Creative inventory search** · Each couch player now has a separate item grid and tab cache. P2–P4 get an on-screen keyboard on the Search tab. P1 can keep using a physical keyboard. Press L3 to reopen the overlay, move with the left stick or D-pad, type with Cross and apply with R2. Circle cancels.
+1. Assign two DualSense controllers to separate console users. Create a **Fabric Couch Co-op** instance. Have P2 join a local world once to create their guest profile.
+2. In **Guest Accounts**, link a second Microsoft account and choose **Enable P2 online**. Both accounts need Java Edition and multiplayer access.
+3. Launch the instance. Once P1 joins a compatible Java server, press **Options** on P2. P2 can retry with Options while P1 stays connected and the sign-in remains valid.
 
-**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v0.67.1/couchcraft/README.md#profile-skins--test-42)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
+**Controls** · D-pad Left opens the chat keyboard. R2 sends, Circle cancels. Swipe the touchpad for camera or cursor movement and press it to click in menus. R3 toggles crouch. Controller settings include hold-to-crouch. This release also updates Creative search, P1 keyboard coexistence and online stick movement.
 
-1. Assign two to four DualSense controllers to different PS5 users.
-2. Create a **Fabric Couch Co-op** instance and load a singleplayer world on the TV.
-3. Press **Options** on each additional controller in turn and choose a distinct local guest profile. Use the left stick to move the pointer, Cross to select and Circle to go back.
+**Known limitations** · Spectator hotbar use can still fail after a match. Open inventory with Triangle and click the item with Cross. D-pad Right also targets the selected slot in supported modes. P2 can share an active pack with a matching hash. Server transfers and unmatched required packs still disconnect the guest.
 
-Three players get one wide view and two smaller views. Four players get a 2×2 grid. All views share a single game process. Reuse the same guest profile to keep its world inventory. The TV mode uses a modified [Couchcraft by Zortos](https://github.com/zortos293/Couchcraft). Keep shaders, Sodium and Controlify out of this instance.
-
-Couch co-op supports local worlds. Remote servers and simultaneous VR plus TV play are outside this mode.
-
-For VR, keep using **Fabric PSVR2**. The source archive, relink kit and checksums are provided separately below.
+Use trusted mods and protect the console and library backups. Unlink guest accounts before sharing the console. See the [online guide](https://github.com/Shadow1363/MCVR/blob/v0.69/docs/COUCH-ONLINE.md). TV co-op uses a modified [Couchcraft by Zortos](https://github.com/zortos293/Couchcraft). Use Fabric PSVR2 separately for VR.
