@@ -3,10 +3,10 @@ import hashlib,json,zipfile
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 source='Shadow1363/MCVR'
-tag='v0.65'
+tag='v0.66'
 meta=json.loads((root/'sce_sys/param.json').read_text())
 title=meta['titleId']
-folder=root/'PSVR2-test-39'
+folder=root/'PSVR2-test-40'
 archive=folder/(title+'.zip')
 with archive.open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
