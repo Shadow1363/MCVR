@@ -6,7 +6,7 @@ import java.nio.file.*;
 import java.security.*;
 import java.util.*;
 import java.util.function.*;
-import java.util.zip.ZipFile;
+import java.util.zip.*;
 import com.google.gson.*;
 
 /** Menu-scoped administrative service. One worker/socket/upload; no diagnostics sharing. */
@@ -37,6 +37,8 @@ final class ProsperoWeb implements AutoCloseable {
  private volatile boolean closed;private volatile Status status;
  private volatile long pairingExpires;private volatile String pairing;private volatile String session="";private volatile long expires;private long attemptWindow;private int attempts;
  private volatile List<String> hosts=List.of();private long refreshAt;
+ /** At most one world download streams on its own thread so the manager stays responsive. */
+ private volatile Socket exporting;
  ProsperoWeb(ProsperoLibrary library,Owner owner,int port)throws IOException {this(library,owner,port,ProsperoWeb::localAddresses,System::currentTimeMillis);}
  ProsperoWeb(ProsperoLibrary library,Owner owner,int port,Addresses discovery,LongSupplier clock)throws IOException {
   this(library,owner,port,discovery,clock,p->Files.newOutputStream(p,StandardOpenOption.WRITE,LinkOption.NOFOLLOW_LINKS));
@@ -77,7 +79,7 @@ final class ProsperoWeb implements AutoCloseable {
   }catch(Exception unavailable){hosts=List.of();session="";status=new Status("Network discovery unavailable",List.of(),port());}
  }
  private void serve(){
-  try{while(!closed){refresh();try(Socket socket=server.accept()){active=socket;socket.setSoTimeout(5000);handle(socket);}catch(SocketTimeoutException idle){}catch(Exception failure){/* Never log URLs, headers, credentials, paths or exception text. */}finally{active=null;}}}
+  try{while(!closed){refresh();Socket socket=null;boolean detached=false;try{socket=server.accept();active=socket;socket.setSoTimeout(5000);detached=handle(socket);}catch(SocketTimeoutException idle){}catch(Exception failure){/* Never log URLs, headers, credentials, paths or exception text. */}finally{active=null;if(socket!=null&&!detached)try{socket.close();}catch(IOException ignored){}}}}
   finally{status=new Status("Stopped",List.of(),0);hosts=List.of();}
  }
  static final class Refused extends IOException {final int status;Refused(int status,String reason){super(reason);this.status=status;}}
@@ -85,8 +87,15 @@ final class ProsperoWeb implements AutoCloseable {
  private String line(InputStream in,int max,long deadline)throws IOException {
   var out=new ByteArrayOutputStream();while(out.size()<max){require(clock.getAsLong()<deadline,408,"Request timed out");int c=in.read();if(c<0)throw new EOFException();if(c=='\n'){byte[] b=out.toByteArray();require(b.length>0&&b[b.length-1]=='\r',400,"Invalid request");return new String(b,0,b.length-1,StandardCharsets.US_ASCII);}require(c>=32||c=='\r',400,"Invalid request");out.write(c);}throw new Refused(431,"Request headers too large");
  }
- private void handle(Socket socket)throws IOException {
-  var in=new BufferedInputStream(socket.getInputStream(),8192);var out=socket.getOutputStream();String cookie="";
+ private boolean authorized(Map<String,String> headers){
+  String current=session;if(current.isEmpty()||clock.getAsLong()>=expires)return false;
+  for(String part:headers.getOrDefault("cookie","").split(";"))if(MessageDigest.isEqual(part.strip().getBytes(StandardCharsets.US_ASCII),("prospero="+current).getBytes(StandardCharsets.US_ASCII)))return true;
+  return false;
+ }
+ private String sessionCookie(){return "Set-Cookie: prospero="+session+"; HttpOnly; SameSite=Strict; Path=/; Max-Age="+SESSION_MS/1000+"\r\n";}
+ /** @return true when the socket now belongs to the export thread. */
+ private boolean handle(Socket socket)throws IOException {
+  var in=new BufferedInputStream(socket.getInputStream(),8192);var out=socket.getOutputStream();String cookie="";boolean detached=false;
   try{
    long deadline=clock.getAsLong()+5000;String[] request=line(in,2048,deadline).split(" ",-1);require(request.length==3&&request[2].equals("HTTP/1.1"),400,"HTTP/1.1 required");
    String method=request[0],path=request[1];
@@ -100,28 +109,29 @@ final class ProsperoWeb implements AutoCloseable {
    require(length<=MAX_UPLOAD,413,"Maximum file size is "+UPLOAD_LABEL);
    if(method.equals("GET"))require(length==0,400,"Unexpected body");
    if(!method.equals("GET")){require(("http://"+host).equals(headers.get("origin")),403,"Open this page directly from the launcher address");require("1".equals(headers.get("x-prospero-request")),403,"Browser request required");}
-   if(method.equals("GET")&&path.matches("/icon/[0-9]{1,2}")){int icon=Integer.parseInt(path.substring(6));require(icon==ProsperoLibrary.MCVR_ICON||icon<ProsperoWebIcons.PNG.length,404,"Icon unavailable");respondBytes(out,200,"image/png",Base64.getDecoder().decode(icon==ProsperoLibrary.MCVR_ICON?ProsperoWebPage.MARK:ProsperoWebIcons.PNG[icon]),"");return;}
+   if(method.equals("GET")&&path.matches("/icon/[0-9]{1,2}")){int icon=Integer.parseInt(path.substring(6));require(icon==ProsperoLibrary.MCVR_ICON||icon<ProsperoWebIcons.PNG.length,404,"Icon unavailable");respondBytes(out,200,"image/png",Base64.getDecoder().decode(icon==ProsperoLibrary.MCVR_ICON?ProsperoWebPage.MARK:ProsperoWebIcons.PNG[icon]),"");return false;}
    if(method.equals("GET")&&path.equals("/i")){
     String id=owner.selectedInstance();require(id.matches("[a-f0-9-]{36}")&&library.instances().stream().anyMatch(i->i.id.equals(id)),404,"Selected instance unavailable");
-    respond(out,302,"text/plain","Opening your instance","Location: /instance/"+id+"\r\n");return;
+    respond(out,302,"text/plain","Opening your instance","Location: /instance/"+id+"\r\n");return false;
    }
-   if(method.equals("GET")&&(path.equals("/")||path.equals("/s")||path.matches("/instance/[a-f0-9-]{36}"))){respond(out,200,"text/html; charset=utf-8",ProsperoWebPage.HTML,"");return;}
+   if(method.equals("GET")&&(path.equals("/")||path.equals("/s")||path.matches("/instance/[a-f0-9-]{36}"))){respond(out,200,"text/html; charset=utf-8",authorized(headers)?ProsperoWebPage.PAIRED_HTML:ProsperoWebPage.HTML,"");return false;}
    if(method.equals("POST")&&path.equals("/pair")){
     require(length==0,400,"Unexpected pairing body");long now=clock.getAsLong();if(now-attemptWindow>=60_000){attemptWindow=now;attempts=0;}require(++attempts<=5,429,"Too many attempts. Wait one minute");
     require(now<pairingExpires,401,"Pairing code expired. Use the new code on your PS5");String supplied=normalizeCode(headers.getOrDefault("x-pair-code",""));require(!closed&&!supplied.isEmpty()&&MessageDigest.isEqual(normalizeCode(pairing).getBytes(StandardCharsets.US_ASCII),supplied.getBytes(StandardCharsets.US_ASCII)),401,"Pairing code did not match");
-    session=secret();expires=now+SESSION_MS;cookie="Set-Cookie: prospero="+session+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=900\r\n";
-    respond(out,200,"application/json","{}",cookie);return;
+    session=secret();expires=now+SESSION_MS;cookie=sessionCookie();
+    respond(out,200,"application/json","{}",cookie);return false;
    }
-   boolean authorized=false;for(String part:headers.getOrDefault("cookie","").split(";"))if(part.strip().equals("prospero="+session)&&!session.isEmpty())authorized=true;
-   require(authorized&&clock.getAsLong()<expires,401,"Session expired. Pair using the code on your PS5");
-   if(method.equals("POST")&&path.equals("/revoke")){session="";expires=0;respond(out,200,"application/json","{}","Set-Cookie: prospero=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0\r\n");return;}
-   if(method.equals("GET")&&path.equals("/api")){respond(out,200,"application/json",new Gson().toJson(owner.snapshot()),"");return;}
-   if(method.equals("GET")&&path.equals("/server")){Object server=owner.server();require(server!=null,409,"Open the Servers tab on your PS5");respond(out,200,"application/json",new Gson().toJson(server),"");return;}
+   require(authorized(headers),401,"Session expired. Pair using the code on your PS5");
+   // Idle timeout: each authorized request keeps an open manager tab paired.
+   expires=clock.getAsLong()+SESSION_MS;String renew=sessionCookie();
+   if(method.equals("POST")&&path.equals("/revoke")){session="";expires=0;respond(out,200,"application/json","{}","Set-Cookie: prospero=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0\r\n");return false;}
+   if(method.equals("GET")&&path.equals("/api")){respond(out,200,"application/json",new Gson().toJson(owner.snapshot()),renew);return false;}
+   if(method.equals("GET")&&path.equals("/server")){Object server=owner.server();require(server!=null,409,"Open the Servers tab on your PS5");respond(out,200,"application/json",new Gson().toJson(server),renew);return false;}
    if(method.equals("POST")&&path.matches("/server/(select|start|cancel|stop|return)")){
     require(length==0,400,"Unexpected body");require(owner.server()!=null,409,"Open the Servers tab on your PS5");
     String version=headers.getOrDefault("x-server-version","");require(version.matches("(?:[0-9.]{0,16}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"),400,"Invalid server version");
     owner.serverAction(path.substring(8),version,"yes".equals(headers.get("x-accept-eula")));
-    respond(out,200,"application/json",new Gson().toJson(owner.server()),"");return;
+    respond(out,200,"application/json",new Gson().toJson(owner.server()),"");return false;
    }
    if(method.equals("POST")&&path.matches("/server/(command|settings|create-instance|select-instance|rename-instance)")){
     require(length>0&&length<=4096,400,"Request body must be 1 to 4096 bytes");require(owner.server()!=null,409,"Open the Servers tab on your PS5");
@@ -129,23 +139,28 @@ final class ProsperoWeb implements AutoCloseable {
     while(read<body.length){require(clock.getAsLong()<until,408,"Request timed out");int n=in.read(body,read,body.length-read);if(n<0)throw new Refused(400,"Request interrupted");read+=n;}
     String text;try{text=StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(body)).toString();}catch(java.nio.charset.CharacterCodingException invalid){throw new Refused(400,"Request must be UTF-8 text");}
     owner.serverRequest(path.substring(8),text);
-    respond(out,200,"application/json",new Gson().toJson(owner.server()),"");return;
+    respond(out,200,"application/json",new Gson().toJson(owner.server()),"");return false;
    }
    String[] route=path.split("/");require(route.length==5&&route[1].equals("content"),404,"Page unavailable");
    var instance=library.instances().stream().filter(i->i.id.equals(route[2])).findFirst().orElseThrow(()->new Refused(404,"Instance unavailable"));
    String kind=route[3];require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
-   boolean mutate=!method.equals("GET");boolean entered=false,changed=false;
+   String name=route[4];boolean listing=method.equals("GET")&&name.equals("list");
+   boolean exporting=kind.equals("worlds")&&method.equals("GET")&&!listing;
+   if(exporting)require(this.exporting==null,409,"Another world download is in progress. Wait for it to finish");
+   boolean mutate=!method.equals("GET")||exporting;boolean entered=false,changed=false;
    try{
     if(mutate){owner.begin();entered=true;}
-    Path folder=folder(instance,kind,mutate);String name=route[4];
-    if(method.equals("GET")&&name.equals("list")){respond(out,200,"application/json",new Gson().toJson(list(folder)),"");return;}
+    Path folder=folder(instance,kind,mutate&&!exporting);
+    if(listing){respond(out,200,"application/json",new Gson().toJson(kind.equals("worlds")?worlds(folder):list(folder)),"");return false;}
+    if(exporting){Path world=world(folder,name);startExport(socket,out,world);detached=true;entered=false;return true;}
+    require(!kind.equals("worlds")||method.equals("PUT"),405,"Delete worlds in Minecraft on your PS5");
     require(route.length==5&&Set.of("PUT","DELETE").contains(method),405,"Operation unavailable");validName(name,kind);Path target=folder.resolve(name);noLink(target);
     if(method.equals("DELETE")){
      require("yes".equals(headers.get("x-confirm-delete")),400,"Confirm removal first");require(Files.isRegularFile(target,LinkOption.NOFOLLOW_LINKS),404,"File unavailable");
      // Managed content must be uninstalled by the existing receipt-aware launcher.
      require(!managed(instance,name),409,"Use the launcher to uninstall Modrinth-managed content");Files.delete(target);changed=true;
     }else{
-     require(instance.loader.equals("fabric")||kind.equals("resources"),409,"This content needs a compatible Fabric mod; use a Fabric instance");require(length>0,400,"Empty upload");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists. Remove it explicitly or rename your upload");
+     require(instance.loader.equals("fabric")||kind.equals("resources")||kind.equals("worlds"),409,"This content needs a compatible Fabric mod; use a Fabric instance");require(length>0,400,"Empty upload");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists. Remove it explicitly or rename your upload");
      if(kind.equals("mods"))require(!Files.exists(target.resolveSibling(name+".disabled"),LinkOption.NOFOLLOW_LINKS),409,"A disabled mod uses this filename. Enable or uninstall it in the launcher.");
      Path staging=Files.createTempFile(folder,".prospero-upload-",".part");
      try{
@@ -154,22 +169,27 @@ final class ProsperoWeb implements AutoCloseable {
       try(var file=sink.open(staging)){
        while(left>0){require(!closed&&clock.getAsLong()<until,408,"Upload timed out");int count=in.read(buffer,0,(int)Math.min(buffer.length,left));if(count<0)throw new Refused(400,"Upload interrupted");require(!closed&&clock.getAsLong()<until,408,"Upload timed out");file.write(buffer,0,count);left-=count;}
       }
-      require(!closed,409,"Service stopped; upload cancelled");require(clock.getAsLong()<until,408,"Upload timed out");inspect(staging,kind);noLink(target);require(!closed,409,"Service stopped; upload cancelled");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists");
+      require(!closed,409,"Service stopped; upload cancelled");require(clock.getAsLong()<until,408,"Upload timed out");
+      if(kind.equals("worlds")){String imported=importWorld(staging,folder,name);changed=true;respond(out,200,"application/json",new Gson().toJson(Map.of("result","Imported as \u201c"+imported+"\u201d. Find it under Singleplayer.")),"");return false;}
+      inspect(staging,kind);noLink(target);require(!closed,409,"Service stopped; upload cancelled");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists");
       // No replacement flag: a racing existing filename is never overwritten.
       Files.move(staging,target);changed=true;
      }finally{Files.deleteIfExists(staging);}
     }
-    respond(out,200,"application/json","{\"result\":\"Saved. Refresh the installed list. Compatibility is not established by upload.\"}","");
+    respond(out,200,"application/json","{\"result\":\"Saved. Refresh the installed list. Compatibility is not established by upload.\"}","");return false;
    }finally{if(entered)owner.end(changed);}
   }catch(Refused denied){respond(out,denied.status,"application/json",new Gson().toJson(Map.of("error",denied.getMessage())),"");}
+  catch(ZipException invalid){respond(out,400,"application/json","{\"error\":\"Not a readable world ZIP\"}","");}
   catch(SocketTimeoutException timeout){respond(out,408,"application/json","{\"error\":\"Transfer stopped responding. Retry the upload.\"}","");}
   catch(Exception failure){String code=failure instanceof IOException io?ProsperoStorage.code(io):"IO";respond(out,500,"application/json",new Gson().toJson(Map.of("error",Set.of("ENOSPC","QUOTA").contains(code)?"Storage is full. The upload was not installed.":"Operation unavailable. Check storage and retry; existing files are preserved.")),"");}finally{
+   if(detached)return true;
    // Deliver an early refusal before closing a socket with an unread upload body.
    // Discard only a small bounded tail; never allocate/read the advertised body.
    try{socket.shutdownOutput();socket.setSoTimeout(100);byte[] discard=new byte[4096];long until=System.nanoTime()+200_000_000L;int left=65536;while(left>0&&System.nanoTime()<until){int n=in.read(discard,0,Math.min(left,discard.length));if(n<0)break;left-=n;}}catch(IOException ignored){}
   }
+  return false;
  }
- static final Map<String,String> DESTINATIONS=Map.of("mods","mods","resources","resourcepacks","shaders","shaderpacks","litematica","schematics","worldedit","config/worldedit/schematics");
+ static final Map<String,String> DESTINATIONS=Map.of("mods","mods","resources","resourcepacks","shaders","shaderpacks","litematica","schematics","worldedit","config/worldedit/schematics","worlds","saves");
  static void noLink(Path path)throws IOException{require(!Files.isSymbolicLink(path),400,"Linked storage is unavailable");}
  Path folder(ProsperoLibrary.Instance instance,String kind,boolean create)throws IOException {
   if(kind.equals("mods"))require(instance.loader.equals("fabric"),409,"Mods require a Fabric instance");
@@ -180,14 +200,14 @@ final class ProsperoWeb implements AutoCloseable {
  }
  static void validName(String name,String kind)throws IOException {
   require(name.length()<=120&&name.matches("[A-Za-z0-9][A-Za-z0-9 ._()+-]*")&&!name.contains(".."),400,"Use a simple filename up to 120 characters");
-  String lower=name.toLowerCase(Locale.ROOT);boolean valid=switch(kind){case "mods"->lower.endsWith(".jar");case "resources","shaders"->lower.endsWith(".zip");case "litematica"->lower.endsWith(".litematic");case "worldedit"->lower.endsWith(".schem")||lower.endsWith(".schematic");default->false;};require(valid,400,"Unsupported format for this destination");
+  String lower=name.toLowerCase(Locale.ROOT);boolean valid=switch(kind){case "mods"->lower.endsWith(".jar");case "resources","shaders","worlds"->lower.endsWith(".zip");case "litematica"->lower.endsWith(".litematic");case "worldedit"->lower.endsWith(".schem")||lower.endsWith(".schematic");default->false;};require(valid,400,"Unsupported format for this destination");
  }
  static int u16(byte[] b,int i){return (b[i]&255)|(b[i+1]&255)<<8;}
  static long u32(byte[] b,int i){return Integer.toUnsignedLong(u16(b,i)|u16(b,i+2)<<16);}
  // ZIP64 fields are unsigned; values outside Java/file limits are refused before allocation.
  static long u64(byte[] bytes,int at)throws IOException {long value=u32(bytes,at)|(u32(bytes,at+4)<<32);require(value>=0,400,"ZIP value exceeds supported range");return value;}
  static long directory(Path file,String kind)throws IOException {
-  boolean pack=kind.equals("resources")||kind.equals("shaders");long maxEntries=pack?100_000:8192,maxDirectory=pack?16L*1024*1024:4L*1024*1024;
+  boolean pack=kind.equals("resources")||kind.equals("shaders")||kind.equals("worlds");long maxEntries=pack?100_000:8192,maxDirectory=pack?16L*1024*1024:4L*1024*1024;
   try(var input=new RandomAccessFile(file.toFile(),"r")){
    int n=(int)Math.min(input.length(),65557);byte[] tail=new byte[n];long start=input.length()-n;input.seek(start);input.readFully(tail);int end=-1;
    for(int i=n-22;i>=0;i--)if(u32(tail,i)==0x06054b50L&&i+22+u16(tail,i+20)==n){end=i;break;}
@@ -226,6 +246,118 @@ final class ProsperoWeb implements AutoCloseable {
    require(!kind.equals("shaders")||shader,400,"Shader pack needs a shaders directory");
   }catch(java.util.zip.ZipException invalid){throw new Refused(400,"Not a readable ZIP/JAR");}
  }
+
+ // ---- Worlds: list, ZIP download and ZIP import. Folders are addressed by hex-encoded UTF-8 names. ----
+ static final int MAX_WORLDS=512, MAX_WORLD_ENTRIES=100_000;
+ static final long MAX_WORLD_BYTES=64L*1024*1024*1024;
+ static String worldId(String folder){return HexFormat.of().formatHex(folder.getBytes(StandardCharsets.UTF_8));}
+ static boolean safeSegment(String part){return !part.isEmpty()&&!part.equals(".")&&!part.equals("..")&&part.length()<=255&&part.chars().noneMatch(c->c<32||c=='/'||c=='\\'||c==':'||c==127);}
+ /** Resolve a world folder from its id ("<hex>.zip"); never follows links or leaves the saves folder. */
+ static Path world(Path saves,String id)throws IOException {
+  require(id.matches("([0-9a-f]{2}){1,240}\\.zip"),400,"Invalid world");
+  String name;try{name=StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(HexFormat.of().parseHex(id.substring(0,id.length()-4)))).toString();}catch(java.nio.charset.CharacterCodingException|IllegalArgumentException invalid){throw new Refused(400,"Invalid world");}
+  require(safeSegment(name)&&!name.startsWith("."),400,"Invalid world");
+  Path world=saves.resolve(name);noLink(world);require(world.getParent().equals(saves)&&Files.isDirectory(world,LinkOption.NOFOLLOW_LINKS),404,"World unavailable. Refresh the list");
+  return world;
+ }
+ static long modified(Path world){
+  for(String name:List.of("level.dat","level.dat_old"))try{Path file=world.resolve(name);if(Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))return Files.getLastModifiedTime(file,LinkOption.NOFOLLOW_LINKS).toMillis();}catch(IOException ignored){}
+  return 0;
+ }
+ List<Object> worlds(Path saves)throws IOException {
+  var result=new ArrayList<Map<String,Object>>();if(!Files.isDirectory(saves,LinkOption.NOFOLLOW_LINKS))return List.of();
+  try(var folders=Files.newDirectoryStream(saves)){for(Path world:folders){
+   String name=world.getFileName().toString();if(name.startsWith(".")||!safeSegment(name)||!Files.isDirectory(world,LinkOption.NOFOLLOW_LINKS))continue;
+   require(result.size()<MAX_WORLDS,409,"Too many worlds; use the launcher");
+   long[] size={0,0};
+   Files.walkFileTree(world,new SimpleFileVisitor<>(){@Override public FileVisitResult visitFile(Path file,java.nio.file.attribute.BasicFileAttributes attrs){if(attrs.isRegularFile())size[0]+=attrs.size();return ++size[1]>MAX_WORLD_ENTRIES?FileVisitResult.TERMINATE:FileVisitResult.CONTINUE;}@Override public FileVisitResult visitFileFailed(Path file,IOException failed){return FileVisitResult.CONTINUE;}});
+   result.add(Map.of("name",name,"id",worldId(name),"size",size[0],"modified",modified(world),"valid",Files.isRegularFile(world.resolve("level.dat"),LinkOption.NOFOLLOW_LINKS)));
+  }}
+  result.sort(Comparator.comparingLong((Map<String,Object> w)->(long)w.get("modified")).reversed().thenComparing(w->(String)w.get("name")));
+  return new ArrayList<Object>(result);
+ }
+ static String attachment(String name){
+  String ascii=name.replaceAll("[^A-Za-z0-9 ._()+-]","_");
+  return "Content-Disposition: attachment; filename=\""+ascii+".zip\"; filename*=UTF-8''"+URLEncoder.encode(name+".zip",StandardCharsets.UTF_8).replace("+","%20")+"\r\n";
+ }
+ /** Streams the world as "<folder>/..." entries. The caller has entered owner.begin(); this thread ends it. */
+ private void startExport(Socket socket,OutputStream out,Path world)throws IOException {
+  String name=world.getFileName().toString();exporting=socket;
+  var worker=new Thread(()->{
+   try{
+    String headers="HTTP/1.1 200 Result\r\nContent-Type: application/zip\r\n"+attachment(name)+"Connection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'\r\n\r\n";
+    var buffered=new BufferedOutputStream(out,65536);buffered.write(headers.getBytes(StandardCharsets.US_ASCII));
+    try(var zip=new ZipOutputStream(buffered,StandardCharsets.UTF_8)){
+     // Region files are already compressed; favour PS5 CPU time over ratio.
+     zip.setLevel(Deflater.BEST_SPEED);int[] count={0};
+     Files.walkFileTree(world,new SimpleFileVisitor<Path>(){
+      @Override public FileVisitResult preVisitDirectory(Path dir,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{if(closed)throw new IOException("stopped");if(attrs.isSymbolicLink())return FileVisitResult.SKIP_SUBTREE;String entry=entry(dir);if(!entry.isEmpty()){zip.putNextEntry(new ZipEntry(entry+"/"));zip.closeEntry();}return FileVisitResult.CONTINUE;}
+      @Override public FileVisitResult visitFile(Path file,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{
+       if(closed)throw new IOException("stopped");if(!attrs.isRegularFile()||file.getFileName().toString().equals("session.lock"))return FileVisitResult.CONTINUE;
+       if(++count[0]>MAX_WORLD_ENTRIES)throw new IOException("Too many files");
+       var e=new ZipEntry(entry(file));e.setTime(attrs.lastModifiedTime().toMillis());zip.putNextEntry(e);
+       try(var in=Files.newInputStream(file,LinkOption.NOFOLLOW_LINKS)){in.transferTo(zip);}zip.closeEntry();return FileVisitResult.CONTINUE;
+      }
+      String entry(Path path){var b=new StringBuilder(name);for(Path part:world.relativize(path))if(!part.toString().isEmpty())b.append('/').append(part);return b.toString();}
+     });
+    }
+   }catch(Exception interrupted){/* The browser shows an incomplete download; never log paths. */}
+   finally{try{socket.close();}catch(IOException ignored){}exporting=null;owner.end(false);}
+  },"ProsperoCraft world download");
+  worker.setDaemon(true);
+  try{worker.start();}catch(RuntimeException failed){exporting=null;throw new IOException("Export unavailable");}
+ }
+ static String worldFolderName(String suggested){
+  String clean=suggested.replaceAll("[^A-Za-z0-9 ._()+-]","_").replaceAll("^[ ._-]+","").strip();
+  if(clean.length()>60)clean=clean.substring(0,60).strip();
+  return clean.isEmpty()?"Imported world":clean;
+ }
+ /** Validates and extracts a world ZIP into a fresh folder. Existing worlds are never replaced. */
+ String importWorld(Path archive,Path saves,String uploadName)throws IOException {
+  directory(archive,"worlds");
+  try(var zip=new ZipFile(archive.toFile(),StandardCharsets.UTF_8)){
+   require(zip.size()<=MAX_WORLD_ENTRIES,400,"World ZIP has too many files");
+   String root=null;int depth=Integer.MAX_VALUE,roots=0;
+   for(var entries=zip.entries();entries.hasMoreElements();){
+    var e=entries.nextElement();String n=e.getName();
+    require(n.length()<=1024&&!n.startsWith("/")&&!n.contains("\\")&&Arrays.stream(n.split("/")).allMatch(ProsperoWeb::safeSegment),400,"Unsafe archive paths");
+    if(!e.isDirectory()&&(n.equals("level.dat")||n.endsWith("/level.dat"))&&!n.startsWith("__MACOSX/")){
+     int d=n.split("/").length-1;
+     if(d<depth){depth=d;roots=1;root=n.substring(0,n.length()-"level.dat".length());}else if(d==depth)roots++;
+    }
+   }
+   require(roots<=1,400,"ZIP contains more than one world. Import one world at a time");
+   require(root!=null,400,"No level.dat found. Choose a Minecraft Java world ZIP");require(depth<=1,400,"level.dat must be at the top of the ZIP or inside one world folder");
+   String suggested=depth==1?root.substring(0,root.length()-1):uploadName.substring(0,uploadName.length()-4);
+   Files.createDirectories(saves);noLink(saves);
+   try(var stale=Files.newDirectoryStream(saves,".prospero-import-*")){for(Path old:stale)deleteTree(old);}
+   Path staging=saves.resolve(".prospero-import-"+secret());Files.createDirectory(staging);
+   try{
+    long total=0;byte[] buffer=new byte[65536];
+    for(var entries=zip.entries();entries.hasMoreElements();){
+     var e=entries.nextElement();String n=e.getName();if(!n.startsWith(root)||n.equals(root))continue;
+     String relative=n.substring(root.length());if(relative.equals("session.lock"))continue;
+     Path target=staging;for(String part:relative.split("/"))target=target.resolve(part);
+     require(target.normalize().startsWith(staging),400,"Unsafe archive paths");
+     if(e.isDirectory()){Files.createDirectories(target);continue;}
+     Files.createDirectories(target.getParent());
+     try(var in=zip.getInputStream(e);var file=Files.newOutputStream(target,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE,LinkOption.NOFOLLOW_LINKS)){
+      for(int count;(count=in.read(buffer))>0;){total+=count;require(total<=MAX_WORLD_BYTES,413,"World is larger than 64 GiB when extracted");require(!closed,409,"Service stopped; import cancelled");file.write(buffer,0,count);}
+     }
+    }
+    require(Files.isRegularFile(staging.resolve("level.dat"),LinkOption.NOFOLLOW_LINKS),400,"No level.dat found");
+    String base=worldFolderName(suggested),name=base;
+    for(int n=2;Files.exists(saves.resolve(name),LinkOption.NOFOLLOW_LINKS);n++){require(n<1000,409,"Too many worlds with this name");name=base+" ("+n+")";}
+    Files.move(staging,saves.resolve(name));return name;
+   }finally{if(Files.exists(staging,LinkOption.NOFOLLOW_LINKS))deleteTree(staging);}
+  }
+ }
+ static void deleteTree(Path root)throws IOException {
+  Files.walkFileTree(root,new SimpleFileVisitor<>(){
+   @Override public FileVisitResult visitFile(Path file,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{Files.delete(file);return FileVisitResult.CONTINUE;}
+   @Override public FileVisitResult postVisitDirectory(Path dir,IOException failed)throws IOException{if(failed!=null)throw failed;Files.delete(dir);return FileVisitResult.CONTINUE;}
+  });
+ }
  private boolean managed(ProsperoLibrary.Instance instance,String name)throws Exception {
   for(var kind:ProsperoModrinth.Kind.values())for(var local:new ProsperoModrinth().local(library.game(instance),kind))if(local.filename().equals(name)&&!local.project().isEmpty())return true;return false;
  }
@@ -240,6 +372,6 @@ final class ProsperoWeb implements AutoCloseable {
   String headers="HTTP/1.1 "+code+" Result\r\nContent-Type: "+type+"\r\nContent-Length: "+b.length+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'\r\n"+extra+"\r\n";
   out.write(headers.getBytes(StandardCharsets.US_ASCII));out.write(b);out.flush();
  }
- @Override public void close(){closed=true;pairing="";session="";expires=0;status=new Status("Stopped",List.of(),0);hosts=List.of();try{server.close();}catch(IOException ignored){}Socket socket=active;if(socket!=null)try{socket.close();}catch(IOException ignored){} }
+ @Override public void close(){closed=true;pairing="";session="";expires=0;status=new Status("Stopped",List.of(),0);hosts=List.of();try{server.close();}catch(IOException ignored){}for(Socket socket:new Socket[]{active,exporting})if(socket!=null)try{socket.close();}catch(IOException ignored){} }
  boolean stopped()throws InterruptedException{thread.join(6000);return !thread.isAlive();}
 }

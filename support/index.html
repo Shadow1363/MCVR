@@ -10,14 +10,15 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.17;letter-spacing:-.04em;margin:
 p,small{color:#b4c6e1}section{padding:clamp(14px,4vw,26px);border:1px solid #244170;border-radius:20px;background:#0b1428}
 nav,.actions{display:flex;flex-wrap:wrap;gap:9px;margin:22px 0 14px}button,a{font:inherit;font-weight:600;padding:12px 16px;border-radius:12px;color:#d6edff;background:#172d50;border:1px solid #355687;text-decoration:none;cursor:pointer}
 button[aria-pressed=true],.primary{background:#1571ec;color:white;border-color:#4496ff}button:focus-visible,a:focus-visible{outline:3px solid #7ce8ff}label{font-weight:600;display:block;margin:14px 0 5px}
-input,textarea{font:inherit;background:#050c1c;color:white;padding:12px;width:100%;border:1px solid #365383;border-radius:10px;resize:vertical}textarea{min-height:110px}#logs{font:13px/1.6 monospace}#error{color:#ffd293}summary{cursor:pointer;color:#84cbff}details{margin-top:16px}small{display:block;margin:6px 0}[hidden]{display:none}
+input,textarea,select{font:inherit;background:#050c1c;color:white;padding:12px;width:100%;border:1px solid #365383;border-radius:10px;resize:vertical}textarea{min-height:110px}#logs{font:13px/1.6 monospace}#error{color:#ffd293}summary{cursor:pointer;color:#84cbff}details{margin-top:16px}small{display:block;margin:6px 0}[hidden]{display:none}
 </style>
 <main>
-<header><strong>MC<span>VR</span></strong> PS VR2 &nbsp; / &nbsp; v0.6 · Test 47</header>
+<header><strong>MC<span>VR</span></strong> PS VR2 &nbsp; / &nbsp; <span id="build">v0.7</span></header>
 <h1>Share a test result</h1>
 <p>Keep MCVR open. Your draft stays on this device until you choose where to share it.</p>
 <nav><button id="bug" aria-pressed="true">Report a bug</button><button id="mod" aria-pressed="false">Share a working mod</button></nav>
 <section>
+<div id="areaRow"><label for="area">Area</label><select id="area"><option>PS VR2 / Sense controllers</option><option>Split screen / couch co-op</option><option>Launcher</option><option>Browser manager</option><option>Shaders</option><option>Mods</option><option>Performance</option><option>Other</option></select></div>
 <label for="title" id="subject">What went wrong?</label><input maxlength="90" id="title" placeholder="Short summary">
 <div id="modFields" hidden>
 <label for="version">Mod version</label><input id="version" maxlength="55">
@@ -35,25 +36,32 @@ input,textarea{font:inherit;background:#050c1c;color:white;padding:12px;width:10
 <button id="clear">Remove log</button></div>
 </div>
 <div id="error" role="status"></div>
-<div class="actions"><button id="save">Save report</button><button class="primary" id="open">Review on GitHub ↗</button></div>
-<small>GitHub receives the form text when you open the draft. Sign in and select Submit new issue to send it. While the repository is private, only invited testers have access. Others can save a text file to share manually.</small>
+<div class="actions"><button id="save">Save report</button><button id="copy">Copy text</button><button class="primary" id="open">Review on GitHub ↗</button></div>
+<small>GitHub receives the form text when you open the draft. Sign in and select Submit new issue to send it. Without a GitHub account, save or copy the report and share it manually. Your draft is kept in this browser until you open it on GitHub.</small>
 </section>
 </main>
 <script>
 const $=id=>document.getElementById(id), val=id=>$(id).value.trim();
+const BUILD='v0.7', REPO='https://github.com/Shadow1363/MCVR';
 let mod=false, request=0;
-const drafts=[{},{}];
+// Drafts survive a reload of this tab. Storage can be unavailable; then drafts stay in memory only.
+const store=(()=>{try{const s=globalThis.localStorage;s.getItem('x');return s}catch{return null}})();
+const drafts=(()=>{try{const d=JSON.parse(store?.getItem('mcvr-report-drafts')||'null');if(Array.isArray(d)&&d.length===2)return d}catch{}return [{},{}]})();
+const fields=['title','details','version','url','area'];
+function remember(){drafts[+mod]=Object.fromEntries(fields.map(k=>[k,$(k).value]));try{store?.setItem('mcvr-report-drafts',JSON.stringify(drafts))}catch{}}
+for(const k of fields)if($(k).addEventListener)$(k).addEventListener('input',remember);
+for(const k of fields)if(drafts[0][k])$(k).value=drafts[0][k];
 function clearLog(){request++;$('logs').value='';$('review').hidden=true}
 function selectMode(next){
  if(mod===next)return;
- drafts[+mod]={title:$('title').value,details:$('details').value};
+ remember();
  mod=next;clearLog();$('error').textContent='';
  $('bug').setAttribute('aria-pressed',String(!mod));$('mod').setAttribute('aria-pressed',String(mod));
- $('diagnostics').hidden=mod;$('modFields').hidden=!mod;
+ $('diagnostics').hidden=mod;$('modFields').hidden=!mod;$('areaRow').hidden=mod;
  $('subject').textContent=mod?'Mod name':'What went wrong?';
  $('title').placeholder=mod?'Example: Sodium':'Short summary';
  $('prompt').textContent=mod?'What worked in VR? Include dependencies and limitations.':'Steps, expected behavior and what happened';
- for(const k of ['title','details'])$(k).value=drafts[+mod][k]||'';
+ for(const k of ['title','details','version','url'])$(k).value=drafts[+mod][k]||'';
 }
 $('bug').onclick=()=>selectMode(false);$('mod').onclick=()=>selectMode(true);$('clear').onclick=clearLog;
 function excerpt(text){
@@ -69,21 +77,30 @@ $('load').onclick=async()=>{
 };
 function report(){
  const title=(mod?'[Mod] ':'[Bug] ')+val('title');
- const info='MCVR v0.6 · Test 47 / PPSA73642 / Minecraft 26.3 / Fabric / PS VR2';
- const body=[info,mod?'Version: '+val('version')+'\nProject: '+val('url'):'',val('details')].filter(Boolean).join('\n\n');
+ const info='MCVR '+BUILD+' / PPSA73642 / Minecraft 26.3 / Fabric / PS VR2';
+ const body=[info,mod?'Version: '+val('version')+'\nProject: '+val('url'):(val('area')?'Area: '+val('area'):''),val('details')].filter(Boolean).join('\n\n');
  return {title,body};
 }
+function fullText(){const r=report(),log=mod?'':val('logs');return [r.title,r.body,log].filter(Boolean).join('\n\n')}
+$('copy').onclick=async()=>{
+ const text=fullText();
+ try{
+  if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(text);
+  else{const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok)throw Error()}
+  $('error').textContent='Report copied. Paste it wherever you share feedback.';
+ }catch{$('error').textContent='Copy failed. Use Save report instead.'}
+};
 $('save').onclick=()=>{
- const r=report(),log=mod?'':val('logs');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[r.title,r.body,log].filter(Boolean).join('\n\n')],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([fullText()],{type:'text/plain;charset=utf-8'}));
  a.download=mod?'MCVR-mod.txt':'MCVR-bug.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 };
 $('open').onclick=()=>{
  if(!val('title')||!val('details')||(mod&&(!val('version')||!/^https:\/\//i.test(val('url'))||!$('url').checkValidity()))){
  $('error').textContent='Complete the report first. For mods, add a version and an HTTPS project link.';return}
- const r=report();const u=new URL('https://github.com/Shadow1363/ProsperoCraft-PSVR2/issues/new');
+ const r=report();const u=new URL(REPO+'/issues/new');
  u.searchParams.set('title',r.title);u.searchParams.set('body',r.body);
  if(u.href.length>7500){$('error').textContent='Please shorten the description or save the report.';return}
- window.open(u.href,'_blank','noopener,noreferrer')
+ window.open(u.href,'_blank','noopener,noreferrer');
+ drafts[+mod]={};try{store?.setItem('mcvr-report-drafts',JSON.stringify(drafts))}catch{}
 };
 </script></html>

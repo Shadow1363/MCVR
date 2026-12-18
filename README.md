@@ -27,7 +27,7 @@ Assign each DualSense to a different PS5 user and choose **Fabric Couch Co-op**.
 
 **VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
-MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods and support.
+MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods, world backups and support.
 
 ## PS VR2 gameplay
 
