@@ -19,3 +19,9 @@ __pycache__/
 
 # Local PS VR2 test builds, including archived runs
 PSVR2-test-*/
+
+# User-owned files for local Lossless Scaling checks
+/lossless/
+/PPSA73642/lossless/
+[Ll]ossless.[Dd][Ll][Ll]
+lsfg-vk.[Dd][Ll][Ll]

@@ -5,11 +5,11 @@
   <p><a href="#ps-vr2-gameplay">Gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v0.5.1 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.5.1/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.5.1/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.6 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.6/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.6/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+
+**New in v0.6** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
 MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion controls. Choose a resolution for each eye, aim with your hands and reach for your hotbar in VR. The launcher includes a Sense guide and a local browser manager for mods and support.
-
-**New in v0.5.1** · Fixed hands and held items blocking your view with shaders. Minecraft’s debug text and profiler chart now hide while VR menus are open and return when you resume playing.
 
 ## PS VR2 gameplay
 
@@ -20,7 +20,7 @@ MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion
 ## First launch
 
 > [!IMPORTANT]
-> MCVR v0.5.1 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.5.1) for this build.
+> MCVR v0.6 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.6) for this build.
 
 You need a PS5 configured for compatible native homebrew, PS VR2, both Sense controllers and your own Minecraft Java Edition account. Minecraft game files are not included.
 
@@ -38,9 +38,11 @@ Upload a shader pack ZIP under **Shaders** through the browser manager. Join you
 
 ### Performance
 
-MCVR defaults to a 4 GB Java heap and 60 FPS with 120 Hz reprojection. For higher headset frame rates, enable **Native 90 Hz** under **VR Settings → PS VR2 & Sense**, keep **Reduce TV updates** enabled and restart VR. Try 1024 pixels per eye first. The TV mirror updates once every three tracked frames. For a single native 120 Hz session, enable **Try 120 Hz once** and restart VR. At 120 Hz the TV updates once every four tracked frames. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
+MCVR defaults to a 4 GB Java heap and 60 FPS with 120 Hz reprojection. In v0.6, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
 
-The optional **High 6 GB** preset under launcher **Settings → Java memory** requires a full app restart. Both 120 Hz and 6 GB are experimental.
+Enable **FPS overlay** to see rendered, generated and submitted stereo frames per second. [Lossless 2x or 4x](lsfg/README.md) is an opt-in experiment that requires your own compatible Lossless.dll. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
+
+The optional **High 6 GB** preset under launcher **Settings → Java memory** requires a full app restart. The 6, 7 and 8 GB presets and 120 Hz mode are experimental.
 
 ### Existing instances
 

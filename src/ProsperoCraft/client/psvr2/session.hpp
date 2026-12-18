@@ -39,6 +39,8 @@ inline void read_hand(int side, uint64_t display, float *out) {
 struct Session {
     bool active = false, pending = false, prepared = false;
     // Rotate only after a successful submission. A repeated frame still owns its image.
+    void *images[3]{};
+    unsigned side = 0;
     int slot = 0;
     uint64_t frame = 0, display = 0;
     psvr2_pose pose{};
@@ -73,6 +75,8 @@ struct Session {
         if (active || prepared) psvr2_shutdown();
         prepared = false;
         active = false;
+        side = 0;
+        for (auto &image : images) image = nullptr;
         frame = 0;
         slot = 0;
     }
@@ -117,6 +121,8 @@ struct Session {
             close();
             return -5;
         }
+        side = eye;
+        for (int i=0; i<3; ++i) images[i] = buffers[i];
         return 0;
     }
 

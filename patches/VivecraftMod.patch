@@ -90,6 +90,39 @@ index 461c271..91e7faf 100644
              super.addDefaultButtons();
          } else {
              this.vrTitle = "vivecraft.messages.seatedmode";
+diff --git a/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSDisplay.java b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSDisplay.java
+new file mode 100644
+index 0000000..91faecd
+--- /dev/null
++++ b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSDisplay.java
+@@ -0,0 +1,27 @@
++package org.vivecraft.client.gui.settings;
++
++import org.vivecraft.client.gui.framework.VROptionLayout;
++import net.minecraft.client.gui.screens.Screen;
++import org.vivecraft.client.gui.framework.screens.GuiVROptionsBase;
++import org.vivecraft.client_vr.settings.VRSettings.VrOptions;
++
++public final class GuiPSDisplay extends GuiVROptionsBase {
++    public GuiPSDisplay(Screen previous) { super(previous); }
++
++    @Override public void init() {
++        int rate = org.vivecraft.client_vr.ClientDataHolderVR.getInstance().vr instanceof
++            org.vivecraft.client_vr.provider.psvr2.PSVR2 ps ? ps.activeRate() : 0;
++        this.vrTitle = "vivecraft.options.screen.psvr." + rate;
++        super.init(new VrOptions[]{
++            VrOptions.PSVR_NEXT90, VrOptions.PSVR_TRY120,
++            VrOptions.PSVR_LSFG, VrOptions.PSVR_LSFG4,
++            VrOptions.PSVR_FPS, VrOptions.PSVR_ADAPTIVE,
++            VrOptions.PSVR_GPU, VrOptions.PSVR_SLOW_TV
++        }, true);
++        super.addDefaultButtons();
++    }
++
++    @Override protected void actionPerformed(net.minecraft.client.gui.components.AbstractWidget widget) {
++        this.reinit = true;
++    }
++}
 diff --git a/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSFeedback.java b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSFeedback.java
 new file mode 100644
 index 0000000..d10150e
@@ -152,10 +185,10 @@ index 0000000..d10150e
 +}
 diff --git a/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java
 new file mode 100644
-index 0000000..d634bc0
+index 0000000..3e51c20
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,30 @@
 +package org.vivecraft.client.gui.settings;
 +
 +import org.vivecraft.client.gui.framework.VROptionLayout;
@@ -180,10 +213,8 @@ index 0000000..d634bc0
 +            new VROptionLayout(GuiPSFeedback.class, VROptionLayout.Position.POS_LEFT, 4f, true,
 +                "vivecraft.options.screen.psfeedback.button"),
 +            new VROptionLayout(VrOptions.PSVR_BATCH, VROptionLayout.Position.POS_RIGHT, 4f, true, null),
-+            new VROptionLayout(VrOptions.PSVR_NEXT90, VROptionLayout.Position.POS_LEFT, 5f, true, null),
-+            new VROptionLayout(VrOptions.PSVR_GPU, VROptionLayout.Position.POS_RIGHT, 5f, true, null),
-+            new VROptionLayout(VrOptions.PSVR_SLOW_TV, VROptionLayout.Position.POS_LEFT, 6f, true, null),
-+            new VROptionLayout(VrOptions.PSVR_TRY120, VROptionLayout.Position.POS_RIGHT, 6f, true, null)
++            new VROptionLayout(GuiPSDisplay.class, VROptionLayout.Position.POS_LEFT, 5f, true,
++                "vivecraft.options.screen.psdisplay.button")
 +        }, false);
 +        super.addDefaultButtons();
 +    }
@@ -495,11 +526,12 @@ index 0000000..fd711b7
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 new file mode 100644
-index 0000000..be889b5
+index 0000000..4ff4cec
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
-@@ -0,0 +1,443 @@
+@@ -0,0 +1,516 @@
 +package org.vivecraft.client_vr.provider.psvr2;
++import java.lang.Math;
 +
 +import com.mojang.blaze3d.systems.RenderSystem;
 +import net.minecraft.client.Minecraft;
@@ -538,7 +570,55 @@ index 0000000..be889b5
 +    private final long[] pulseAt = new long[2];
 +    private MethodHandle bridge;
 +    private StereoBuffers output;
-+    private boolean opened;
++    private boolean opened, lossless, activeFour;
++
++    public boolean uncappedGameplay() {
++        return opened && headIsTracking && mc.level != null && mc.player != null &&
++            mc.gui.screen() == null && mc.gui.overlay() == null && !mc.isPaused();
++    }
++    private long sampleStart;
++    private int rendered, generated;
++    private String fps = "", failure = "";
++    private Object priorLevel;
++    private double x, y, z;
++    private float yaw;
++
++    public String fpsLine() { return fps; }
++
++    private boolean interpolate() {
++        var player = mc.player;
++        if (!lossless || player == null || mc.level == null || mc.gui.screen() != null ||
++            mc.gui.overlay() != null || mc.isPaused() || !headIsTracking || context != 0) {
++            priorLevel = null;
++            return false;
++        }
++        boolean continuous = priorLevel == mc.level && player.distanceToSqr(x, y, z) < 4 &&
++            Math.abs(Math.IEEEremainder(player.getYRot() - yaw, 360)) < 20;
++        priorLevel = mc.level;
++        x = player.getX();
++        y = player.getY();
++        z = player.getZ();
++        yaw = player.getYRot();
++        return continuous;
++    }
++
++    private void countFrame(long now, int status) {
++        if (status == 2) {
++            lossless = dh.vrSettings.psLossless = dh.vrSettings.psLossless4 = false;
++            failure = " FG failed";
++            dh.vrSettings.saveOptions();
++        }
++        if (sampleStart == 0) sampleStart = now;
++        rendered++;
++        if (status == 1 || status == 3) generated += status;
++        if (now - sampleStart >= 1_000_000_000L) {
++            double scale = 1e9 / (now - sampleStart);
++            fps = Math.round(rendered * scale) + " render + " + Math.round(generated * scale) +
++                " FG | " + Math.round((rendered + generated) * scale) + " submitted / " + timings.rate() + " Hz" + failure;
++            sampleStart = now;
++            rendered = generated = 0;
++        }
++    }
 +    private int slot = -1;
 +    private final FrameStats timings = new FrameStats();
 +
@@ -601,8 +681,15 @@ index 0000000..be889b5
 +        }
 +        boolean try120 = dh.vrSettings.psTry120;
 +        boolean native90 = !try120 && dh.vrSettings.psNext90;
++        boolean four = dh.vrSettings.psLossless4;
++        boolean requestFG = try120 && (four || dh.vrSettings.psLossless);
++        activeFour = lossless = false;
++        priorLevel = null;
++        sampleStart = rendered = generated = 0;
++        fps = failure = "";
 +        if (try120) {
-+            // Consume before allocation so an interrupted test cannot loop at launch.
++            // Leave safe defaults on disk until native initialization completes.
++            dh.vrSettings.psNext90 = dh.vrSettings.psLossless = dh.vrSettings.psLossless4 = false;
 +            dh.vrSettings.psTry120 = false;
 +            dh.vrSettings.saveOptions();
 +        } else if (native90) {
@@ -676,7 +763,23 @@ index 0000000..be889b5
 +        hmdPoseLeftEye.translation(-getIPD() / 2, 0, 0);
 +        hmdPoseRightEye.translation(getIPD() / 2, 0, 0);
 +        headIsTracking = false;
-+        if (native90 && timings.rate() == 90) {
++        if (try120 && timings.rate() == 120) {
++            dh.vrSettings.psTry120 = true;
++            if (requestFG) {
++                int result = -11;
++                try {
++                    result = (int) Class.forName("ClientStartup25", false, ClassLoader.getSystemClassLoader())
++                        .getMethod("startLossless", int.class, int.class).invoke(null, 50, four ? 4 : 2);
++                } catch (ReflectiveOperationException e) {
++                    System.err.println("MCVR Lossless bridge unavailable: " + e);
++                }
++                lossless = result == 0;
++                activeFour = dh.vrSettings.psLossless4 = lossless && four;
++                dh.vrSettings.psLossless = lossless && !four;
++                if (!lossless) failure = " FG error " + result;
++            }
++            dh.vrSettings.saveOptions();
++        } else if (native90 && timings.rate() == 90) {
 +            dh.vrSettings.psNext90 = true;
 +            dh.vrSettings.saveOptions();
 +        }
@@ -915,9 +1018,10 @@ index 0000000..be889b5
 +                boolean batch = dh.vrSettings.psBatch;
 +                output.copy(target, framebufferEye[0].getColorTexture(), framebufferEye[1].getColorTexture(), batch);
 +                long before = System.nanoTime();
-+                int status = call(2, pose);
++                int status = call(interpolate() ? (activeFour && dh.vrSettings.psAdaptive ? 37 : 35) : 2, pose);
 +                long now = System.nanoTime();
-+                if (status != 0) { stop(status); return; }
++                if (status < 0) { stop(status); return; }
++                countFrame(now, status);
 +                int gui = (lateEyes << 2) | guiEyes;
 +                if (gui != lastGui || ++guiFrames >= 300) {
 +                    call(28, new float[]{lateEyes, guiEyes, guiWidth});
@@ -1602,10 +1706,10 @@ index 6b01e7d..cd2651c 100644
          if (mc.level == null) {
              this.uiRenderMode = UiMode.MENU;
 diff --git a/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java b/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
-index 5c872e4..cefa720 100644
+index 5c872e4..09793a7 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
 +++ b/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
-@@ -130,6 +130,54 @@ public class VRSettings {
+@@ -130,6 +130,62 @@ public class VRSettings {
          SEPARATE
      }
  
@@ -1621,6 +1725,14 @@ index 5c872e4..cefa720 100644
 +    public boolean psBatch = false;
 +    @SettingField(VrOptions.PSVR_NEXT90)
 +    public boolean psNext90 = false;
++    @SettingField(VrOptions.PSVR_LSFG)
++    public boolean psLossless = false;
++    @SettingField(VrOptions.PSVR_LSFG4)
++    public boolean psLossless4 = false;
++    @SettingField(VrOptions.PSVR_ADAPTIVE)
++    public boolean psAdaptive = true;
++    @SettingField(VrOptions.PSVR_FPS)
++    public boolean psFps = false;
 +    @SettingField(VrOptions.PSVR_TRY120)
 +    public boolean psTry120 = false;
 +    @SettingField(VrOptions.PSVR_SLOW_TV)
@@ -1660,7 +1772,7 @@ index 5c872e4..cefa720 100644
      public enum HUDLock implements OptionEnum<HUDLock> {
          WRIST,
          HAND,
-@@ -179,7 +227,8 @@ public class VRSettings {
+@@ -179,7 +235,8 @@ public class VRSettings {
  
      public enum VRProvider implements OptionEnum<VRProvider> {
          OPENVR,
@@ -1670,7 +1782,7 @@ index 5c872e4..cefa720 100644
      }
  
      public enum ChatServerMessage implements OptionEnum<ChatServerMessage>, BooleanSupplier {
-@@ -242,7 +291,8 @@ public class VRSettings {
+@@ -242,7 +299,8 @@ public class VRSettings {
      public int version = UNKNOWN_VERSION;
  
      @SettingField(VrOptions.VR_PLUGIN)
@@ -1680,7 +1792,7 @@ index 5c872e4..cefa720 100644
      public boolean storeDebugAim = false;
      @SettingField
      public int smoothRunTickCount = 20;
-@@ -1214,9 +1264,11 @@ public class VRSettings {
+@@ -1214,9 +1272,11 @@ public class VRSettings {
          return data;
      }
  
@@ -1695,7 +1807,7 @@ index 5c872e4..cefa720 100644
      public void loadOptions() {
          Map<String, String> settings = loadSettingsFile();
  
-@@ -1268,12 +1320,15 @@ public class VRSettings {
+@@ -1268,12 +1328,15 @@ public class VRSettings {
          }
  
          this.preservedSettingMap = settings;
@@ -1711,7 +1823,7 @@ index 5c872e4..cefa720 100644
          Map<String, String> data = new HashMap<>();
          saveOptions(data);
  
-@@ -1380,6 +1435,14 @@ public class VRSettings {
+@@ -1380,6 +1443,14 @@ public class VRSettings {
                  obj = this.overrides.getSetting(vrOption).getValue();
              }
  
@@ -1726,7 +1838,7 @@ index 5c872e4..cefa720 100644
              String str = vrOption.getDisplayString(label, obj);
              if (str != null) {
                  return str;
-@@ -1448,6 +1511,10 @@ public class VRSettings {
+@@ -1448,6 +1519,10 @@ public class VRSettings {
       * @param newValue value to set
       */
      public void setOptionValue(VrOptions vrOption, @Nullable Object newValue) {
@@ -1737,7 +1849,7 @@ index 5c872e4..cefa720 100644
          try {
              var mapping = this.fieldEnumMap.get(vrOption);
              if (mapping != null) {
-@@ -1578,6 +1645,26 @@ public class VRSettings {
+@@ -1578,6 +1653,59 @@ public class VRSettings {
                  return prefix + String.format("%.2f", (float) value) + "m";
              }
          },
@@ -1752,8 +1864,41 @@ index 5c872e4..cefa720 100644
 +        PSVR_WATER(0f, 100f, 10f, 0),
 +        PSVR_EYE,
 +        PSVR_BATCH(OptionType.BOOLEAN),
-+        PSVR_NEXT90(OptionType.BOOLEAN),
-+        PSVR_TRY120(OptionType.BOOLEAN),
++        PSVR_NEXT90(OptionType.BOOLEAN) {
++            @Override void onOptionChange() {
++                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
++                if (s.psNext90) s.psTry120 = s.psLossless = s.psLossless4 = false;
++            }
++        },
++        PSVR_TRY120(OptionType.BOOLEAN) {
++            @Override void onOptionChange() {
++                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
++                if (s.psTry120) s.psNext90 = false;
++                else s.psLossless = s.psLossless4 = false;
++            }
++        },
++        PSVR_FPS(OptionType.BOOLEAN),
++        PSVR_ADAPTIVE(OptionType.BOOLEAN),
++        PSVR_LSFG(OptionType.BOOLEAN) {
++            @Override void onOptionChange() {
++                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
++                if (s.psLossless) {
++                    s.psLossless4 = false;
++                    s.psNext90 = false;
++                    s.psTry120 = true;
++                }
++            }
++        },
++        PSVR_LSFG4(OptionType.BOOLEAN) {
++            @Override void onOptionChange() {
++                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
++                if (s.psLossless4) {
++                    s.psLossless = false;
++                    s.psNext90 = false;
++                    s.psTry120 = true;
++                }
++            }
++        },
 +        PSVR_SLOW_TV(OptionType.BOOLEAN),
 +        PSVR_GPU(OptionType.BOOLEAN),
 +        PSVR_INVENTORY(OptionType.BOOLEAN),
@@ -1780,7 +1925,7 @@ index 6cedc35..42416f1 100644
              {
                  VRState.VR_ENABLED = true;
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
-index d6bd456..db3351c 100644
+index d6bd456..ab0e5d4 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
 +++ b/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
 @@ -68,6 +68,7 @@ import org.vivecraft.client.utils.UpdateChecker;
@@ -1802,7 +1947,7 @@ index d6bd456..db3351c 100644
          if (ClientDataHolderVR.getInstance().completelyDisabled) {
              VRState.VR_ENABLED = false;
          }
-@@ -262,8 +267,51 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -262,8 +267,56 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          }
      }
  
@@ -1843,6 +1988,11 @@ index d6bd456..db3351c 100644
 +    private void vivecraft$measureLimiter(int fps, Operation<Void> original) {
 +        PSVR2 ps = vivecraft$psvr2Timing();
 +        if (ps == null) { original.call(fps); return; }
++        // Ghost-VR owns presentation timing. Preserve vanilla limits outside gameplay.
++        if (ps.uncappedGameplay()) {
++            ps.recordLimit(0, 0);
++            return;
++        }
 +        long start = System.nanoTime();
 +        original.call(fps);
 +        ps.recordLimit(System.nanoTime() - start, fps);
@@ -1854,7 +2004,7 @@ index d6bd456..db3351c 100644
          if (VRState.VR_RUNNING) {
              // do a backup polling, in case the frame is not rendered through runTick
              this.vivecraft$poll();
-@@ -362,7 +410,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -362,7 +415,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          boolean renderLevel, CallbackInfo ci)
      {
          if (VRState.VR_RUNNING) {
@@ -1865,7 +2015,7 @@ index d6bd456..db3351c 100644
          }
      }
  
-@@ -371,12 +422,15 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -371,12 +427,15 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          GpuSurface instance, CommandEncoder commandEncoder, GpuTextureView textureView, Operation<Void> original)
      {
          if (VRState.VR_RUNNING) {
@@ -1882,10 +2032,10 @@ index d6bd456..db3351c 100644
              if (VRState.VR_ENABLED && !VRState.VR_INITIALIZED) {
                  // show message that the game is connecting to the vr runtime
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
-index 1a4eec8..ab80c33 100644
+index 1a4eec8..3543192 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
 +++ b/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
-@@ -26,12 +26,24 @@ import org.spongepowered.asm.mixin.injection.Inject;
+@@ -26,12 +26,33 @@ import org.spongepowered.asm.mixin.injection.Inject;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  import org.vivecraft.client_vr.ClientDataHolderVR;
  import org.vivecraft.client_vr.VRState;
@@ -1896,6 +2046,15 @@ index 1a4eec8..ab80c33 100644
  @Mixin(Hud.class)
  public abstract class HudVRMixin implements HudExtension {
  
++    @Inject(method = "extractDebugOverlay", at = @At("TAIL"))
++    private void vivecraft$stereoFps(GuiGraphicsExtractor graphics, CallbackInfo ci) {
++        var holder = ClientDataHolderVR.getInstance();
++        if (VRState.VR_RUNNING && holder.vr instanceof PSVR2 ps &&
++            (holder.vrSettings.psFps || this.minecraft.gui.hud.getDebugOverlay().showDebugScreen())) {
++            graphics.text(this.minecraft.font, ps.fpsLine(), 4, graphics.guiHeight() - 12, 0xffffffff, true);
++        }
++    }
++
 +    // Skip just the debug layer. Leave the player's F3 and profiler toggles unchanged.
 +    @Inject(method = "extractDebugOverlay", at = @At("HEAD"), cancellable = true)
 +    private void vivecraft$hideMenuDebug(CallbackInfo ci) {
@@ -2008,10 +2167,10 @@ index e8ecf94..68b20ac 100644
                  MCVR.get().triggerHapticPulse(
                      player.getMainHandItem().getItem() instanceof FishingRodItem ? ControllerType.RIGHT :
 diff --git a/common/src/main/resources/assets/vivecraft/lang/en_us.json b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-index e353190..a78b8a2 100644
+index e353190..f0d3d54 100644
 --- a/common/src/main/resources/assets/vivecraft/lang/en_us.json
 +++ b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-@@ -1,4 +1,63 @@
+@@ -1,4 +1,72 @@
  {
 +  "vivecraft.options.psbite": "Fish on! Reel in",
 +  "vivecraft.options.psleft": "Test L2 resistance",
@@ -2049,8 +2208,17 @@ index e353190..a78b8a2 100644
 +  "vivecraft.options.screen.psvr.0": "PS VR2 & Sense - VR off",
 +  "vivecraft.options.screen.psvr.60": "PS VR2 & Sense - Active 60 FPS target / 120 Hz",
 +  "vivecraft.options.screen.psvr.120": "PS VR2 & Sense - Active 120 Hz native",
-+  "vivecraft.options.PSVR_TRY120": "Try 120 Hz once",
-+  "vivecraft.options.PSVR_TRY120.tooltip": "Experimental. Restart VR to try native 120 Hz once. Start at 1024 per eye with reduced TV updates. Overrides Native 90 Hz for one session. Check F3 for actual FPS.",
++  "vivecraft.options.PSVR_TRY120": "Native 120 Hz",
++  "vivecraft.options.screen.psdisplay.button": "Display & Frame Gen...",
++  "vivecraft.options.PSVR_FPS": "FPS overlay",
++  "vivecraft.options.PSVR_FPS.tooltip": "Show rendered, generated and submitted frames per second during gameplay. F3 also shows these counters.",
++  "vivecraft.options.PSVR_ADAPTIVE": "Adaptive 4x",
++  "vivecraft.options.PSVR_ADAPTIVE.tooltip": "In Lossless 4x mode, switch to 2x when game rendering slows down. Returns to 4x after sustained recovery. Turn off to keep 4x fixed.",
++  "vivecraft.options.PSVR_LSFG4": "Lossless 4x",
++  "vivecraft.options.PSVR_LSFG4.tooltip": "Experimental. Generates three stereo frames between game frames. Enables 120 Hz and replaces 2x. Requires your own lossless/Lossless.dll. Restart VR. Try 1024 per eye. Can increase latency.",
++  "vivecraft.options.PSVR_LSFG": "Lossless 2x",
++  "vivecraft.options.PSVR_LSFG.tooltip": "Experimental stereo interpolation. Enables 120 Hz. Requires your own lossless/Lossless.dll. Restart VR to apply. Start at 1024 per eye. May add latency or visual artifacts.",
++  "vivecraft.options.PSVR_TRY120.tooltip": "Saved per instance after successful startup. Restart VR to apply. Start at 1024 per eye with reduced TV updates. Actual FPS depends on workload.",
 +  "vivecraft.options.screen.psvr.90": "PS VR2 & Sense - Active 90 Hz native",
 +  "vivecraft.options.PSVR_SLOW_TV": "Reduce TV updates",
 +  "vivecraft.options.PSVR_SLOW_TV.tooltip": "Update the TV every third tracked frame at 90 Hz or every fourth at native 120 Hz. Applies immediately. Turn off to compare or restore full TV updates.",
@@ -2075,7 +2243,7 @@ index e353190..a78b8a2 100644
    "_comment0": "Key bindings",
    "vivecraft.key.hotbarNext": "Hotbar Next",
    "vivecraft.key.hotbarPrev": "Hotbar Previous",
-@@ -564,6 +623,7 @@
+@@ -564,6 +632,7 @@
    "vivecraft.options.menuworldfallback.panorama": "Panorama",
    "vivecraft.options.vrprovider.openvr": "OpenVR/SteamVR",
    "vivecraft.options.vrprovider.nullvr": "NullVR",
@@ -2083,7 +2251,7 @@ index e353190..a78b8a2 100644
    "vivecraft.options.realisticjump.auto": "Auto",
    "vivecraft.options.autoopenkeyboard.chat": "Chat",
    "vivecraft.options.disableshaderoptimization.auto": "Auto",
-@@ -678,7 +738,7 @@
+@@ -678,7 +747,7 @@
    "vivecraft.options.GUI_ANISOTROPIC_FILTERING.tooltip": "Anisotropic Filtering reduces the blurriness of mipmaps at shallow angles.\nOnly active if 'Use Mipmaps' is enabled.",
    "vivecraft.options.VR_ENABLED.tooltip": "Change between VR/NONVR",
    "vivecraft.options.VR_REMEMBER_ENABLED.tooltip": "Activates VR on startup, if it was enabled the last time.",

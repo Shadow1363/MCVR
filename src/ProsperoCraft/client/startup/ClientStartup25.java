@@ -10,6 +10,15 @@ import org.lwjgl.system.MemoryUtil;
 public final class ClientStartup25 {
  public static synchronized native int psvr2(int operation,float[] state,
      java.nio.ByteBuffer a,java.nio.ByteBuffer b,java.nio.ByteBuffer c);
+ public static int startLossless(int percent,int multiplier){
+  try(var arena=java.lang.foreign.Arena.ofConfined()){
+   var image=ProsperoLauncher.readLossless(ProsperoLauncher.findLossless(Path.of("/app0")),arena);
+   return psvr2(multiplier==4?36:34,new float[]{percent},image,null,null);
+  }catch(IOException|RuntimeException|OutOfMemoryError error){
+   System.err.println("MCVR Lossless unavailable: "+error);
+   return -2;
+  }
+ }
  public static native void checkpoint(String text);
  public static native void nativeSnapshot(long elapsedMillis,int phase);
  public static native boolean launcherMenu();

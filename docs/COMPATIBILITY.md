@@ -15,7 +15,9 @@ MCVR targets Minecraft Java 26.3 with Fabric and bundled Vivecraft. The followin
 
 [Sodium Extra’s Minecraft 26.3 counter](https://github.com/FlashyReese/sodium-extra/blob/aba03dc8e8bf1d85f7c62b13e5450f5f06c54d9d/common/src/main/java/me/flashyreese/mods/sodiumextra/mixin/fps/MixinGameRenderer.java#L10-L15) samples every call to `GameRenderer.render()`. Vivecraft can render the interface and each eye separately. At 120 stereo frames per second, three calls per frame explain an overlay reading near 360. Other views may change the pass count, so avoid using a fixed divisor.
 
-For headset delivery, divide `submit.fps.x10` by 10 in the PS VR2 log. For panel refresh, divide `video.vblank.hz.x10` by 10. The Test 25 capture averaged 113.9 stereo submissions/s across 26,700 intervals, rising to 119.7 over the final 11,700 intervals with 119.8 Hz measured refresh. This is one run with occasional dips. It does not isolate the effect of any mod.
+Test 34 splits submissions into `submit.render.x10` and `submit.generated.x10`. Divide each by 10 for FPS. The overlay shows these rates over a shorter window. A submission can still be dropped by the display.
+
+For total headset submissions, divide `submit.fps.x10` by 10 in the PS VR2 log. For panel refresh, divide `video.vblank.hz.x10` by 10. The Test 25 capture averaged 113.9 stereo submissions/s across 26,700 intervals, rising to 119.7 over the final 11,700 intervals with 119.8 Hz measured refresh. This is one run with occasional dips. It does not isolate the effect of any mod.
 
 ### Test 27 preset
 

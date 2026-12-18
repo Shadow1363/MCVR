@@ -7,6 +7,7 @@ sdk=inputs/ps5-payload-sdk
 xr=Ghost-VR/pc/ps5xr/runtime/src
 w=build-display
 python3 support/embed.py
+bash lsfg/build.sh
 java=$w/PPSA99874/assets/java25
 jdk=$rt/.tools/java25/openjdk
 if [ ! -f "$jdk/src/hotspot/share/runtime/ps5StartupTrace.hpp" ]; then
@@ -31,8 +32,8 @@ for f in "$xr/psvr2.c" Ghost-VR/core/gvr_stats.c ProsperoCraft/client/psvr2/log.
  clang "${flags[@]}" -DPROSPERO_PSVR2=1 -IGhost-VR/core -std=gnu11 -c "$f" -o "$w/$(basename "$f").o"
 done
 clang++ "${flags[@]}" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
- -DPROSPERO_{PSVR2,ZGC_SINGLE_OLD_WORKER,LARGE_MOD_HEAP,EXTENDED_NATIVE_DIRECT,MOD_MEMORY_PRESSURE,ZINK_PIPELINE_SHADERS,ZINK_SYNC_COMPILE,PERSISTENT_SHADER_CACHE,HOST_BETA,WORLD2612_OBSERVER,CHUNK_WORKERS_5}=1 \
- -DPROSPERO_LWJGL333_CLOSURE_RESERVE=512 '-DPROSPERO_APP_VERSION="00.005.033"' \
+ -DMCVR_LSFG=1 -DPROSPERO_{PSVR2,ZGC_SINGLE_OLD_WORKER,LARGE_MOD_HEAP,EXTENDED_NATIVE_DIRECT,MOD_MEMORY_PRESSURE,ZINK_PIPELINE_SHADERS,ZINK_SYNC_COMPILE,PERSISTENT_SHADER_CACHE,HOST_BETA,WORLD2612_OBSERVER,CHUNK_WORKERS_5}=1 \
+ -DPROSPERO_LWJGL333_CLOSURE_RESERVE=512 '-DPROSPERO_APP_VERSION="00.006.036"' \
  -I"$rt"/{native/renderer,build/native,src,native,java25/probe,java25/platform} -I"$w" \
  -IProsperoCraft/client/native -IProsperoCraft/client/launcher/toolkit/src \
  -I"${VK_INCLUDE:-$HOME/Downloads/longshot_oberon/deps/cpm/vulkanheaders/v1.4.345/include}" \

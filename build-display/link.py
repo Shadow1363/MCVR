@@ -44,6 +44,8 @@ def build(vr):
     assert (w/'client_classpath.hpp').read_bytes().split(b'"')[1]+b'\0' in p.read_bytes()
     replaced.append(x)
     if vr:
+     args.extend(w/'lsfg30'/(src.name+'.o') for src in sorted(Path('lsfg/ps5sx2').glob('*.cpp')))
+     args.append(w/'lsfg30/probe.cpp.o')
      args.extend([w/'main-vr.o',w/'psvr2.c.o',w/'gvr_stats.c.o',w/'log.c.o'])
      continue
    args.append(p)

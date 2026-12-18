@@ -25,3 +25,7 @@ Thanks to the developers of [Vitrail](https://modrinth.com/mod/vitrail-shaders),
 [ViVR by thenayr](https://github.com/thenayr/vivr) was reviewed as a reference. Ghost-VR also credits [PS5 React](https://github.com/half144/ps5-react) by half144 and contributors, [WiVRn](https://github.com/WiVRn/WiVRn) by Guillaume Meunier, Patrick Nicolas and contributors, and [EVO Player](https://github.com/sainsaji/EVO-PLAYER-PS5) by sainsaji. MCVR uses the local headset path and does not bundle those streaming applications or ViVR.
 
 No affiliation with or endorsement by Sony, Mojang, Microsoft or the upstream projects is implied.
+
+## Stereo frame generation
+
+The [MCVR frame generation backend](lsfg/README.md) adapts [PS5SX2](https://github.com/Swordpdf/PS5SX2/tree/6ca7271e90ae0b7907d602fdd2543ba1796edfb6/ps5/coreorbis/orbis-shims/lsfg) by Swordpdf, based on the Eden Emulator Project and lsfg-vk. Copyright © 2026 swordpdf and Eden Emulator Project, © 2025 lsfg-vk. The adapted code is GPL-3.0-or-later. Lossless Scaling and its shaders are supplied separately by their owner.

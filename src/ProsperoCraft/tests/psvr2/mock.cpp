@@ -1,9 +1,27 @@
+#define MCVR_LSFG 1
 #include "../../client/psvr2/bridge.hpp"
+extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
+ return flow==75 && size==3 && bytes[0]==42 && bytes[2]==84 ? 0 : -3;
+}
 #include <cassert>
 #include <cstring>
 
-static int starts, closes, repeats;
-uint64_t psvr2_now_us(){static uint64_t now;return now+=6000000;}
+static int starts, closes, repeats, warm, outputs;
+extern "C" int mcvr_lsfg_start(int flow,const unsigned char*,int size,unsigned eye,unsigned count){
+ outputs=count;
+ return flow==50 && size==3 && eye==1600 ? 0 : -3;
+}
+extern "C" void mcvr_lsfg_reset(){warm=0;}
+extern "C" void mcvr_lsfg_stop(){warm=0;}
+extern "C" int mcvr_lsfg_make(void* image,unsigned count){
+ assert(int(count)==outputs);
+ assert(image);
+ return ++warm<=2 ? 0 : warm==3 ? outputs : -9;
+}
+extern "C" void mcvr_lsfg_copy(void* image,unsigned index){
+ *static_cast<unsigned char*>(image)=index==unsigned(outputs)?47:index;
+}
+uint64_t psvr2_now_us(){static uint64_t now;return now+=(starts==6?8000:6000000);}
 extern "C" int sceUserServiceGetInitialUser(int *id){*id=5;return 0;}
 extern "C" int scePadGetHandle(int user,int port,int){assert(user==5);return port==4?4:-1;}
 extern "C" int scePadOpen(int,int port,int,const void*){return port;}
@@ -94,17 +112,29 @@ int psvr2_begin_frame(uint64_t frame,uint64_t *display) {
 int psvr2_head(uint64_t time,psvr2_pose *pose,psvr2_pose *,float *,float *) {
     assert(time == current * 100);
     *pose = {{0,1.6f,0},{0,0,0,1}};
+    if(starts==6){if(current==11)pose->pos[0]=.08f;return 1;}
     if (current == 4) pose->pos[2] = NAN;
     return current != 3;
 }
 void psvr2_repeat_frame(uint64_t frame) { assert(frame == current); ++repeats; }
 int psvr2_submit(int slot,uint64_t frame,uint64_t display,const psvr2_pose *pose,
                  const float *left,const float *right) {
-    assert(frame == current && display == current * 100 && slot == (current == 2 ? 0 : 1));
+    assert(frame == current && display == current * 100 && slot == (starts==6 ? (current-1)%3 : (current == 2 ? 0 : 1)));
+    if(starts==6 && current>=11 && current<=14)
+        assert(std::abs(pose->pos[0]-.02f*(current-10))<.0001f);
     assert(pose->pos[1] == 1.6f && right[0] == left[1] && right[1] == left[0]);
     return 0;
 }
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm,void *) {
+    prospero_vr::AdaptiveRate rate;
+    for(int i=0;i<11;i++)rate.sample(54000);
+    assert(rate.count==3);
+    rate.sample(54000);
+    assert(rate.count==1);
+    for(int i=0;i<48;i++)rate.sample(32000);
+    assert(rate.count==1);
+    for(int i=0;i<48;i++)rate.sample(19000);
+    assert(rate.count==3);
     JNIEnv *env = nullptr;
     assert(vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_8) == JNI_OK);
     JNINativeMethod method = {const_cast<char *>("psvr2"),

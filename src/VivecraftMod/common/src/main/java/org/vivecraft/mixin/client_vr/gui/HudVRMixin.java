@@ -33,6 +33,15 @@ import org.vivecraft.client_xr.render_pass.RenderPassType;
 @Mixin(Hud.class)
 public abstract class HudVRMixin implements HudExtension {
 
+    @Inject(method = "extractDebugOverlay", at = @At("TAIL"))
+    private void vivecraft$stereoFps(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        var holder = ClientDataHolderVR.getInstance();
+        if (VRState.VR_RUNNING && holder.vr instanceof PSVR2 ps &&
+            (holder.vrSettings.psFps || this.minecraft.gui.hud.getDebugOverlay().showDebugScreen())) {
+            graphics.text(this.minecraft.font, ps.fpsLine(), 4, graphics.guiHeight() - 12, 0xffffffff, true);
+        }
+    }
+
     // Skip just the debug layer. Leave the player's F3 and profiler toggles unchanged.
     @Inject(method = "extractDebugOverlay", at = @At("HEAD"), cancellable = true)
     private void vivecraft$hideMenuDebug(CallbackInfo ci) {

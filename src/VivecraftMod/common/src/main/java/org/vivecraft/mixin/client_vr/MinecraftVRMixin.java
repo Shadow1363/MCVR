@@ -304,6 +304,11 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
     private void vivecraft$measureLimiter(int fps, Operation<Void> original) {
         PSVR2 ps = vivecraft$psvr2Timing();
         if (ps == null) { original.call(fps); return; }
+        // Ghost-VR owns presentation timing. Preserve vanilla limits outside gameplay.
+        if (ps.uncappedGameplay()) {
+            ps.recordLimit(0, 0);
+            return;
+        }
         long start = System.nanoTime();
         original.call(fps);
         ps.recordLimit(System.nanoTime() - start, fps);

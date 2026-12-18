@@ -1,4 +1,5 @@
 package org.vivecraft.client_vr.provider.psvr2;
+import java.lang.Math;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -37,7 +38,55 @@ public final class PSVR2 extends NullVR {
     private final long[] pulseAt = new long[2];
     private MethodHandle bridge;
     private StereoBuffers output;
-    private boolean opened;
+    private boolean opened, lossless, activeFour;
+
+    public boolean uncappedGameplay() {
+        return opened && headIsTracking && mc.level != null && mc.player != null &&
+            mc.gui.screen() == null && mc.gui.overlay() == null && !mc.isPaused();
+    }
+    private long sampleStart;
+    private int rendered, generated;
+    private String fps = "", failure = "";
+    private Object priorLevel;
+    private double x, y, z;
+    private float yaw;
+
+    public String fpsLine() { return fps; }
+
+    private boolean interpolate() {
+        var player = mc.player;
+        if (!lossless || player == null || mc.level == null || mc.gui.screen() != null ||
+            mc.gui.overlay() != null || mc.isPaused() || !headIsTracking || context != 0) {
+            priorLevel = null;
+            return false;
+        }
+        boolean continuous = priorLevel == mc.level && player.distanceToSqr(x, y, z) < 4 &&
+            Math.abs(Math.IEEEremainder(player.getYRot() - yaw, 360)) < 20;
+        priorLevel = mc.level;
+        x = player.getX();
+        y = player.getY();
+        z = player.getZ();
+        yaw = player.getYRot();
+        return continuous;
+    }
+
+    private void countFrame(long now, int status) {
+        if (status == 2) {
+            lossless = dh.vrSettings.psLossless = dh.vrSettings.psLossless4 = false;
+            failure = " FG failed";
+            dh.vrSettings.saveOptions();
+        }
+        if (sampleStart == 0) sampleStart = now;
+        rendered++;
+        if (status == 1 || status == 3) generated += status;
+        if (now - sampleStart >= 1_000_000_000L) {
+            double scale = 1e9 / (now - sampleStart);
+            fps = Math.round(rendered * scale) + " render + " + Math.round(generated * scale) +
+                " FG | " + Math.round((rendered + generated) * scale) + " submitted / " + timings.rate() + " Hz" + failure;
+            sampleStart = now;
+            rendered = generated = 0;
+        }
+    }
     private int slot = -1;
     private final FrameStats timings = new FrameStats();
 
@@ -100,8 +149,15 @@ public final class PSVR2 extends NullVR {
         }
         boolean try120 = dh.vrSettings.psTry120;
         boolean native90 = !try120 && dh.vrSettings.psNext90;
+        boolean four = dh.vrSettings.psLossless4;
+        boolean requestFG = try120 && (four || dh.vrSettings.psLossless);
+        activeFour = lossless = false;
+        priorLevel = null;
+        sampleStart = rendered = generated = 0;
+        fps = failure = "";
         if (try120) {
-            // Consume before allocation so an interrupted test cannot loop at launch.
+            // Leave safe defaults on disk until native initialization completes.
+            dh.vrSettings.psNext90 = dh.vrSettings.psLossless = dh.vrSettings.psLossless4 = false;
             dh.vrSettings.psTry120 = false;
             dh.vrSettings.saveOptions();
         } else if (native90) {
@@ -175,7 +231,23 @@ public final class PSVR2 extends NullVR {
         hmdPoseLeftEye.translation(-getIPD() / 2, 0, 0);
         hmdPoseRightEye.translation(getIPD() / 2, 0, 0);
         headIsTracking = false;
-        if (native90 && timings.rate() == 90) {
+        if (try120 && timings.rate() == 120) {
+            dh.vrSettings.psTry120 = true;
+            if (requestFG) {
+                int result = -11;
+                try {
+                    result = (int) Class.forName("ClientStartup25", false, ClassLoader.getSystemClassLoader())
+                        .getMethod("startLossless", int.class, int.class).invoke(null, 50, four ? 4 : 2);
+                } catch (ReflectiveOperationException e) {
+                    System.err.println("MCVR Lossless bridge unavailable: " + e);
+                }
+                lossless = result == 0;
+                activeFour = dh.vrSettings.psLossless4 = lossless && four;
+                dh.vrSettings.psLossless = lossless && !four;
+                if (!lossless) failure = " FG error " + result;
+            }
+            dh.vrSettings.saveOptions();
+        } else if (native90 && timings.rate() == 90) {
             dh.vrSettings.psNext90 = true;
             dh.vrSettings.saveOptions();
         }
@@ -414,9 +486,10 @@ public final class PSVR2 extends NullVR {
                 boolean batch = dh.vrSettings.psBatch;
                 output.copy(target, framebufferEye[0].getColorTexture(), framebufferEye[1].getColorTexture(), batch);
                 long before = System.nanoTime();
-                int status = call(2, pose);
+                int status = call(interpolate() ? (activeFour && dh.vrSettings.psAdaptive ? 37 : 35) : 2, pose);
                 long now = System.nanoTime();
-                if (status != 0) { stop(status); return; }
+                if (status < 0) { stop(status); return; }
+                countFrame(now, status);
                 int gui = (lateEyes << 2) | guiEyes;
                 if (gui != lastGui || ++guiFrames >= 300) {
                     call(28, new float[]{lateEyes, guiEyes, guiWidth});

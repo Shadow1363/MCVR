@@ -12,6 +12,11 @@ public class ClientStartup25 {
     static int call(int op) { return psvr2(op, data, null, null, null); }
     public static void main(String[] args) throws InterruptedException {
         System.load(args[0]);
+        ByteBuffer image=ByteBuffer.allocateDirect(3).put(new byte[]{42,0,84}).flip();
+        assert psvr2(30,new float[]{75},image,null,null)==0;
+        assert psvr2(30,new float[]{75},ByteBuffer.allocate(3),null,null)==-2;
+        assert psvr2(30,new float[]{75},null,null,null)==-2;
+        assert psvr2(30,new float[]{42},image,null,null)==-11;
         ByteBuffer a = buffer(), b = buffer(), c = buffer();
         assert call(7)==0 && call(1)==-1;
         assert call(8)==3 && data[0]==.5f && data[2]==1;
@@ -72,6 +77,7 @@ public class ClientStartup25 {
         assert psvr2(13,new float[5],null,null,null)==0 && effectState()==0;
         assert call(4) == 0 && data[7]==0 && data[15]==0 && data[18]==1;
         assert call(16)==-1;
+        assert psvr2(30,new float[]{50},null,null,null)==-11;
         assert call(19)==-8;
         assert psvr2(28,new float[]{3,3,1920},null,null,null)==0;
         assert psvr2(28,new float[]{1,2,1920},null,null,null)==-8;
@@ -109,6 +115,23 @@ public class ClientStartup25 {
             stats[24]=eye==1600?225:eye==1440?200:0;
             stats[25]=stats[29]=eye==1600?75:eye==1440?100:300;
             assert psvr2(19,stats,null,null,null)==0;
+            assert psvr2(34,new float[]{50},image,null,null)==(eye==1600?0:-11);
+            if(eye==1600){
+                assert call(1)==0 && call(35)==0;
+                assert call(1)==1 && call(2)==0; // menu clears history
+                assert call(1)==2 && call(35)==0;
+                assert call(1)==0 && call(35)==0;
+                assert call(1)==1 && call(35)==1;
+                assert eyes[2].get(0)==47;
+                assert call(1)==0 && call(35)==2; // compute failure, real still submitted
+                assert call(1)==1 && call(2)==0;
+                assert psvr2(36,new float[]{50},image,null,null)==0;
+                assert call(1)==2 && call(35)==0;
+                assert call(1)==0 && call(35)==0;
+                assert call(1)==1 && call(37)==3;
+                assert eyes[2].get(0)==1 && eyes[0].get(0)==2 && eyes[1].get(0)==47;
+                assert call(1)==2 && call(2)==0;
+            }
             assert call(3)==0;
         }
         System.out.println("PS VR2 mock JNI tests passed");

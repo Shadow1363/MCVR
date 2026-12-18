@@ -1,11 +1,11 @@
 # MCVR roadmap
 
-**Current release · [v0.5.1](https://github.com/Shadow1363/MCVR/releases/tag/v0.5.1)** fixes duplicate hands with shaders and hides Minecraft debug overlays in VR menus. [Pack results](COMPATIBILITY.md#test-28-shader-reports) cover limitations on PS5 Pro.
+**Current release · [v0.6](https://github.com/Shadow1363/MCVR/releases/tag/v0.6)** adds [optional stereo frame generation](LOSSLESS-SCALING.md), persistent 120 Hz and a gameplay FPS overlay.
 
 | Version | Focus | What counts as success |
 | --- | --- | --- |
 | v0.5 | [Shaders](V0.5-PLAN.md) | Experimental support shipped. Cold starts and pack compatibility remain open. |
-| v0.6 | [Lossless Frame Gen](V0.6-PLAN.md) | A demanding scene sustains 120 Hz output with separate counts for rendered, generated and repeated frames. |
+| v0.6 | [Lossless Frame Gen](V0.6-PLAN.md) | Experimental 2x and 4x shipped. Sustained 120 FPS and latency testing remain open. |
 | v0.7 | [Quest support](V0.7-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
 | v0.8 | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |
 | v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
@@ -17,7 +17,7 @@ Start with [Clear and Daylight](V0.5-PLAN.md) in an isolated Fabric PSVR2 instan
 
 ## v0.6 • Lossless Frame Gen
 
-[Target 60 rendered plus 60 generated stereo pairs per second](V0.6-PLAN.md) for heavier shaders and quality mods. Compare against existing reprojection and native modes. Resolve integration and distribution rights before shipping. Preserve native rendering if the experiment misses its latency or visual targets.
+[Target 60 rendered plus 60 generated stereo pairs per second](V0.6-PLAN.md) for heavier shaders and quality mods. Compare against existing reprojection and native modes. Preserve native rendering if the experiment misses its latency or visual targets.
 
 ## v0.7 • Quest support
 

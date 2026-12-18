@@ -142,6 +142,14 @@ public class VRSettings {
     public boolean psBatch = false;
     @SettingField(VrOptions.PSVR_NEXT90)
     public boolean psNext90 = false;
+    @SettingField(VrOptions.PSVR_LSFG)
+    public boolean psLossless = false;
+    @SettingField(VrOptions.PSVR_LSFG4)
+    public boolean psLossless4 = false;
+    @SettingField(VrOptions.PSVR_ADAPTIVE)
+    public boolean psAdaptive = true;
+    @SettingField(VrOptions.PSVR_FPS)
+    public boolean psFps = false;
     @SettingField(VrOptions.PSVR_TRY120)
     public boolean psTry120 = false;
     @SettingField(VrOptions.PSVR_SLOW_TV)
@@ -1656,8 +1664,41 @@ public class VRSettings {
         PSVR_WATER(0f, 100f, 10f, 0),
         PSVR_EYE,
         PSVR_BATCH(OptionType.BOOLEAN),
-        PSVR_NEXT90(OptionType.BOOLEAN),
-        PSVR_TRY120(OptionType.BOOLEAN),
+        PSVR_NEXT90(OptionType.BOOLEAN) {
+            @Override void onOptionChange() {
+                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
+                if (s.psNext90) s.psTry120 = s.psLossless = s.psLossless4 = false;
+            }
+        },
+        PSVR_TRY120(OptionType.BOOLEAN) {
+            @Override void onOptionChange() {
+                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
+                if (s.psTry120) s.psNext90 = false;
+                else s.psLossless = s.psLossless4 = false;
+            }
+        },
+        PSVR_FPS(OptionType.BOOLEAN),
+        PSVR_ADAPTIVE(OptionType.BOOLEAN),
+        PSVR_LSFG(OptionType.BOOLEAN) {
+            @Override void onOptionChange() {
+                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
+                if (s.psLossless) {
+                    s.psLossless4 = false;
+                    s.psNext90 = false;
+                    s.psTry120 = true;
+                }
+            }
+        },
+        PSVR_LSFG4(OptionType.BOOLEAN) {
+            @Override void onOptionChange() {
+                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
+                if (s.psLossless4) {
+                    s.psLossless = false;
+                    s.psNext90 = false;
+                    s.psTry120 = true;
+                }
+            }
+        },
         PSVR_SLOW_TV(OptionType.BOOLEAN),
         PSVR_GPU(OptionType.BOOLEAN),
         PSVR_INVENTORY(OptionType.BOOLEAN),

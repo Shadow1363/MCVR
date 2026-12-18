@@ -10,14 +10,143 @@ extern "C" void pc_vr_note(const char*,int);
 extern "C" void pc_vr_begin();
 extern "C" void pc_vr_timings(const float*);
 extern "C" void pc_vr_result(int,float*);
+#ifdef MCVR_LSFG
+extern "C" int mcvr_lsfg_start(int,const unsigned char*,int,unsigned,unsigned);
+extern "C" void mcvr_lsfg_stop();
+extern "C" void mcvr_lsfg_reset();
+extern "C" int mcvr_lsfg_make(void*,unsigned);
+extern "C" void mcvr_lsfg_copy(void*,unsigned);
+extern "C" int mcvr_lsfg_probe(int,const unsigned char*,int);
+#endif
 namespace prospero_vr {
+#ifdef MCVR_LSFG
+// Sample whole rendered-frame intervals including compute and HMD pacing.
+// Separate thresholds and a longer recovery window prevent rapid mode changes.
+struct AdaptiveRate {
+    unsigned count = 3, samples = 0;
+    uint64_t elapsed = 0;
+    void sample(uint64_t interval) {
+        elapsed += interval;
+        if (++samples < (count==3 ? 12u : 48u)) return;
+        if (count==3 && elapsed>40000ull*samples) count=1;
+        else if (count==1 && elapsed<21000ull*samples) count=3;
+        elapsed = samples = 0;
+    }
+};
+struct Interpolation {
+    AdaptiveRate rate{};
+    unsigned capacity = 1;
+    bool enabled = false;
+    psvr2_pose previous{};
+    uint64_t lastTime = 0, lastFrame = 0, maxGap = 50000;
+
+    void stop() {
+        if (enabled) mcvr_lsfg_stop();
+        enabled = false;
+        lastTime = 0;
+    }
+
+    // Return 1 or 3 submitted intermediates, 2 on recoverable compute
+    // failure. Leave the caller with the real image in the pending slot.
+    int interpolate(Session& s, bool eligible, bool adaptive) {
+        if (!enabled) return eligible ? 2 : 0;
+        if (!eligible || !s.pending) {
+            if (lastTime) mcvr_lsfg_reset();
+            lastTime = 0;
+            rate = {};
+            return 0;
+        }
+        auto now = psvr2_now_us();
+        auto real = s.pose;
+        float dot = 0, distance = 0;
+        for (int i=0;i<4;i++) dot += real.quat[i]*previous.quat[i];
+        for (int i=0;i<3;i++) {
+            float delta = real.pos[i]-previous.pos[i];
+            distance += delta*delta;
+        }
+        unsigned before = rate.count;
+        if (!adaptive || capacity!=3) rate = {};
+        bool gap = !lastTime || now-lastTime>maxGap || s.frame!=lastFrame+1;
+        if (gap || std::abs(dot)<.985f || distance>.01f) mcvr_lsfg_reset();
+        if (adaptive && capacity==3 && !gap) rate.sample(now-lastTime);
+        if (before!=rate.count) pc_vr_note("lsfg.adaptive.multiplier",rate.count+1);
+        lastTime = now;
+        lastFrame = s.frame;
+        auto prior = previous;
+        previous = real;
+        int made = mcvr_lsfg_make(s.images[s.slot],capacity==3 ? rate.count : 1);
+        if (!made) return 0;
+        if (made<0) {
+            pc_vr_note("lsfg.live.error",made);
+            stop();
+            return 2;
+        }
+        // Match each submitted pose to its optical-flow timestamp. Acquire
+        // the next slot before writing, including the wrap on a 4x burst.
+        for (int index=1; index<=made; ++index) {
+            float t = float(index)/(made+1);
+            float norm = 0;
+            for (int i=0;i<3;i++) s.pose.pos[i] = prior.pos[i]*(1-t)+real.pos[i]*t;
+            for (int i=0;i<4;i++) {
+                float q = real.quat[i]*t + (dot<0 ? -prior.quat[i] : prior.quat[i])*(1-t);
+                s.pose.quat[i] = q;
+                norm += q*q;
+            }
+            for (auto& q:s.pose.quat) q /= std::sqrt(norm);
+            int rc = s.submit();
+            s.pose = real;
+            if (rc) return rc;
+            if (psvr2_begin_frame(++s.frame,&s.display)) return -6;
+            lastFrame = s.frame;
+            s.pending = true;
+            mcvr_lsfg_copy(s.images[s.slot],index);
+        }
+        return made;
+    }
+};
+#endif
 // ClientStartup25 serializes calls. The provider owns the mappings through close.
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                              jobject a, jobject b, jobject c) {
     static Session session;
     static uint64_t start, last, worst, blankCount, blankTime;
-    static unsigned submitted, slow;
+    static unsigned submitted, generated, slow;
+#ifdef MCVR_LSFG
+    static Interpolation fg;
+    if (op == 3) fg.stop();
+#endif
     static FlatPads pads;
+    if (op == 30 || op == 34 || op == 36) {
+        if (op != 30 ? (!session.active || session.pending || psvr2_frame_hz()!=120) : session.active) return -11;
+        if ( !values || env->GetArrayLength(values) != 1) return -11;
+        float flow;
+        env->GetFloatArrayRegion(values, 0, 1, &flow);
+        if (flow != 50 && flow != 75 && flow != 100) return -11;
+#ifdef MCVR_LSFG
+        if(!a){pc_vr_note("lsfg.read.error",-2);return -2;}
+        jlong size=env->GetDirectBufferCapacity(a);
+        if(size<=0 || size>512LL*1024*1024) return -2;
+        auto bytes=static_cast<const unsigned char*>(env->GetDirectBufferAddress(a));
+        if(!bytes) return -2;
+        if (op != 30) {
+            if (fg.enabled || flow!=50) return -11;
+            unsigned count = op == 36 ? 3 : 1;
+            pc_vr_note("lsfg.live.multiplier",count+1);
+            int result = mcvr_lsfg_start(50,bytes,int(size),session.side,count);
+            pc_vr_note("lsfg.live.start",result);
+            // At 4x the render thread waits two additional 120 Hz periods
+            // between inputs. Keep the same allowance for actual game work.
+            fg.maxGap = 50000 + (count-1)*1000000/120;
+            fg.rate = {};
+            fg.capacity = count;
+            fg.enabled = result == 0;
+            return result;
+        }
+        return mcvr_lsfg_probe(int(flow),bytes,int(size));
+#else
+        return -11;
+#endif
+    }
     if (op == 10) return requested.load() ? 1 : 0;
     if (op == 0 || op == 22 || op == 24 || op == 3 || op == 7) pads.close();
     static Effects effects;
@@ -82,7 +211,14 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_timings(stats);
         return 0;
     }
-    if (op == 2) {
+    if (op == 2 || op == 35 || op == 37) {
+        int extra = 0;
+#ifdef MCVR_LSFG
+        extra = fg.interpolate(session,op!=2,op==37);
+        if (extra<0) return extra;
+#else
+        if (op!=2) extra=2;
+#endif
         int rc = session.submit();
         if (!rc) {
             uint64_t now = psvr2_now_us();
@@ -92,18 +228,21 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                 if (interval > worst) worst = interval;
                 if (interval > 20000) ++slow;
                 ++submitted;
+                if (extra==1 || extra==3) generated+=extra;
             }
             last = now;
             if (now - start >= 5000000) {
-                pc_vr_note("submit.fps.x10", int(submitted * 10000000ull / (now - start)));
+                pc_vr_note("submit.render.x10", int(submitted * 10000000ull / (now - start)));
+                pc_vr_note("submit.generated.x10", int(generated * 10000000ull / (now - start)));
+                pc_vr_note("submit.fps.x10", int((submitted+generated) * 10000000ull / (now - start)));
                 pc_vr_note("submit.worst.us", int(worst > 2147483647 ? 2147483647 : worst));
                 pc_vr_note("submit.over20ms", slow);
                 start = now;
-                worst = submitted = slow = 0;
+                worst = submitted = generated = slow = 0;
             }
         }
         if (session.frame == 1 || session.frame == 60 || rc<0) pc_vr_note("frame.submit",rc);
-        return rc;
+        return rc ? rc : extra;
     }
     if (op == 5 || op == 6) {
         if (!values || env->GetArrayLength(values) < 2) return -8;
@@ -146,7 +285,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_begin();
         pc_vr_note("output.eye", eye);
         pc_vr_note("output.stereo.bytes", bytes * 3);
-        start = last = worst = submitted = slow = 0;
+        start = last = worst = submitted = generated = slow = 0;
         blankCount = blankTime = 0;
         const int target = op == 24 ? 120 : op == 22 ? 90 : 60;
         pc_vr_note("output.request.hz", target);

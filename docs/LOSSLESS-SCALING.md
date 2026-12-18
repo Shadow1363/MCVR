@@ -1,13 +1,11 @@
-# Lossless Scaling investigation
+# Stereo frame generation in v0.6
 
-Test 24 targets native headset frames. It does not read, load or distribute a DLL. Keep the native measurement separate from any future frame interpolation test.
+[Setup and troubleshooting](../lsfg/README.md) · [Credits and source revision](../CREDITS.md#stereo-frame-generation)
 
-The [Windows application](https://store.steampowered.com/app/993090/Lossless_Scaling/) targets Windows. The [Vulkan port configuration](https://lsfg-vk.dev/docs/configuration/configuration-options/) currently specifies lsfg-vk.dll. The [v2 release notes](https://lsfg-vk.dev/blog/release-v2.0.0/) describe correcting older Lossless.dll paths. Copying a Windows file into MCVR would still leave the PS5 without a compatible processing pipeline.
+MCVR uses the GPL-licensed PS5SX2 backend with separate Vulkan histories for the two eyes. It reads shader resources from the player's own compatible Lossless.dll. No DLL or proprietary shader data ships with MCVR. The launcher test checks synthetic images. Enable live generation separately inside Minecraft.
 
-The [current upstream license change](https://lsfg-vk.dev/blog/important-changes-to-lsfg-vk/) matters for public builds. The [CC BY-NC-ND terms](https://creativecommons.org/licenses/by-nc-nd/4.0/) restrict distribution of adaptations. Before shipping a modified port, obtain integration permission or identify an independently licensed implementation and verify applicable terms for user-supplied assets. Keep proprietary files out of source, logs and release assets.
+## PS5 Pro observations
 
-## Future feasibility test
+At 1600 pixels per eye, Test 34 recorded a sample of 31.2 rendered and 31.2 generated stereo frames per second in 2x mode. Test 35 recorded 18.3 rendered and 55.1 generated, with 73.5 submissions per second in fixed 4x mode. Counters are rounded separately. These are individual windows in different sessions. Neither establishes sustained performance or panel delivery.
 
-- Verify PS5 Vulkan features, shader compatibility and memory requirements before adding an option.
-- Measure separate left and right eye histories with synchronized stereo output and predicted headset poses. MCVR sends stereo buffers to Ghost-VR separately from TV presentation. Interpolating the TV mirror alone would leave headset delivery unchanged.
-- Compare 60 real frames plus 60 generated frames against built-in 60-to-120 reprojection and native 90 and 120 modes. Report real and generated frames separately. Measure latency, hand and HUD artifacts, stereo consistency and recovery after tracking loss before considering release.
+Build 36 adds adaptive switching and skips Minecraft's limiter during tracked gameplay. The local tests cover the switching thresholds, stereo timestamps, pose interpolation and buffer rotation. Console performance with adaptive switching and heavy shader packs is unverified. A 120 Hz mode does not guarantee 120 submissions per second.

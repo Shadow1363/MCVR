@@ -1,18 +1,18 @@
-# MCVR v0.5.1 • Shader hands and menu fixes
+# MCVR v0.6 · Stereo frame generation
 
-This patch fixes two PS VR2 display issues reported in v0.5.
+MCVR now remembers native 120 Hz after a successful startup. The FPS overlay shows rendered, generated and submitted stereo frames separately. Minecraft’s FPS limiter is bypassed during tracked VR gameplay. Headset pacing remains active.
 
-- **Hands and held items stay with the Sense controllers.** With Vitrail shaders enabled, an extra set of hands or items could appear in front of your face when using doors, trapdoors or held items. MCVR now skips that extra draw and keeps the tracked hands.
-- **Menus hide Minecraft’s debug text and profiler chart.** Your selected overlays return when you close the menu. Inventory, the wrist hotbar and the pointer remain available.
+## Setup
 
-A PS5 Pro player confirmed the fixes with the updated Vivecraft renderer. The shader test used BSL v10.1.9. Shader support remains experimental. See [pack compatibility and startup workarounds](https://github.com/Shadow1363/MCVR/blob/v0.5.1/docs/COMPATIBILITY.md#test-28-shader-reports).
+1. Back up your worlds and install the complete **PPSA73642.zip** app folder (version **00.006.036**). Minecraft Java Edition ownership is required.
+2. For optional frame generation, place your own compatible **Lossless.dll** in **PPSA73642/lossless/**. No DLL or proprietary shader pack is included. The launcher stereo test is optional.
+3. Open **VR Settings → PS VR2 & Sense → Display & Frame Gen**. Select **Lossless 2x** or **Lossless 4x**, enable **FPS overlay** and restart VR. Start at 1024 pixels per eye with shaders off.
+4. **Adaptive 4x** defaults to on. It steps down to 2x under sustained load and returns to 4x after recovery. Disable it to keep fixed 4x.
 
-## Update from v0.5
+## Performance and limitations
 
-Back up your worlds and close MCVR. Extract **PPSA73642.zip** and install the complete **PPSA73642** folder over v0.5. Keep your existing Fabric PSVR2 instance, mods and shader packs. No preset refresh or separate Vivecraft download is needed.
+Frame generation is experimental and off by default. PS5 Pro testing confirmed fixed 2x and 4x. One fixed 4x sample at 1600 pixels per eye reached 73.5 stereo submissions per second. The new adaptive mode and limiter bypass passed local checks and still need console validation. A 120 Hz target does not guarantee 120 FPS. If you notice input delay or visual artifacts, disable generation and restart VR.
 
-Title **PPSA73642** · Content version **00.005.033** · Minecraft Java **26.3**
+The launcher also offers experimental 7 GB and 8 GB Java heap presets. The default remains 4 GB. Shader packs can still stall during world loading. Join with shaders off before enabling them.
 
-[Setup](https://github.com/Shadow1363/MCVR/blob/v0.5.1/README.md#first-launch) · [Support](https://github.com/Shadow1363/MCVR/blob/v0.5.1/SUPPORT.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.5.1/docs/BUILD.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.5.1/CREDITS.md)
-
-Developers can download **MCVR-v0.5.1-sources.tar.gz** for the complete source trees. The OpenAL source and relink kit, build validation JSON and SHA256SUMS are attached.
+[Setup and logs](https://github.com/Shadow1363/MCVR/blob/v0.6/lsfg/README.md) · [Compatibility](https://github.com/Shadow1363/MCVR/blob/v0.6/docs/COMPATIBILITY.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.6/CREDITS.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.6/docs/BUILD.md)

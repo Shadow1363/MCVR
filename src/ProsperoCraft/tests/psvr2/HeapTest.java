@@ -18,7 +18,14 @@ public class HeapTest {
                 run(root, args[0], "5", "5");
                 run(root, args[0], "5", "6");
                 run(root, args[0], "6", "6");
-                run(root, args[0], "6", "4");
+                run(root, args[0], "6", "7");
+                run(root, args[0], "7", "7");
+                run(root, args[0], "7", "8");
+                run(root, args[0], "8", "8");
+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=8");
+                run(root, args[0], "recovered", "7");
+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=7");
+                run(root, args[0], "recovered", "4");
                 run(root, args[0], "4", "6");
                 assert flags(root,args[0])[2].equals("-Dmcvr.heap=6");
                 run(root, args[0], "recovered", "5");
@@ -26,11 +33,11 @@ public class HeapTest {
                 assert flags(root,args[0])[2].equals("-Dmcvr.heap=5");
                 run(root, args[0], "recovered", "3");
                 run(root, args[0], "3", "3");
-                Files.writeString(root.resolve("mcvr-heap.cfg"),"7");
+                Files.writeString(root.resolve("mcvr-heap.cfg"),"9");
                 run(root, args[0], "recovered", "3");
                 Files.writeString(root.resolve("mcvr-heap.cfg"),"6 -XX:bad");
                 run(root, args[0], "recovered", "3");
-                System.out.println("PASS 3/4/5/6 GB memory selection, Java 25 limits, persistence, interruption and invalid config");
+                System.out.println("PASS 3/4/5/6/7/8 GB memory selection, Java 25 limits, persistence, interruption and invalid config");
             } else {
                 Path dir=Path.of(args[0]);
                 String status=System.getProperty("mcvr.heap");
@@ -51,7 +58,7 @@ public class HeapTest {
                 assert heap.selected==next-3;
                 assert heap.detail().contains("Close and reopen")== (next!=active);
                 assert Files.readString(dir.resolve("mcvr-heap.cfg")).equals(Integer.toString(next));
-                try {heap.save(4);throw new AssertionError();} catch(java.io.IOException ok) {}
+                try {heap.save(6);throw new AssertionError();} catch(java.io.IOException ok) {}
             }
         } finally {
             try(var files=Files.list(root)){for(var file:files.toList()) Files.delete(file);}
@@ -67,7 +74,7 @@ public class HeapTest {
     }
     static void run(Path root,String binary,String expected,String next)throws Exception {
         String[] options=flags(root,binary);
-        String soft=switch(expected){case "4"->"3072";case "5"->"4096";case "6"->"5120";default->"2304";};
+        String soft=switch(expected){case "4"->"3072";case "5"->"4096";case "6"->"5120";case "7"->"6144";case "8"->"7168";default->"2304";};
         assert options[1].equals("-XX:SoftMaxHeapSize="+soft+"m"):Arrays.toString(options);
         var java=new ProcessBuilder(System.getProperty("java.home")+"/bin/java","-ea","-Xms128m","-XX:+UseZGC",
             options[0],options[1],options[2],"-cp",System.getProperty("java.class.path"),"HeapTest",
