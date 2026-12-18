@@ -3,10 +3,14 @@ package dev.couchcraft.profile;
 import dev.couchcraft.CouchConfig;
 import dev.couchcraft.context.Layouts;
 import dev.couchcraft.input.Gamepads;
+import dev.couchcraft.input.PadController;
 import java.nio.file.Files;
 
 public final class ConsoleChecks {
     public static void main(String[] args) throws Exception {
+        assert PadController.cursorPosition(480, 0, true) == 480;
+        assert PadController.cursorPosition(480, 960, false) == 480;
+        assert PadController.cursorPosition(480, 960, true) == 1440;
         assert Gamepads.seat(2) == 1 && Gamepads.seat(1) == 0;
         assert Gamepads.seat(0) == -1 && Gamepads.seat(3) == -1;
         for (int width : new int[]{1280, 1920, 1921, 3840}) {

@@ -11,7 +11,7 @@ import net.minecraft.util.ARGB;
 
 /**
  * Couchcraft's own overlay, drawn last into each player's GUI: the name badge, the join hint and,
- * for guests in a menu, their controller cursor.
+ * for players in a menu, their controller cursor.
  */
 public final class CouchHud {
 	private static final long BADGE_MILLIS = 4000L;
@@ -66,7 +66,7 @@ public final class CouchHud {
 			}
 		}
 
-		if (!context.primary && minecraft.gui.screen() != null && context.controller.hasCursor()) {
+		if (context.pad != null && minecraft.gui.screen() != null && context.controller.hasCursor()) {
 			int x = (int)context.controller.cursorGuiX(minecraft.getWindow());
 			int y = (int)context.controller.cursorGuiY(minecraft.getWindow());
 			drawCursor(graphics, x, y, context.color());

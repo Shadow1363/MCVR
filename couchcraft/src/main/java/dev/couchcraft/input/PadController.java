@@ -20,7 +20,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.sdl.SDLMouse;
+import com.mojang.logging.LogUtils;
 
 /**
  * Turns one player's controller into vanilla input, every frame, while that player's context is live.
@@ -39,6 +39,8 @@ public final class PadController {
 	private long lastFrameNanos = Util.getNanos();
 	private long leaveComboSince = -1L;
 	private @Nullable Screen cursorScreen;
+	private int cursorWidth, cursorHeight;
+	private boolean reportedMove, reportedClick;
 	private double cursorX;
 	private double cursorY;
 	private double scrollAccumulator;
@@ -213,22 +215,17 @@ public final class PadController {
 		int screenHeight = window.getScreenHeight();
 		double screenPerGui = (double)screenWidth / Math.max(1, window.getGuiScaledWidth());
 
-		if (this.cursorScreen != screen) {
+		if (screenWidth <= 0 || screenHeight <= 0) return;
+		if (this.cursorScreen != screen || cursorWidth != screenWidth || cursorHeight != screenHeight) {
 			this.cursorScreen = screen;
+			cursorWidth = screenWidth;
+			cursorHeight = screenHeight;
 			this.hintFramesLeft = screen instanceof CursorHint ? 20 : 0;
-			if (this.context.primary) {
-				// P1's cursor is the real mouse; leave it where it is unless the pad is what they're using.
-				this.cursorX = minecraft.mouseHandler.xpos() - originX;
-				this.cursorY = minecraft.mouseHandler.ypos() - originY;
-			} else {
-				this.cursorX = screenWidth / 2.0;
-				this.cursorY = screenHeight / 2.0;
-				this.moveCursor(minecraft, originX, originY, 0.0, 0.0);
-			}
-		} else if (this.context.primary) {
-			// The real mouse may have moved since last frame; follow it.
-			this.cursorX = minecraft.mouseHandler.xpos() - originX;
-			this.cursorY = minecraft.mouseHandler.ypos() - originY;
+			this.cursorX = screenWidth / 2.0;
+			this.cursorY = screenHeight / 2.0;
+			this.moveCursor(minecraft, originX, originY, 0.0, 0.0);
+			LogUtils.getLogger().info("[Couchcraft] P{} menu {} {}x{}", context.slot + 1,
+				screen.getClass().getSimpleName(), screenWidth, screenHeight);
 		}
 
 		if (this.hintFramesLeft > 0) {
@@ -270,6 +267,10 @@ public final class PadController {
 		}
 
 		if (dx != 0.0 || dy != 0.0) {
+			if (!reportedMove) {
+				reportedMove = true;
+				LogUtils.getLogger().info("[Couchcraft] P{} menu movement", context.slot + 1);
+			}
 			double oldX = this.cursorX;
 			double oldY = this.cursorY;
 			this.cursorX = Math.clamp(this.cursorX + dx, 0.0, screenWidth - 1);
@@ -297,17 +298,24 @@ public final class PadController {
 
 	private void moveCursor(final Minecraft minecraft, final double originX, final double originY, final double dx, final double dy) {
 		Window window = minecraft.getWindow();
-		if (this.context.primary) {
-			// The primary's cursor is the real OS cursor: warp it and let SDL report the motion.
-			SDLMouse.SDL_WarpMouseInWindow(window.handle(), (float)(originX + this.cursorX), (float)(originY + this.cursorY));
-		} else {
-			minecraft.mouseHandler.onMove(window.handle(), this.cursorX, this.cursorY, dx, dy);
-		}
+		// PS5 has no desktop pointer. The host mouse handler uses window coordinates,
+		// while each guest handler accepts coordinates relative to its own viewport.
+		minecraft.mouseHandler.onMove(window.handle(),
+			cursorPosition(this.cursorX, originX, context.primary),
+			cursorPosition(this.cursorY, originY, context.primary), dx, dy);
+	}
+
+	public static double cursorPosition(double local, double origin, boolean primary) {
+		return primary ? local + origin : local;
 	}
 
 	/** Mirrors a pad button onto a mouse button, so dragging items and holding buttons behave like a real mouse. */
 	private void mirrorButton(final Minecraft minecraft, final Gamepad pad, final long handle, final int padButton, final int mouseButton, final int modifiers) {
 		if (pad.pressed(padButton) && this.heldMenuButton < 0) {
+			if (!reportedClick) {
+				reportedClick = true;
+				LogUtils.getLogger().info("[Couchcraft] P{} menu click", context.slot + 1);
+			}
 			this.heldMenuButton = padButton;
 			minecraft.mouseHandler.onButton(handle, new MouseButtonInfo(mouseButton, modifiers), 1);
 		} else if (this.heldMenuButton == padButton && !pad.held(padButton)) {
@@ -331,7 +339,7 @@ public final class PadController {
 		this.lastHurtTime = player.hurtTime;
 	}
 
-	/** Cursor position in GUI pixels, for drawing a guest's cursor. */
+	/** Cursor position in GUI pixels, for drawing either player's cursor. */
 	public double cursorGuiX(final Window window) {
 		return this.cursorX * window.getGuiScaledWidth() / Math.max(1, window.getScreenWidth());
 	}
