@@ -1,4 +1,4 @@
-# MCVR v0.7 • Quest support
+# MCVR • Quest support (unscheduled)
 
 Run Minecraft on PS5 and stream stereo video and audio to a Quest on the local network. Return head and Touch controller tracking to Vivecraft. Start with one headset and document its model, software versions and measured limits.
 

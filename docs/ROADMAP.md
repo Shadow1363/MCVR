@@ -1,12 +1,13 @@
 # MCVR roadmap
 
-**Current release · [v0.6](https://github.com/Shadow1363/MCVR/releases/tag/v0.6)** adds [optional stereo frame generation](LOSSLESS-SCALING.md), persistent 120 Hz and a gameplay FPS overlay.
+**Current release · [v0.7](https://github.com/Shadow1363/MCVR/releases/tag/v0.7)** brings [four-player online split screen](COUCH-ONLINE.md) to PS5.
 
 | Version | Focus | What counts as success |
 | --- | --- | --- |
 | v0.5 | [Shaders](V0.5-PLAN.md) | Experimental support shipped. Cold starts and pack compatibility remain open. |
 | v0.6 | [Lossless Frame Gen](V0.6-PLAN.md) | Experimental 2x and 4x shipped. Sustained 120 FPS and latency testing remain open. |
-| v0.7 | [Quest support](V0.7-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
+| v0.7 | [Four-player TV co-op](COUCH-ONLINE.md) | Shipped with up to four players in local worlds and on compatible Java servers. |
+| Unscheduled | [Quest support](QUEST-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
 | v0.8 | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |
 | v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
 | v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |
@@ -19,9 +20,13 @@ Start with [Clear and Daylight](V0.5-PLAN.md) in an isolated Fabric PSVR2 instan
 
 [Target 60 rendered plus 60 generated stereo pairs per second](V0.6-PLAN.md) for heavier shaders and quality mods. Compare against existing reprojection and native modes. Preserve native rendering if the experiment misses its latency or visual targets.
 
-## v0.7 • Quest support
+## v0.7 • Four-player online split screen
 
-[Adapt Ghost-VR’s remote backend](V0.7-PLAN.md) for the native PS5 game. Prove streaming and tracking before combining it with shaders or frame generation. Keep local PS VR2 play independent of network availability.
+Guests can join in any order with independent Java accounts and reconnect while the host stays online. Spectator hotbar use and server transfers remain open issues.
+
+## Quest support • Unscheduled
+
+[Adapt Ghost-VR’s remote backend](QUEST-PLAN.md) for the native PS5 game. Prove streaming and tracking before combining it with shaders or frame generation. Keep local PS VR2 play independent of network availability.
 
 ## v0.8 • Controls and gameplay
 

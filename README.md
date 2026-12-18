@@ -1,19 +1,29 @@
 <div align="center">
   <img src="branding/preview.png" alt="MCVR blue visor above a block skyline" width="800">
   <h1>MCVR</h1>
-  <p>Minecraft Java Edition in native stereo on PS5 with PS VR2 and Sense controllers.</p>
-  <p><a href="#ps-vr2-gameplay">Gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
+  <p>Minecraft Java Edition on PS5 · Four-player TV split screen and native PS VR2 with Sense controllers.</p>
+  <p><a href="#four-player-split-screen">TV co-op</a> · <a href="#ps-vr2-gameplay">VR gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v0.69 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.69/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.69/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.7 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.7/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.7/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
-**New in v0.69** · [Two-player online split screen](docs/COUCH-ONLINE.md) on TV. Link a second Microsoft account in **Fabric Couch Co-op → Guest Accounts**, choose **Enable P2 online**, then press **Options** on P2 after the host joins a Java server. Each player needs Java Edition and multiplayer access. D-pad Left opens chat. In spectator mode, open the inventory and click the item if the trigger does nothing.
+**New in v0.7** · Up to four people can now play together on one PS5 and TV, including on compatible Java servers. Each online player uses their own Microsoft account with Java Edition and multiplayer access.
+
+## Four-player split screen
+
+| [Four players offline](https://youtu.be/wHhBWWjHx-s) | [Four players online](https://youtu.be/n-ta9oxgA2E) |
+| :---: | :---: |
+| [![Watch four players share a local world on PS5](https://i.ytimg.com/vi/wHhBWWjHx-s/hqdefault.jpg)](https://youtu.be/wHhBWWjHx-s) | [![Watch online split screen on PS5](https://i.ytimg.com/vi/n-ta9oxgA2E/hqdefault.jpg)](https://youtu.be/n-ta9oxgA2E) |
+
+Assign each DualSense to a different PS5 user and choose **Fabric Couch Co-op**. Leave the headset off.
+
+- **Offline** · Open a singleplayer world. Each guest presses **Options** and chooses a saved profile or creates one.
+- **Online** · Create local guest profiles first. In **Guest Accounts**, link each guest’s Microsoft account and enable P2, P3 or P4 for that player. Once P1 joins a server, each guest presses **Options** to join. [Full setup and troubleshooting](docs/COUCH-ONLINE.md)
+- **Controls** · D-pad Left opens chat. Hold Touchpad + Options to leave as a guest. If a spectator item fails after a match, open the inventory with Triangle and select it with Cross.
 
 **Creative inventory search** · Each couch player now has a separate item grid and tab cache. P2–P4 get an on-screen keyboard on the Search tab. P1 can keep using a physical keyboard. Press L3 to reopen the overlay, move with the left stick or D-pad, type with Cross and apply with R2. Circle cancels.
 
-**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v0.69/couchcraft/README.md#profile-skins--test-42)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
-
-[Four-player TV co-op](couchcraft/README.md) with up to four DualSense controllers and saved local guests. Choose **Fabric Couch Co-op**, open a singleplayer world and press **Options** on each guest controller.
+**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v0.7/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
 
 **VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
@@ -28,12 +38,12 @@ MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion
 ## First launch
 
 > [!IMPORTANT]
-> MCVR v0.69 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.69) for this build.
+> MCVR v0.7 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.7) for this build.
 
 You need a PS5 configured for compatible native homebrew and your own Minecraft Java Edition account. VR requires PS VR2 and both Sense controllers. Minecraft game files are not included.
 
 1. Extract the entire ZIP. Install the **PPSA73642** folder with its `sce_sys` directory intact. Never rename it to the earlier title ID.
-2. Turn on the headset and both controllers, then open **MCVR**. Sign in through the launcher.
+2. Open **MCVR** and sign in. For TV play, follow [Four-player split screen](#four-player-split-screen) above. For VR, turn on the headset and both Sense controllers and continue below.
 3. Create an instance and select **Loader → Fabric PSVR2**. Choose any name. The launcher selects Minecraft 26.3 and the MCVR icon, and supplies Vivecraft. Leave additional Vivecraft JARs out.
 4. Choose **Play**. If a previous startup was interrupted, press **L3 + R3** in the launcher before retrying.
 5. In Minecraft choose **PS VR2 (MCVR)** and enable VR. Start with the balanced 1440 preset under **VR Settings → PS VR2 & Sense**.
@@ -46,7 +56,7 @@ Upload a shader pack ZIP under **Shaders** through the browser manager. Join you
 
 ### Performance
 
-MCVR defaults to a 4 GB Java heap and 60 FPS with 120 Hz reprojection. In v0.69, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
+MCVR defaults to a 4 GB Java heap and 60 FPS with 120 Hz reprojection. In v0.7, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
 
 Enable **FPS overlay** to see rendered, generated and submitted stereo frames per second. [Lossless 2x or 4x](lsfg/README.md) is an opt-in experiment that requires your own compatible Lossless.dll. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
 
