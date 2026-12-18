@@ -17,7 +17,7 @@ with zipfile.ZipFile(archive) as package:
     for name in ('param.json','icon0.png'):
         assert (root/'sce_sys'/name).read_bytes()==package.read(title+'/sce_sys/'+name)
 record=dict(titleid=title,name='MCVR',kind='game',category='pc-ports',
-    description='Play Minecraft Java on PS5 in native PS VR2 or with up to four players in local or online TV split screen. Requires Java Edition.',
+    description='Minecraft Java on PS5 with up to four players in local or online split screen, native PS VR2 and Sense controllers, up to 120 fps and shaders. Requires Java Edition.',
     license='GPL-3.0-or-later',author='Shadow1363',version=tag,
     source_repo='https://github.com/'+source,
     artifact_url=f'https://github.com/{source}/releases/download/{tag}/{archive.name}',
