@@ -25,9 +25,8 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, loader);
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("voicechat")) {
                 for (String pair : java.util.List.of("voice.client.ClientManager:keepPrimaryVoice",
-                        "voice.client.microphone.ALMicrophone:micProfiles",
-                        "voice.client.microphone.ALMicrophone:selectGain",
-                        "voice.client.microphone.ALMicrophone:adjustInput",
+                        "voice.client.microphone.ALMicrophone:originalInput",
+                        "voice.client.microphone.ALMicrophone:observeInput",
                         "voice.client.AudioChannel:voiceLevel",
                         "voice.client.AudioChannel:voicePlayer",
                         "voice.client.MicThread:voiceResult",

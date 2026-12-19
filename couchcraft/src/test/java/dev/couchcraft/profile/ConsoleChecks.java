@@ -10,20 +10,29 @@ import javax.imageio.ImageIO;
 import java.util.Arrays;
 import dev.couchcraft.context.Layouts;
 import dev.couchcraft.input.Gamepads;
-import dev.couchcraft.input.VoiceGain;
+import dev.couchcraft.input.VoiceMeter;
 import dev.couchcraft.input.PadController;
 import dev.couchcraft.input.SearchKeyboard;
 import java.nio.file.Files;
 
 public final class ConsoleChecks {
     public static void main(String[] args) throws Exception {
-        var names = VoiceGain.profiles(java.util.List.of("PS5 system microphone (select DualSense in PS5 settings)"));
-        assert names.size()==3 && VoiceGain.profiles(names).size()==3;
-        assert VoiceGain.factor(null)==1 && VoiceGain.factor(names.get(1))==4;
+        assert VoiceMeter.device("PS5 mic +12 dB")==null && VoiceMeter.device("PS5 mic +24 dB")==null;
+        assert VoiceMeter.device(null)==null && "other".equals(VoiceMeter.device("other"));
+        var copies = new dev.couchcraft.sound.SoundCopies();
+        assert copies.accept(50,0,1000) && copies.accept(50,0,1050);
+        assert !copies.accept(50,1,1210) && !copies.accept(50,1,1250);
+        assert !copies.accept(50,2,1280) && !copies.accept(50,3,1300);
+        assert copies.accept(50,1,1410) && !copies.accept(50,0,1550);
+        assert copies.accept(51,1,1550) && copies.accept(50,0,3000);
+        System.out.println("PASS delayed multi-seat sounds and distinct rapid repeats");
+        VoiceMeter meter = new VoiceMeter();
         short[] sample = {0, 1, -1, 32767, -32768};
-        assert VoiceGain.apply(sample, VoiceGain.factor(names.get(2)))==32768;
-        assert Arrays.equals(sample, new short[]{0,16,-16,32767,-32768});
-        System.out.println("PASS PS5 input profiles, silence and clipping");
+        for(int i=0;i<49;i++)assert meter.measure(sample)==null;
+        String stats=meter.measure(sample);
+        assert stats.contains("peak=32768") && stats.contains("repeated=49");
+        assert Arrays.equals(sample, new short[]{0,1,-1,32767,-32768});
+        System.out.println("PASS original microphone samples and retired input profiles");
         assert PadController.cursorPosition(480, 0, true) == 480;
         assert PadController.cursorPosition(480, 960, false) == 480;
         assert PadController.cursorPosition(480, 960, true) == 1440;

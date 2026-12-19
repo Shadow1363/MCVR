@@ -22,6 +22,7 @@ public final class SoundRouter {
 	public static final ListenerTransform ORIGIN_LISTENER = new ListenerTransform(Vec3.ZERO, new Vec3(0.0, 0.0, -1.0), new Vec3(0.0, 1.0, 0.0));
 	private static final long DUPLICATE_WINDOW_MILLIS = 120L;
 	private static final Long2LongOpenHashMap RECENT = new Long2LongOpenHashMap();
+	private static final SoundCopies COPIES = new SoundCopies();
 	private static final List<Ear> EARS = new ArrayList<>();
 	private static long lastCleanup;
 	private static long played;
@@ -68,7 +69,19 @@ public final class SoundRouter {
 		key = key * 31 + Math.round(instance.getY() * 2.0);
 		key = key * 31 + Math.round(instance.getZ() * 2.0);
 		key = key * 31 + (instance.isRelative() ? 1 : 0);
-		long last = RECENT.getOrDefault(key, Long.MIN_VALUE);
+		PlayerContext seat = Couch.current();
+        if (seat != null && !instance.isRelative()) {
+            var player = seat.player();
+            if (player != null) key = key * 31 + player.level().dimension().hashCode();
+            if (!COPIES.accept(key, seat.slot, now)) {
+                if (++dropped == 1 || dropped % 100 == 0)
+                    System.out.println("MCVR_AUDIO world " + stats());
+                return false;
+            }
+            played++;
+            return true;
+        }
+        long last = RECENT.getOrDefault(key, Long.MIN_VALUE);
 		if (last != Long.MIN_VALUE && now - last < DUPLICATE_WINDOW_MILLIS) {
 			dropped++;
 			return false;

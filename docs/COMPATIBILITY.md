@@ -101,3 +101,11 @@ Test 63 opened both signed-in users' inputs. Neither reported mute during the pr
 4. Test with a nearby remote player before and after P2 joins. Check the MCVR_MIC frame peaks and sendOk/sendFailed counts in exceptions.log. Successful sends are local reports and cannot confirm audibility at the receiver. Check for AudioChannel errors when P2 loads.
 
 This build keeps one proximity connection at P1's position. The physical source for each user follows PS5 routing. No audio samples are logged.
+
+## Test 65 • Unamplified voice and repeated world audio
+
+Test 64 reported sustained voice sends and audible white noise with +12 dB. Test 65 removes both software boosts. Old boost selections open the default microphone without gain. P1 uses the ProsperoCraft system input path. The optional P2 route remains available. Voice diagnostics count silent and repeated frames and measure levels without saving speech.
+
+Check the system microphone level first, then use Simple Voice Chat's System Default in a fresh game launch without running the dual microphone test. Compare a short quiet interval with speaking. Adjust voice activation so quiet does not trigger transmission. Have a nearby remote player verify audibility, then join P2. The log's send count only measures local sends.
+
+For game audio, trigger one block sound and then rapid distinct block sounds near both players. Test 65 matches delayed positional sound copies between seats in the same dimension for up to 350 ms. This does not filter the separate voice channel or headset monitoring.
