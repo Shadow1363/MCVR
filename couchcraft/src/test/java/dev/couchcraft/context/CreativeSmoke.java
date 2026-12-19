@@ -20,6 +20,8 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Class.forName("net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, loader);
             if (Boolean.getBoolean("mcvr.test.sodium")) {
+                // World entry loads this class even when shader packs are off.
+                Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.ShaderChunkRenderer", false, loader);
                 var extension = Class.forName("net.caffeinemc.mods.sodium.client.world.LevelRendererExtension", false, loader);
                 if (!extension.isAssignableFrom(net.minecraft.client.renderer.LevelRenderer.class))
                     throw new AssertionError("Sodium level renderer mixin missing");

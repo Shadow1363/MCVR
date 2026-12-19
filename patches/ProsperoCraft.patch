@@ -928,6 +928,35 @@ index 703acd3..62ecaa0 100644
   }
   boolean exists(){return Files.isRegularFile(root.resolve("session"),LinkOption.NOFOLLOW_LINKS);}
   synchronized void clear()throws Exception{if(Files.isSymbolicLink(root))throw new java.io.IOException("Unsafe account storage");Files.deleteIfExists(root.resolve("session"));Files.deleteIfExists(root.resolve("session.tmp"));Files.deleteIfExists(root.resolve("key"));}
+diff --git a/client/launcher/java/ProsperoDependencies.java b/client/launcher/java/ProsperoDependencies.java
+index e8c16f0..d235ae0 100644
+--- a/client/launcher/java/ProsperoDependencies.java
++++ b/client/launcher/java/ProsperoDependencies.java
+@@ -100,10 +100,13 @@ final class ProsperoDependencies {
+  static void verifyGraphics(Collection<Path> jars,boolean zink,String game)throws Exception {
+   Scan scan=new Scan();for(Path path:jars)scan.file(path);
+   if(!zink&&scan.modules.containsKey("iris"))throw new IOException("Iris needs OpenGL; this build uses Vulkan. Uninstall Iris in Installed. Use Vitrail for shaders.");
++  if(!zink)verifyVitrail(scan,game);
++ }
++ private static void verifyVitrail(Scan scan,String game)throws IOException {
+   Module vitrail=scan.roots.get("vitrail"),sodium=scan.roots.get("sodium");
+-  if(!zink&&"26.3".equals(game)&&vitrail!=null&&"0.13.0-beta".equals(vitrail.version)&&sodium!=null
+-      &&Set.of("0.9.3-beta.5+mc26.3","0.9.3+mc26.3","0.9.4-beta.1+mc26.3").contains(sodium.version))
+-   throw new IOException("Vitrail 0.13.0 can crash with this Sodium version. Disable Vitrail in Installed, or replace Sodium with 0.9.2 for Fabric 26.3.");
++  if("26.3".equals(game)&&vitrail!=null&&"0.13.0-beta".equals(vitrail.version)&&sodium!=null
++      &&!"0.9.2".equals(sodium.version.split("[+]",2)[0]))
++   throw new IOException("Vitrail needs Sodium 0.9.2. Apply preset in Mods > Approved or disable Vitrail.");
+  }
+  static Set<String> providedIds(Path jar)throws Exception {Scan scan=new Scan();scan.file(jar);return Set.copyOf(scan.modules.keySet());}
+  static Module rootModule(Path jar)throws Exception {
+@@ -128,6 +131,7 @@ final class ProsperoDependencies {
+  }
+  static void prepareJavaCompatibility(Collection<Path> jars,Path game,String version)throws Exception {
+   Scan scan=new Scan();for(Path jar:jars)scan.file(jar);
++  verifyVitrail(scan,version);
+   boolean active=cobblemonJava25(scan.roots.get("cobblemon"),version,Integer.toString(Runtime.version().feature()));
+   Path file=game.resolve("config/fabric_loader_dependencies.json"),owner=game.resolve("config/.prosperocraft-cobblemon-java");
+   ProsperoDownloads.noLinks(file);ProsperoDownloads.noLinks(owner);
 diff --git a/client/launcher/java/ProsperoGuestAccounts.java b/client/launcher/java/ProsperoGuestAccounts.java
 new file mode 100644
 index 0000000..cf15133
@@ -3653,7 +3682,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..dc0a450
+index 0000000..e6486d7
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -3686,7 +3715,7 @@ index 0000000..dc0a450
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T54 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T55 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -3702,7 +3731,7 @@ index 0000000..dc0a450
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T54 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T55 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -4850,10 +4879,10 @@ index 0000000..8c23239
 +}
 diff --git a/tests/psvr2/PresetTest.java b/tests/psvr2/PresetTest.java
 new file mode 100644
-index 0000000..f3e511b
+index 0000000..950247c
 --- /dev/null
 +++ b/tests/psvr2/PresetTest.java
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,157 @@
 +import java.nio.file.*;
 +import java.util.*;
 +import java.io.*;
@@ -4890,6 +4919,18 @@ index 0000000..f3e511b
 +  }));
 +  try(var checker=new ProsperoDependencies.Versions(cache.resolve("loader.jar"),"0.20.1")){
 +   var couchGame=Files.createDirectories(root.resolve("couch/game"));
++   var vitrail=cache.resolve("vitrail-0.13.0-beta+mc26.3.jar");
++   var latest=cache.resolve("sodium-fabric-0.9.4+mc26.3.jar");
++   ProsperoDependencies.verifyGraphics(List.of(latest),false,"26.3");
++   ProsperoDependencies.verifyGraphics(List.of(vitrail,cache.resolve("sodium-fabric-0.9.2+mc26.3.jar")),false,"26.3");
++   for(boolean launch:List.of(true,false)){
++    try{
++     if(launch)ProsperoDependencies.prepareJavaCompatibility(List.of(vitrail,latest),couchGame,"26.3");
++     else ProsperoDependencies.verifyGraphics(List.of(vitrail,latest),false,"26.3");
++     throw new AssertionError("Vitrail + Sodium 0.9.4 accepted");
++    }catch(IOException e){assert e.getMessage().contains("Sodium 0.9.2"):e;}
++   }
++   System.out.println("PASS Vitrail startup and install checks");
 +   var couchClient=client.forCouch(false);
 +   if(args.length>2){
 +    var folder=Files.createDirectories(couchGame.resolve("mods"));
@@ -5318,7 +5359,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..be60835
+index 0000000..188e7a8
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -5343,14 +5384,14 @@ index 0000000..be60835
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T54 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T55 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T54 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T55 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T54 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T55 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

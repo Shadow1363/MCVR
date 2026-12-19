@@ -34,6 +34,18 @@ public class PresetTest {
   }));
   try(var checker=new ProsperoDependencies.Versions(cache.resolve("loader.jar"),"0.20.1")){
    var couchGame=Files.createDirectories(root.resolve("couch/game"));
+   var vitrail=cache.resolve("vitrail-0.13.0-beta+mc26.3.jar");
+   var latest=cache.resolve("sodium-fabric-0.9.4+mc26.3.jar");
+   ProsperoDependencies.verifyGraphics(List.of(latest),false,"26.3");
+   ProsperoDependencies.verifyGraphics(List.of(vitrail,cache.resolve("sodium-fabric-0.9.2+mc26.3.jar")),false,"26.3");
+   for(boolean launch:List.of(true,false)){
+    try{
+     if(launch)ProsperoDependencies.prepareJavaCompatibility(List.of(vitrail,latest),couchGame,"26.3");
+     else ProsperoDependencies.verifyGraphics(List.of(vitrail,latest),false,"26.3");
+     throw new AssertionError("Vitrail + Sodium 0.9.4 accepted");
+    }catch(IOException e){assert e.getMessage().contains("Sodium 0.9.2"):e;}
+   }
+   System.out.println("PASS Vitrail startup and install checks");
    var couchClient=client.forCouch(false);
    if(args.length>2){
     var folder=Files.createDirectories(couchGame.resolve("mods"));

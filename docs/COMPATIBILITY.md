@@ -8,7 +8,7 @@ MCVR targets Minecraft Java 26.3 with Fabric and bundled Vivecraft. The followin
 | Sodium | Working in solo VR, TV co-op and three-player hybrid | TV co-op confirmed with 0.9.4+mc26.3. |
 | FerriteCore | Working in TV co-op | 9.0.0 on Minecraft 26.3 |
 | Mod Menu | Working in TV co-op | 21.0.3 with Placeholder API 3.2.0+26.3 |
-| Vitrail in TV co-op and hybrid | Experimental in Test 54 | Desktop startup checks passed with Sodium Extra and ImmediatelyFast. Split-screen shader rendering still needs console testing. |
+| Vitrail in TV co-op and hybrid | Experimental in Test 55 | Vitrail 0.13.0-beta crashes on world entry with Sodium 0.9.4 even with shader packs off. Desktop chunk renderer checks pass with Sodium 0.9.2 and Sodium Extra 0.9.5. PS5 split-screen rendering remains unverified. |
 | Sodium Extra | Working in VR | The FPS overlay can count multiple render passes per headset frame. |
 | ImmediatelyFast | Working in VR | Tested in the same mod set. Individual performance gains were not measured. |
 | Proximity voice chat | Reported working in multiplayer | Exact voice chat mod and version still need confirmation. |

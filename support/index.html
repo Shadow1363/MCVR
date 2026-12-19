@@ -13,7 +13,7 @@ button[aria-pressed=true],.primary{background:#1571ec;color:white;border-color:#
 input,textarea{font:inherit;background:#050c1c;color:white;padding:12px;width:100%;border:1px solid #365383;border-radius:10px;resize:vertical}textarea{min-height:110px}#logs{font:13px/1.6 monospace}#error{color:#ffd293}summary{cursor:pointer;color:#84cbff}details{margin-top:16px}small{display:block;margin:6px 0}[hidden]{display:none}
 </style>
 <main>
-<header><strong>MC<span>VR</span></strong> PS VR2 &nbsp; / &nbsp; v0.6 · Test 54</header>
+<header><strong>MC<span>VR</span></strong> PS VR2 &nbsp; / &nbsp; v0.6 · Test 55</header>
 <h1>Share a test result</h1>
 <p>Keep MCVR open. Your draft stays on this device until you choose where to share it.</p>
 <nav><button id="bug" aria-pressed="true">Report a bug</button><button id="mod" aria-pressed="false">Share a working mod</button></nav>
@@ -57,7 +57,7 @@ function selectMode(next){
 }
 $('bug').onclick=()=>selectMode(false);$('mod').onclick=()=>selectMode(true);$('clear').onclick=clearLog;
 function excerpt(text){
- return text.split(/\r?\n/).filter(s=>/^PSVR2 T54 S\d{2} (?:firmware|(?:init|lsfg|feedback|headset|sense|menu|trigger|early|tracker|reproj|video|output|submit|frame|vulkan|Hmd2|VrTracker2|sysmodule|flat)[._][A-Za-z0-9._]{1,50}) -?\d{1,11} \(0x[0-9A-Fa-f]{8}\)$/.test(s)).slice(-40).join('\n');
+ return text.split(/\r?\n/).filter(s=>/^PSVR2 T55 S\d{2} (?:firmware|(?:init|lsfg|feedback|headset|sense|menu|trigger|early|tracker|reproj|video|output|submit|frame|vulkan|Hmd2|VrTracker2|sysmodule|flat)[._][A-Za-z0-9._]{1,50}) -?\d{1,11} \(0x[0-9A-Fa-f]{8}\)$/.test(s)).slice(-40).join('\n');
 }
 $('load').onclick=async()=>{
  clearLog();let token=request;$('error').textContent='Reading the console log…';
@@ -69,7 +69,7 @@ $('load').onclick=async()=>{
 };
 function report(){
  const title=(mod?'[Mod] ':'[Bug] ')+val('title');
- const info='MCVR v0.6 · Test 54 / PPSA73642 / Minecraft 26.3 / Fabric / PS VR2';
+ const info='MCVR v0.6 · Test 55 / PPSA73642 / Minecraft 26.3 / Fabric / PS VR2';
  const body=[info,mod?'Version: '+val('version')+'\nProject: '+val('url'):'',val('details')].filter(Boolean).join('\n\n');
  return {title,body};
 }
