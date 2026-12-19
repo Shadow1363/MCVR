@@ -33,6 +33,7 @@ extern "C" std::uint64_t sceKernelGetProcessTime();
 extern "C" int scePadSetLightBar(std::int32_t,const void*);
 extern "C" int scePadResetLightBar(std::int32_t);
 extern "C" unsigned ps5DemoPresentationTargetHz() noexcept {return 120;}
+#include "lucide_icons.hpp"
 namespace prospero_menu {
 #ifdef PROSPERO_TOOLKIT
 using prospero_ui::Canvas;
@@ -225,45 +226,21 @@ inline void selection(Canvas& c,int x,int y,int w,int h){
  c.rounded(int(focus.x)-4+inset,int(focus.y)-4+inset,unsigned(focus.w)+8-inset*2,unsigned(focus.h)+8-inset*2,22,ink(press?0xe0ffe4:0xa9eab6));
 #endif
 }
-// Small outline symbols drawn with the same palette as the launcher.
 inline void menu_symbol(Canvas& c,int x,int y,int kind,unsigned rgb){
- auto line=[&](int a,int b,int u,int v){
-  int steps=std::max(std::abs(u-a),std::abs(v-b));
-  for(int i=0;i<=steps;i++){
-   int d=std::max(1,steps);
-   c.rectangle(x+a+(u-a)*i/d,y+b+(v-b)*i/d,3,3,static_cast<ps5::demo::Color>(ink(rgb)));
-  }
- };
- auto ring=[&](int a,int b,int r){
-  for(int j=-r;j<=r;++j)for(int i=-r;i<=r;++i){
-   int q=i*i+j*j;
-   if(q<=r*r&&q>=(r-2)*(r-2))c.rectangle(x+a+i,y+b+j,2,2,static_cast<ps5::demo::Color>(ink(rgb)));
-  }
- };
- switch(kind){
-  case 18:case 3:
-   for(int i:{1,16})for(int j:{1,16})c.rounded(x+i,y+j,10,10,2,ink(rgb));
-   break;
-  case 16:ring(14,14,13);line(7,14,12,19);line(12,19,21,9);break;
-  case 17:line(1,7,14,1);line(14,1,27,7);line(1,7,14,14);line(14,14,27,7);
-   line(1,7,1,20);line(27,7,27,20);line(14,14,14,27);line(1,20,14,27);line(14,27,27,20);break;
-  case 0:ring(11,11,10);line(18,18,27,27);break;
-  case 1:line(13,0,13,18);line(5,10,13,18);line(13,18,21,10);line(1,20,1,26);line(1,26,25,26);line(25,26,25,20);break;
-  case 2:case 19:
-   for(int i:{4,13,22}){line(0,i,26,i);c.rounded(x+(i==13?15:6),y+i-3,6,9,2,ink(rgb));}
-   break;
-  case 20:
-   ring(14,14,10);ring(14,14,4);
-   for(int i:{-1,1}){line(14,14+i*10,14,14+i*13);line(14+i*10,14,14+i*13,14);
-    for(int j:{-1,1})line(14+i*7,14+j*7,14+i*10,14+j*10);}
-   break;
- }
+ (void)c;
+ mcvr_lucide::draw(kind,[&](mcvr_lucide::Run r){
+#ifdef PROSPERO_TOOLKIT
+  prospero_ui::surface->list.rounded_rect({float(x+r.x),float(y+r.y),float(r.w),1.f},0,prospero_ui::themed(rgb,float(r.alpha)/255.f));
+#else
+  if(r.alpha>127)c.rectangle(x+r.x,y+r.y,r.w,1,static_cast<ps5::demo::Color>(ink(rgb)));
+#endif
+ });
 }
 inline void mod_button(Canvas& c,SearchButton item,int y,const char* text,bool focus,bool selected){
  int x=item.x,w=item.width,h=y==173?68:76;
  if(focus)selection(c,x,y,w,h);
  c.rounded(x,y,w,h,16,ink(focus?0x355c48:selected?0x244438:0x14251e));
- menu_symbol(c,x+19,y+h/2-14,item.row,selected?0xd0ff9a:0xc7f4cf);
+ menu_symbol(c,x+19,y+h/2-16,item.row==3&&!std::strcmp(text,"List view")?26:item.row,selected?0xd0ff9a:0xc7f4cf);
  title(c,x+64,y+h/2-16,text,27,w-78);
  if(selected)c.rounded(x+24,y+h-6,w-48,4,2,ink(0xd0ff9a));
 }
@@ -359,7 +336,7 @@ inline void compose_content(Canvas& c) noexcept {
   c.rounded(70,338+slide,620,548,28,ink(0x10221c));block(c,275,402+slide,204,page==1?number(24):number(18));title(c,105,690+slide,page==1?fields[22].data():fields[16].data(),42,540);label(c,108,761+slide,"JAVA EDITION / INSTANCE",24,0x8db69a);
   if(page==1){row_control(c,320+slide,"VERSION",fields[23].data(),row==0);row_control(c,430+slide,"LOADER",fields[82].data(),row==1,true);row_control(c,540+slide,"NAME",fields[22].data(),row==2);row_control(c,650+slide,"ICON","Choose instance icon",row==3);action(c,760,774+slide,1080,"CREATE & DOWNLOAD",row==4,true);wrap(c,790,884+slide,fields[70].data(),1000,1);}
   else{row_control(c,310+slide,"INSTANCE NAME",fields[16].data(),row==0);row_control(c,420+slide,"INSTANCE ICON","Choose instance icon",row==1);if(!std::strcmp(fields[103].data(),"VANILLA"))action(c,760,535+slide,1080,"SHADERS",row==3);
-  else{action(c,760,535+slide,520,"MODS",row==2);action(c,1320,535+slide,520,"SHADERS",row==3);}action(c,760,630+slide,520,"RESOURCE PACKS",row==4);action(c,1320,630+slide,520,"DUPLICATE INSTANCE",row==7);action(c,760,820+slide,520,"DONE",row==5,true);action(c,1320,820+slide,520,"DELETE INSTANCE",row==6);action(c,760,725+slide,1080,"BROWSER UPLOADS  /  REPORTS",row==8);}
+  else{action(c,760,535+slide,520,"MODS",row==2);action(c,1320,535+slide,520,"SHADERS",row==3);}action(c,760,630+slide,520,"RESOURCE PACKS",row==4);action(c,1320,630+slide,520,"DUPLICATE INSTANCE",row==7);action(c,760,820+slide,520,"DONE",row==5,true);action(c,1320,820+slide,520,"DELETE INSTANCE",row==6);mod_button(c,{21,760,520},725+slide,"Worlds",row==9,false);action(c,1320,725+slide,520,"BROWSER / REPORTS",row==8);}
  }else if(page==15){
   label(c,70,185,"MCVR browser & reports",54);title(c,75,265,fields[16].data(),30,1700);
   label(c,75,345,fields[107].data(),30,0xa9eab6);
@@ -471,6 +448,25 @@ inline void compose_content(Canvas& c) noexcept {
   if(slot>=0&&slot<number(93))title(c,76,914,fields[111+slot].data()+4,22,1210,0x9cb9a7);
 
   if((slot<0||row>=16)&&(!local||mods))title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
+ }else if(page==19){
+  title(c,76,176,"Worlds",60,720);
+  title(c,76,248,fields[16].data(),26,1000,0xaac8b2);
+  if(!number(93))title(c,76,338,!std::strcmp(fields[64].data(),"BUSY")?"Reading saves...":"No local worlds found in this instance.",30,1010);
+  for(int i=0;i<number(93);i++){
+   int y=300+84*i;
+   if(row==i)selection(c,76,y,1020,76);
+   c.rounded(76,y,1020,76,16,ink(i==number(84)?0x355c48:0x14251e));
+   title(c,100,y+6,fields[32+i].data(),29,970);
+   title(c,100,y+42,fields[42+i].data(),22,970,0xc7f4cf);
+  }
+  if(number(93)){
+   title(c,1150,224,fields[85].data(),35,690);
+   const char* actions[]={"Rename","Duplicate","Back up","Restore a copy"};
+   for(int i=0;i<4;i++)mod_button(c,{22+i,1150,690},300+i*96,actions[i],row==22+i,false);
+   title(c,1150,714,fields[86].data(),26,690,0xc7f4cf);
+   title(c,1150,764,"Restoring keeps the original world.",24,690);
+   title(c,76,898,fields[87].data(),22,990);
+  }
  }else if(page==18){
   const bool confirm=!std::strcmp(fields[82].data(),"CONFIRM");
   const bool ready=confirm||!std::strcmp(fields[82].data(),"READY");
@@ -994,7 +990,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
   if(page==2)settings_offset=int(settings_scroll.value(now_ms()));
 #endif
   const std::string_view server_status=page==16?fields[83].data():"";
-  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):page==12?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
+  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):(page==12||page==19)?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
       server_status=="SELECT"||server_status=="EULA"||server_status=="RUNNING"||server_status=="STOPPED"||server_status=="FAILED",!std::strcmp(fields[103].data(),"VANILLA"),
       !std::strcmp(fields[123].data(),"GRID"),fields[124][0]);
 #ifdef PROSPERO_TOOLKIT

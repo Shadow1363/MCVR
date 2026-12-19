@@ -18,8 +18,9 @@ c++ -std=c++20 -Wall -Wextra -Werror ProsperoCraft/tests/psvr2/heap.cpp -o "$w/t
 javac -cp "$w/classes" -d "$w/test" ProsperoCraft/tests/psvr2/HeapTest.java
 java -ea -cp "$w/test:$w/classes" HeapTest "$PWD/$w/test/heap"
 cp26="$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*"
-javac -cp "$cp26" -d "$w/test" ProsperoCraft/tests/psvr2/{PresetTest,ApprovedMenuTest,GuestAccountTest}.java
+javac -cp "$cp26" -d "$w/test" ProsperoCraft/tests/psvr2/{PresetTest,WorldTest,ApprovedMenuTest,GuestAccountTest}.java
 java -ea -cp "$cp26" ApprovedMenuTest
+java -ea -cp "$cp26" WorldTest
 java -ea -cp "$cp26" GuestAccountTest
 java -ea -cp "$cp26" PresetTest
 if [ -f "$w/modcheck/loader.jar" ]; then

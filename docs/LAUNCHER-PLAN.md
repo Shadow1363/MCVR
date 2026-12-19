@@ -57,3 +57,13 @@ Only modify closed local worlds. Check for active sessions, locks and insufficie
 Reuse the content layout for shaders and resource packs. Group settings under Display, Performance, Controllers, VR, Storage and Support. Keep restart requirements visible. Test long labels, offline mode, empty lists, large libraries, controller reconnection, reduced motion and pointer alignment at TV scale. Give shader packs a visible recovery path when the last selection prevents world entry.
 
 **Release rule for this plan.** Keep each change in a local test build until the relevant console check passes. Existing installations, accounts, worlds and custom mod versions should carry forward.
+
+### Test 60 • Local hardware check pending
+
+Open an instance, choose Instance Settings, then Worlds. Use a disposable world. Press X or Right to reach actions and Circle to return. Check the Lucide icons in Settings, Mods and Worlds with a controller and a mouse.
+
+1. Rename the world and check the new name in Minecraft. Duplicate twice and confirm unique names.
+2. Back up a landmark, change it in the original, then choose Restore a copy and select the dated backup. Load both worlds and compare the landmark, inventory and data packs.
+3. Cancel a large duplicate with Circle. Check that no partial save appears after restarting.
+
+Backups are full copies in the instance's world-backups directory. Keep the instance and original save folder to retain access in the picker. Backups share the same storage as saves. Saved world thumbnails and automatic cleanup after a forced shutdown are pending.

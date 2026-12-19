@@ -37,3 +37,7 @@ The optional TV co-op mode adapts [Couchcraft by Zortos](https://github.com/zort
 ## OfflineSkins
 
 MCVR adapts [zlainsama’s OfflineSkins](https://github.com/zlainsama/OfflineSkins/tree/7d538fdbefc0c769c193ad4dc272c19e907a0712) name-based skin lookup and arm model detection for the Fabric couch client. See the [MIT license](notices/OfflineSkins-MIT.txt).
+
+### Launcher icons
+
+[Lucide](https://lucide.dev/) 0.468.0 by the Lucide contributors, including Feather artwork by Cole Bemis. MCVR rasterizes the original SVGs for the native launcher. [ISC and MIT notices](notices/Lucide-LICENSE.txt).
