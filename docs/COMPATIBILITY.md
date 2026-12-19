@@ -56,3 +56,11 @@ Vitrail reloads the pack when world registries become available. Both Complement
 For a controlled comparison, set **Menu World Settings → Worlds → None** before closing Minecraft. Restart with Reimagined still enabled and enter the same world with unchanged graphics settings. Compare with a fresh launch using the original Worlds setting. If the game freezes, save exceptions.log, native-stderr.log and gc.log from the launcher before another restart. Keep raw logs private.
 
 For regular play while investigating, turn shaders off before quitting and enable them after the world settles.
+
+## Local split-screen shader test 57
+
+On Test 56 with ImmediatelyFast disabled, two players joined an integrated server. Vitrail 0.13.0-beta repeatedly requested a pack reload as the active player changed. After selecting BSL v10.1.9 the renderer kept rebuilding 958 × 1080 targets and slowed to roughly one frame per second.
+
+Couchcraft mcvr.14 uses the host registry identity for Vitrail's reload check when a local guest shares the host's dimension. The players keep separate registry data. Remote servers and different dimensions retain Vitrail's normal behavior.
+
+Pending PS5 verification, keep ImmediatelyFast disabled, Sodium 0.9.2 and Sodium Extra 0.9.5 installed. Join with two players in the same dimension, then select BSL. Check both views for smooth movement and correct lighting. In exceptions.log, check that repeated registry reload messages and target allocations stop once the pack settles.

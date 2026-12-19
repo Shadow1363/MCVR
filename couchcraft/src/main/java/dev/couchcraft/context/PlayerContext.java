@@ -51,6 +51,19 @@ public final class PlayerContext {
 
 	private @Nullable LocalPlayer player;
 	private @Nullable ClientLevel level;
+
+	// Vitrail has one pack cache for all views. Local clients get distinct
+	// registry objects even when they share one integrated server and dimension.
+	public static Object shaderRegistryKey(Object registry) {
+		if (!Couch.isGuestActive() || !Couch.isSplit()) return registry;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || !mc.isSameThread() || !mc.hasSingleplayerServer()) return registry;
+		ClientLevel guest = mc.level;
+		ClientLevel host = Couch.primary().level;
+		if (guest == null || host == null || registry != guest.registryAccess()
+				|| !host.dimension().equals(guest.dimension())) return registry;
+		return host.registryAccess();
+	}
 	private @Nullable MultiPlayerGameMode gameMode;
 	private @Nullable Entity crosshairPickEntity;
 	private @Nullable HitResult hitResult;

@@ -19,6 +19,14 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Class.forName("net.minecraft.client.Minecraft",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, loader);
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vitrail")) {
+                var defines = Class.forName("dev.vitrail.render.PackDefines", false, loader);
+                if (java.util.Arrays.stream(defines.getDeclaredMethods()).noneMatch(m -> m.getName().contains("shaderRegistryStamp")))
+                    throw new AssertionError("Missing Vitrail registry stamp redirect");
+                Object registry = new Object();
+                if (PlayerContext.shaderRegistryKey(registry) != registry) throw new AssertionError("Solo registry changed");
+                System.out.println("PASS Vitrail registry stamp redirect");
+            }
             if (Boolean.getBoolean("mcvr.test.sodium")) {
                 // World entry loads this class even when shader packs are off.
                 Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.ShaderChunkRenderer", false, loader);
