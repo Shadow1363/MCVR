@@ -225,6 +225,48 @@ inline void selection(Canvas& c,int x,int y,int w,int h){
  c.rounded(int(focus.x)-4+inset,int(focus.y)-4+inset,unsigned(focus.w)+8-inset*2,unsigned(focus.h)+8-inset*2,22,ink(press?0xe0ffe4:0xa9eab6));
 #endif
 }
+// Small outline symbols drawn with the same palette as the launcher.
+inline void menu_symbol(Canvas& c,int x,int y,int kind,unsigned rgb){
+ auto line=[&](int a,int b,int u,int v){
+  int steps=std::max(std::abs(u-a),std::abs(v-b));
+  for(int i=0;i<=steps;i++){
+   int d=std::max(1,steps);
+   c.rectangle(x+a+(u-a)*i/d,y+b+(v-b)*i/d,3,3,static_cast<ps5::demo::Color>(ink(rgb)));
+  }
+ };
+ auto ring=[&](int a,int b,int r){
+  for(int j=-r;j<=r;++j)for(int i=-r;i<=r;++i){
+   int q=i*i+j*j;
+   if(q<=r*r&&q>=(r-2)*(r-2))c.rectangle(x+a+i,y+b+j,2,2,static_cast<ps5::demo::Color>(ink(rgb)));
+  }
+ };
+ switch(kind){
+  case 18:case 3:
+   for(int i:{1,16})for(int j:{1,16})c.rounded(x+i,y+j,10,10,2,ink(rgb));
+   break;
+  case 16:ring(14,14,13);line(7,14,12,19);line(12,19,21,9);break;
+  case 17:line(1,7,14,1);line(14,1,27,7);line(1,7,14,14);line(14,14,27,7);
+   line(1,7,1,20);line(27,7,27,20);line(14,14,14,27);line(1,20,14,27);line(14,27,27,20);break;
+  case 0:ring(11,11,10);line(18,18,27,27);break;
+  case 1:line(13,0,13,18);line(5,10,13,18);line(13,18,21,10);line(1,20,1,26);line(1,26,25,26);line(25,26,25,20);break;
+  case 2:case 19:
+   for(int i:{4,13,22}){line(0,i,26,i);c.rounded(x+(i==13?15:6),y+i-3,6,9,2,ink(rgb));}
+   break;
+  case 20:
+   ring(14,14,10);ring(14,14,4);
+   for(int i:{-1,1}){line(14,14+i*10,14,14+i*13);line(14+i*10,14,14+i*13,14);
+    for(int j:{-1,1})line(14+i*7,14+j*7,14+i*10,14+j*10);}
+   break;
+ }
+}
+inline void mod_button(Canvas& c,SearchButton item,int y,const char* text,bool focus,bool selected){
+ int x=item.x,w=item.width,h=y==173?68:76;
+ if(focus)selection(c,x,y,w,h);
+ c.rounded(x,y,w,h,16,ink(focus?0x355c48:selected?0x244438:0x14251e));
+ menu_symbol(c,x+19,y+h/2-14,item.row,selected?0xd0ff9a:0xc7f4cf);
+ title(c,x+64,y+h/2-16,text,27,w-78);
+ if(selected)c.rounded(x+24,y+h-6,w-48,4,2,ink(0xd0ff9a));
+}
 inline void action(Canvas& c,int x,int y,int w,const char* text,bool active,bool primary=false,int height=76){
 #ifdef PROSPERO_TOOLKIT
  const bool press=active&&pressed_at&&now_ms()-pressed_at<110;
@@ -338,10 +380,26 @@ inline void compose_content(Canvas& c) noexcept {
   scrolling_list(c,false);
  }else if(page==12){
   const bool local=!std::strcmp(fields[103].data(),"INSTALLED");
-  const bool grid=!std::strcmp(fields[123].data(),"GRID"),mods=local&&fields[124][0];
+  const bool grid=!std::strcmp(fields[123].data(),"GRID"),mods=fields[124][0]!=0;
   const bool extraButton=fields[95][0]!=0,approved=!std::strcmp(fields[103].data(),"APPROVED");
   const int cols=grid?4:1,pitch=grid?184:69,first=number(84)/cols;
   char heading[120];std::snprintf(heading,sizeof heading,"%s   /   %s",fields[82].data(),local?"Installed":approved?"Approved":"Browse");
+  if(mods){
+   title(c,70,175,"Mods",51,210);
+   char total[32];std::snprintf(total,sizeof total,"%d results",number(83));
+   title(c,235,199,total,23,215,0x9cb9a7);
+   title(c,1310,194,fields[107].data(),23,530,0x9cb9a7);
+   for(auto item:mod_tabs){
+    const char* name=item.row==18?"Browse":item.row==16?"Approved":"Installed";
+    mod_button(c,item,173,name,row==item.row,item.row==(local?17:approved?16:18));
+   }
+   char queue[64];std::snprintf(queue,sizeof queue,"Download all (%d)",number(91));
+   for(auto item:mod_tools){
+    if(!mod_tool_visible(item.row,local,extraButton))continue;
+    const char* text=item.row==0?fields[92].data():item.row==1?queue:item.row==2?fields[124].data():item.row==3?(grid?"List view":"Grid view"):fields[95].data();
+    mod_button(c,item,258,text,row==item.row,false);
+   }
+  }else{
   title(c,70,178,heading,56,1430);
   char count[64];std::snprintf(count,sizeof count,"%d %s",number(83),local?(number(83)==1?"file":"files"):(number(83)==1?"result":"results"));
   label(c,1840-int(Canvas::text_width(count,25)),202,count,25,0x9cb9a7);
@@ -358,6 +416,7 @@ inline void compose_content(Canvas& c) noexcept {
     const char* text=item.row==0?fields[92].data():item.row==1?queue:item.row==3?(grid?"List view":"Grid view"):item.row==16?fields[95].data():"Installed";
     action(c,item.x,258,item.width,text,row==item.row,item.row==1&&number(91)>0);
    }
+  }
   }
   float position=float(first);
 #ifdef PROSPERO_TOOLKIT
@@ -393,14 +452,15 @@ inline void compose_content(Canvas& c) noexcept {
 #endif
     content_icon(c,x+14,y+(grid?16:9),grid?80:42,(*src)[k<6?96+k:125+k-6].data());
     title(c,x+(grid?110:76),y+(grid?24:17),name+4,24,grid?294:1230);
-    if(mods)title(c,x+(grid?110:1320),y+(grid?62:20),disabled?"Disabled":"Enabled",21,170,disabled?0x91ad9b:0xb6f2be);
-    if(local)action(c,x+w-272,y+(grid?106:7),260,"Uninstall",remove,false,46);
+    if(mods&&local)title(c,x+(grid?110:1320),y+(grid?62:20),disabled?"Disabled":"Enabled",21,170,disabled?0x91ad9b:0xb6f2be);
+    if(local&&mods)title(c,x+(grid?16:1540),y+(grid?116:17),"Details  >",23,190,0xc7f4cf);
+    else if(local)action(c,x+w-272,y+(grid?106:7),260,"Uninstall",remove,false,46);
     else{
      bool checked=name[1]=='X',installed=name[1]=='I';
      title(c,x+(grid?110:1260),y+(grid?62:20),(*src)[32+k].data(),21,grid?294:245,0x9cb9a7);
      int tagX=x+(grid?16:1530),tagY=y+(grid?110:10);
      c.rounded(tagX,tagY,180,42,18,ink(checked?0xb6f2be:0x294138));
-     title(c,tagX+22,tagY+7,installed?"Uninstall":checked?"Queued":"+ Add",23,148,checked?0x10221c:0xeaf0e8);
+     title(c,tagX+22,tagY+7,installed?(mods?"Installed":"Uninstall"):checked?"Queued":mods?"Details":"+ Add",23,148,checked?0x10221c:0xeaf0e8);
     }
    }
   }
@@ -410,7 +470,7 @@ inline void compose_content(Canvas& c) noexcept {
   int slot=row>=20?row-20:row-4;
   if(slot>=0&&slot<number(93))title(c,76,914,fields[111+slot].data()+4,22,1210,0x9cb9a7);
 
-  if((slot<0||row==16||row==17)&&!local)title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
+  if((slot<0||row>=16)&&(!local||mods))title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
  }else if(page==18){
   const bool confirm=!std::strcmp(fields[82].data(),"CONFIRM");
   const bool ready=confirm||!std::strcmp(fields[82].data(),"READY");
@@ -823,6 +883,10 @@ inline void compose(Canvas& c) noexcept {
   if(current&&top)selection(c,tx[i],52,tw[i],68);
   c.rounded(tx[i],52,name_width,68,18,ink(current?0x53885c:locked?0x0f1b16:0x14251e));
   auto text=centered_text(tx[i],52,name_width,68,tabs[logical],logical==2?24:30);
+  if(logical==1){
+   text.x+=19;
+   menu_symbol(c,text.x-41,71,20,current?0xc7f4cf:0xb0c4b5);
+  }
   if(account)text.x=std::max(tx[i]+16,text.x);
   title(c,text.x,text.y,tabs[logical],logical==2?24:30,account?name_width-32:tw[i]-45,current?0xc7f4cf:locked?0x50645a:0xb0c4b5);
 

@@ -17,6 +17,16 @@ Start with the launcher on TV. Keep Play as the primary action for each instance
 
 **Implementation order.** Update the page 12 state and controller behavior in ProsperoLauncher.java, then the matching native_menu.hpp layout and desktop_input.hpp hit targets together. Reuse ProsperoModrinth for the queue, version checks and receipts. Extend ApprovedMenuTest, PresetTest and approved.cpp for all transitions, including empty results, failed downloads and returning from details. Verify the old VR and co-op presets remain accessible.
 
+### Test 59 • Awaiting PS5 validation
+
+Open **Instance settings → Mods**. Use Left and Right to focus a tab and X to open it. Down moves to the toolbar and then to the results. Up from the first row returns to the toolbar. Search, Download all and view mode keep their positions. Installed adds a filter. Supported VR and co-op instances have a dedicated preset action.
+
+1. Open Approved, highlight Sodium and press X. Check the actions, return with Circle, then press Triangle to open versions directly.
+2. Switch to Installed. Check the installed version and requirements on an existing mod. Use a disposable mod to test disable, enable and cancelling Uninstall.
+3. Search each tab, change list/grid mode and switch tabs. Return to the same instance during the same launcher session and verify the last tab and filter return. Confirm another instance keeps its own state.
+4. Repeat with a mouse. Check pointer alignment at both ends of each tab and toolbar button. Check Settings for the gear icon and verify long names still fit.
+5. Try Installed offline. Cancel any pending Browse request with Circle first. Confirm preset selection requires a second press and that Shader and Resource Pack browsing still works.
+
 ## v0.8.4 • Worlds
 
 Choose **Instance → Worlds → World name**. Show the last played date, version, game mode, size and most recent backup. Use the saved icon when available. Keep the list usable while sizes are calculated.

@@ -44,8 +44,8 @@ public class PresetTest {
    var instance=library.add("Versions","26.3",32,"fabric",true);
    var app=new ProsperoLauncher(null,menuRoot,null);
    ApprovedMenuTest.set(app,"modrinth",client);
-   ApprovedMenuTest.set(app,"detail",instance);ApprovedMenuTest.set(app,"page",12);ApprovedMenuTest.set(app,"row",3);
-   app.tick(0x20);app.tick(0x4000);ApprovedMenuTest.waitIdle(app);app.tick(0x40);
+   ApprovedMenuTest.set(app,"detail",instance);ApprovedMenuTest.set(app,"page",12);ApprovedMenuTest.set(app,"row",18);
+   app.tick(0x20);app.tick(0x4000);ApprovedMenuTest.waitIdle(app);app.tick(0x40);app.tick(0x40);
    app.tick(0x1000);var menu=ApprovedMenuTest.waitIdle(app);
    assert menu[82].contains("Fabric 26.3")&&menu[85].contains("Automatic"):menu[82]+menu[2];
    app.tick(0x2000);assert client.queue(library.game(instance)).isEmpty();

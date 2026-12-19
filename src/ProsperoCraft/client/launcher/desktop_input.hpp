@@ -46,12 +46,24 @@ inline DesktopHit search_toolbar_hit(bool shader,int x,int y){
   if(x>=item.x&&x<item.x+item.width)return {3,item.row};
  return {};
 }
+// The Mods toolbar shares geometry between painting and desktop picking.
+inline constexpr SearchButton mod_tabs[]={{18,470,245},{16,730,270},{17,1015,265}};
+inline constexpr SearchButton mod_tools[]={{0,70,495},{1,580,335},{3,930,225},{2,1170,240},{19,1425,415}};
+inline bool mod_tool_visible(int row,bool installed,bool preset){
+ return (row!=2||installed)&&(row!=19||preset);
+}
 inline DesktopHit content_hit(int x,int y,int count,bool local,bool grid,bool mods,bool shader){
+ if(mods&&y>=173&&y<241){
+  for(auto item:mod_tabs)if(x>=item.x&&x<item.x+item.width)return {3,item.row};
+  return {};
+ }
  if(y>=258&&y<334){
+  if(mods){
+   for(auto item:mod_tools)if(mod_tool_visible(item.row,local,shader)&&x>=item.x&&x<item.x+item.width)return {3,item.row};
+   return {};
+  }
   if(!local)return search_toolbar_hit(shader,x,y);
-  if(mods&&shader&&x>=535&&x<835)return {3,16};
-  if(x>=70&&x<(mods?(shader?515:835):1165))return {3,0};
-  if(mods&&x>=855&&x<1165)return {3,1};
+  if(x>=70&&x<1165)return {3,0};
   if(x>=1185&&x<1495)return {3,2};
   if(x>=1515&&x<1840)return {3,3};
  }
@@ -59,7 +71,7 @@ inline DesktopHit content_hit(int x,int y,int count,bool local,bool grid,bool mo
   int dx=x-70-(grid?i%4*440:0),dy=y-352-(grid?i/4*184:i*69),w=grid?424:1744;
   if(dx<0||dx>=w||dy<0||dy>=(grid?168:61))continue;
   int ry=dy-(grid?106:7);
-  return {3,(local&&dx>=w-272&&dx<w-12&&ry>=0&&ry<46?20:4)+i};
+  return {3,(local&&!mods&&dx>=w-272&&dx<w-12&&ry>=0&&ry<46?20:4)+i};
  }
  return {};
 }
