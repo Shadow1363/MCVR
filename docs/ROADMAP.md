@@ -2,18 +2,32 @@
 
 **Current release · [v0.8.2](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.2)** adds beta multiplayer shaders and manual Fabric mod version selection.
 
-| Version | Focus | What counts as success |
+## Next up • Launcher redesign
+
+Start with **Mods**. A player should be able to find an approved mod, check whether it is installed and choose a version without hunting for a button that moved. Then give each instance its own Worlds screen and each world its own data packs.
+
+[Launcher plan and acceptance tests](LAUNCHER-PLAN.md) · [Interactive menu preview](launcher-preview.html) (download and open in a browser)
+
+| Proposed version | Player-facing change | First hardware check |
+| --- | --- | --- |
+| v0.8.3 | Fixed Mods tabs, consistent button icons and a mod details screen | Find Sodium, switch versions and return to the same list position using only a controller. |
+| v0.8.4 | Worlds with rename, duplicate, backup and restore | Restore a copy, load it and confirm the original still opens unchanged. |
+| v0.8.5 | Per-world data pack downloads and management | Install a pack in one of two worlds, verify the other is unchanged, then roll back. |
+| v0.8.6 | Bring the same navigation to shaders, resource packs and settings | Complete the setup from the sofa with DualSense and Sense, then repeat with a mouse. |
+| v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
+| v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |
+| Unscheduled | [Quest](QUEST-PLAN.md), remapping and wrist inventory | Keep Quest testing separate. Check both handedness settings and control conflicts. |
+
+## Shipped milestones
+
+| Version | Focus | Status |
 | --- | --- | --- |
 | v0.5 | [Shaders](V0.5-PLAN.md) | Experimental support shipped. Cold starts and pack compatibility remain open. |
 | v0.6 | [Lossless Frame Gen](V0.6-PLAN.md) | Experimental 2x and 4x shipped. Sustained 120 FPS and latency testing remain open. |
 | v0.7 | [Four-player TV co-op](COUCH-ONLINE.md) | Shipped with up to four players in local worlds and on compatible Java servers. |
-| Unscheduled | [Quest support](QUEST-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
 | v0.8 | [Hybrid VR and TV](HYBRID.md) | Shipped with two independent views in a local world. |
 | v0.8.1 | [Hybrid guests and Sodium](HYBRID.md) | Three players tested on PS5. A fourth hybrid player remains experimental. |
 | v0.8.2 | [Multiplayer shaders (beta)](MOD-PRESET.md) | Two-player local rendering tested. Shadow artifacts and pack freezes remain open. |
-| Unscheduled | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |
-| v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
-| v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |
 
 ## v0.5 • Shaders
 
