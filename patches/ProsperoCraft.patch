@@ -1118,7 +1118,7 @@ index 0000000..c7addb9
 +    }
 +}
 diff --git a/client/launcher/java/ProsperoLauncher.java b/client/launcher/java/ProsperoLauncher.java
-index 126e4a5..05f5d57 100644
+index 126e4a5..fa4a57f 100644
 --- a/client/launcher/java/ProsperoLauncher.java
 +++ b/client/launcher/java/ProsperoLauncher.java
 @@ -4,7 +4,211 @@ import java.util.*;
@@ -1515,7 +1515,7 @@ index 126e4a5..05f5d57 100644
     Path game=library.game(instance);
     var locals=modrinth.local(game,kind);
 -   var result=installedView?null:modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
-+   var result=installedView?null:approved?ProsperoModrinth.approved(""):modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
++   var result=installedView?null:approved?ProsperoModrinth.approved("",instance.couch):modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
     var icons=new HashMap<String,String>();
     if(installedView)for(var local:locals){
      if(cancelled(attempt))return;
@@ -1540,14 +1540,14 @@ index 126e4a5..05f5d57 100644
 +  runTask("CONTENT",attempt->{
 +   var game=library.game(instance);
 +   try(var checker=fabric.dependencies(instance.version)){
-+    modrinth.installVR(game,instance.version,instance.loader,checker,(text,done,size)->{
++    (instance.couch?modrinth.forCouch(instance.hybrid):modrinth).installVR(game,instance.version,instance.loader,checker,(text,done,size)->{
 +     synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}
 +    },()->cancelled(attempt),true);
 +    library.defaultContentInstalled(instance);
 +   }
 +   synchronized(this){if(!cancelled(attempt)){
 +    localContent=modrinth.local(game,contentKind);contentQueue=modrinth.queue(game);
-+    message="VR preset installed. Choose a shader pack in Vitrail.";feedback("success");cached=null;
++    message=(instance.couch?"Shader":"VR")+" preset installed. Choose a shader pack in Vitrail.";feedback("success");cached=null;
 +   }}
 +  });
 + }
@@ -1568,7 +1568,7 @@ index 126e4a5..05f5d57 100644
     if((b&0x40)!=0&&contentRows()>0){row=4;return;}
     if((b&0x4000)==0)return;
 +   if(row==SHADOW_BUTTON&&hasApproved()){switchApproved();return;}
-+   if(row==0&&approvedView){if(detail.psvr2)applyPreset();else switchApproved();return;}
++   if(row==0&&approvedView){if(detail.psvr2||detail.couch)applyPreset();else switchApproved();return;}
     if(row==0){stopThumbnails();beginName(12);return;}
     if(row==1){downloadQueue();return;}
     if(row==3){
@@ -1601,7 +1601,7 @@ index 126e4a5..05f5d57 100644
      var instance=detail;message="Preparing download queue";completed=0;total=1;runTask("CONTENT",attempt->{
     try(var checker="fabric".equals(instance.loader)?fabric.dependencies(instance.version):null){
 -    modrinth.downloadAll(library.game(instance),instance.version,instance.loader,(text,done,size)->{synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}},()->cancelled(attempt),file->{String icon=modrinth.icon(library.game(instance),file.project(),"",()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){activeContentIcon=icon;cached=null;}}},checker);
-+    (instance.psvr2?modrinth.forVR():modrinth).downloadAll(library.game(instance),instance.version,instance.loader,(text,done,size)->{synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}},()->cancelled(attempt),file->{String icon=modrinth.icon(library.game(instance),file.project(),"",()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){activeContentIcon=icon;cached=null;}}},checker);
++    (instance.couch?modrinth.forCouch(instance.hybrid):instance.psvr2?modrinth.forVR():modrinth).downloadAll(library.game(instance),instance.version,instance.loader,(text,done,size)->{synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}},()->cancelled(attempt),file->{String icon=modrinth.icon(library.game(instance),file.project(),"",()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){activeContentIcon=icon;cached=null;}}},checker);
     }finally{
      synchronized(this){if(!cancelled(attempt)){contentQueue=modrinth.queue(library.game(instance));localContent=modrinth.local(library.game(instance),contentKind);activeContentIcon="";cached=null;}}
     }
@@ -1702,8 +1702,8 @@ index 126e4a5..05f5d57 100644
     f[124]=contentKind!=ProsperoModrinth.Kind.MOD?"":installedFilter==0?"All mods":installedFilter==1?"Enabled":"Disabled";
    }
 -  f[70]=contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
-+  if(approvedView)f[92]=detail.psvr2?(confirmPreset?"Confirm VR preset":"Apply VR preset"):"Back to Browse";
-+  f[70]=approvedView?(detail.psvr2?"Apply VR preset checks compatible updates, including Fabric API and experimental Vitrail.":"Player-tested in Fabric PSVR2 for 26.3."):contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
++  if(approvedView)f[92]=detail.couch?(confirmPreset?"Confirm preset":"Apply shader preset"):detail.psvr2?(confirmPreset?"Confirm VR preset":"Apply VR preset"):"Back to Browse";
++  f[70]=approvedView?(detail.couch?"Couch-tested mods. Optional preset adds Vitrail, Fabric API, Sodium, Extra and ImmediatelyFast.":detail.psvr2?"Apply VR preset checks compatible updates, including Fabric API and experimental Vitrail.":"Tested on Fabric 26.3. TV entries tested in Couch Co-op."):contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
  
 -  f[80]=localProfileSelected()?"":avatar;f[81]=localProfileSelected()?library.settings().localPlayer:session==null?"Sign in":session.name;f[94]=library.settings().showControls?"ON":"OFF";f[95]=page==12?"SHADOWS: "+shadowScale+"%":launchPrepared?"READY":"WAIT";
 +  f[80]=localProfileSelected()?"":avatar;f[81]=localProfileSelected()?library.settings().localPlayer:session==null?"Sign in":session.name;f[94]=library.settings().showControls?"ON":"OFF";f[95]=page==12?(hasApproved()?(approvedView?"Browse":"Approved"):contentKind==ProsperoModrinth.Kind.SHADER?"SHADOWS: "+shadowScale+"%":""):launchPrepared?"READY":"WAIT";
@@ -1822,20 +1822,22 @@ index d6d24b4..8e108a2 100644
    }
    noLink(root.resolve("instances"));noLink(source);Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
 diff --git a/client/launcher/java/ProsperoModrinth.java b/client/launcher/java/ProsperoModrinth.java
-index c04bc76..0db3b17 100644
+index c04bc76..8932086 100644
 --- a/client/launcher/java/ProsperoModrinth.java
 +++ b/client/launcher/java/ProsperoModrinth.java
-@@ -16,7 +16,240 @@ final class ProsperoModrinth {
+@@ -16,7 +16,250 @@ final class ProsperoModrinth {
   static final class Installed {ArrayList<File> files=new ArrayList<>();boolean controlifyRemoved;}
   final ProsperoDownloads download;
   ProsperoModrinth(){this(new ProsperoDownloads());}
 - ProsperoModrinth(ProsperoDownloads download){this.download=download;}
-+ ProsperoModrinth(ProsperoDownloads download){this(download,false,false);}
-+ private final boolean vr,applyPreset;
-+ private ProsperoModrinth(ProsperoDownloads download,boolean vr,boolean applyPreset){
++ ProsperoModrinth(ProsperoDownloads download){this(download,false,false,false,false);}
++ private final boolean vr,applyPreset,couch,hybrid;
++ private ProsperoModrinth(ProsperoDownloads download,boolean vr,boolean applyPreset,boolean couch,boolean hybrid){
++  this.couch=couch;this.hybrid=hybrid;
 +  this.download=download;this.vr=vr;this.applyPreset=applyPreset;
 + }
-+ ProsperoModrinth forVR(){return new ProsperoModrinth(download,true,false);}
++ ProsperoModrinth forVR(){return new ProsperoModrinth(download,true,false,false,false);}
++ ProsperoModrinth forCouch(boolean hybrid){return new ProsperoModrinth(download,true,false,true,hybrid);}
 + // Reviewed Fabric 26.3 set. Vitrail's declared 0.9.x range is too broad.
 + static final String SODIUM="AANobbMI",EXTRA="PtjYWJkn",VITRAIL="oSIKhgz3";
 + static final Map<String,String> VR_PINS=Map.of(
@@ -1890,7 +1892,9 @@ index c04bc76..0db3b17 100644
 +    other.add(path);
 +   }
 +   Path bundled=Path.of("/app0/assets/java25/ports/vivecraft-psvr2.jar");
-+   if(!vive&&Files.isRegularFile(bundled))other.add(bundled);
++   if((!couch||hybrid)&&!vive&&Files.isRegularFile(bundled))other.add(bundled);
++   Path coop=bundled.resolveSibling("couchcraft-mcvr.jar");
++   if(couch&&Files.isRegularFile(coop))other.add(coop);
 +   for(String project:VR_ORDER)if(wanted.contains(project)){
 +    ProsperoInstall.active(cancel);
 +    progress.update("Checking releases: "+VR_IDS.get(project),0,1);
@@ -1919,7 +1923,7 @@ index c04bc76..0db3b17 100644
 +   if(!choose(order,0)){
 +    // A large catalog must not exhaust the search before the reviewed set gets a turn.
 +    fallback=true;
-+    if(!choose(order,0))throw new IOException("No compatible VR set. Installed files kept.");
++    if(!choose(order,0))throw new IOException("No compatible graphics set. Installed files kept.");
 +   }
 +   var pins=new HashMap<String,String>();
 +   for(var entry:selected.entrySet()){
@@ -2017,7 +2021,7 @@ index c04bc76..0db3b17 100644
 +    if(checker.compare(ProsperoDownloads.text(manifest(fetch(next)),"version"),
 +        ProsperoDownloads.text(prior,"version"))<=0){
 +     if(!Set.of(SODIUM,EXTRA).contains(entry.getKey()))return false;
-+     if(!applyPreset)throw new IOException("Sodium mismatch. Mods > Approved > Apply VR preset");
++     if(!applyPreset)throw new IOException((couch?"Sodium mismatch. Mods > Approved > Apply shader preset":"Sodium mismatch. Mods > Approved > Apply VR preset"));
 +    }
 +   }
 +   ProsperoDependencies.verifyGraphics(paths,false,"26.3");
@@ -2040,12 +2044,18 @@ index c04bc76..0db3b17 100644
 +   return false;
 +  }
 + }
-+ static final List<Hit> APPROVED=List.of(
++ static final List<Hit> GRAPHICS=List.of(
 +   new Hit(SODIUM,"Sodium","Rendering",0),
 +   new Hit(EXTRA,"Sodium Extra","Video options",0),
 +   new Hit("5ZwdcRci","ImmediatelyFast","Performance",0));
-+ static Results approved(String query){
-+  var hits=APPROVED.stream().filter(h->h.title.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
++ private static final List<Hit> COUCH_APPROVED=List.of(
++   GRAPHICS.getFirst(),
++   new Hit("uXXizFIs","FerriteCore","TV tested",0),
++   new Hit("mOgUt4GM","Mod Menu","TV tested",0));
++ static Results approved(String query){return approved(query,false);}
++ static Results approved(String query,boolean couch){
++  var list=couch?COUCH_APPROVED:List.of(GRAPHICS.get(0),GRAPHICS.get(1),GRAPHICS.get(2),COUCH_APPROVED.get(1),COUCH_APPROVED.get(2));
++  var hits=list.stream().filter(h->h.title.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
 +  return new Results(hits,hits.size());
 + }
 + void installVR(Path game,String version,String loader,ProsperoDependencies.Versions checker,
@@ -2055,9 +2065,9 @@ index c04bc76..0db3b17 100644
 +   throw new IOException("VR preset needs Fabric Loader 0.20.1 or later.");
 +  var roots=new ArrayList<Selection>();
 +  roots.add(new Selection("P7dR8mSH","Fabric API",Kind.MOD));
-+  for(Hit h:APPROVED)roots.add(new Selection(h.id,h.title,Kind.MOD));
++  for(Hit h:GRAPHICS)roots.add(new Selection(h.id,h.title,Kind.MOD));
 +  roots.add(new Selection(VITRAIL,"Vitrail",Kind.MOD));
-+  new ProsperoModrinth(download,true,explicit).installSelected(game,version,loader,progress,cancel,f->{},checker,roots,VR_PINS,false);
++  new ProsperoModrinth(download,true,explicit,couch,hybrid).installSelected(game,version,loader,progress,cancel,f->{},checker,roots,VR_PINS,false);
 +  if(explicit){
 +   var remaining=new ArrayList<>(queue(game));
 +   if(remaining.removeIf(s->s.kind==Kind.MOD&&VR_PINS.containsKey(s.project)))
@@ -2067,7 +2077,7 @@ index c04bc76..0db3b17 100644
   static void id(String id)throws IOException {if(id==null||!id.matches("[A-Za-z0-9_-]{1,80}"))throw new IOException("Invalid Modrinth identifier");}
   static boolean validFilename(String name,Kind kind){
    if(name==null||kind==null||name.isEmpty()||name.startsWith(".")||name.endsWith(" ")||name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>180||!name.endsWith(kind==Kind.MOD?".jar":".zip"))return false;
-@@ -207,12 +440,15 @@ final class ProsperoModrinth {
+@@ -207,12 +450,15 @@ final class ProsperoModrinth {
   }
   private void resolve(Selection s,JsonObject dependency,String game,LinkedHashMap<String,File> plan,Set<String> active,List<JsonObject> versions,BooleanSupplier cancel,Map<String,String> constraints,Map<String,String> required)throws Exception {
    String key=s.kind+":"+s.project;
@@ -2084,7 +2094,7 @@ index c04bc76..0db3b17 100644
    if(v.has("dependencies"))for(var element:v.getAsJsonArray("dependencies")){
     var dep=element.getAsJsonObject();if(!"required".equals(ProsperoDownloads.text(dep,"dependency_type")))continue;
     String project=ProsperoDownloads.text(dep,"project_id"),id=ProsperoDownloads.text(dep,"version_id");
-@@ -264,7 +500,12 @@ final class ProsperoModrinth {
+@@ -264,7 +510,12 @@ final class ProsperoModrinth {
     if(next.kind!=Kind.MOD||checker==null)throw new IOException("Another version is already installed. Keep it or remove it before adding a new version.");
     if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||!ProsperoDownloads.hash(path,old.pin.algorithm()).equals(old.pin.hash()))throw new IOException("Installed mod was modified: "+old.filename+". Keep it or uninstall it before updating.");
     var before=ProsperoDependencies.rootModule(path);var after=ProsperoDependencies.rootModule(stage.resolve(next.pin.hash()+".bin"));
@@ -2093,12 +2103,12 @@ index c04bc76..0db3b17 100644
 +   if(checker.compare(after.version(),before.version())<=0){
 +    boolean pair=next.project.equals(SODIUM)||next.project.equals(EXTRA);
 +    if(!(pair&&applyPreset&&next.version.equals(vrPins.get(next.project))))
-+     throw new IOException(pair&&vr?"Sodium mismatch. Mods > Approved > Apply VR preset":"Remove "+before.id()+" first. Downgrade blocked.");
++     throw new IOException(pair&&vr?(couch?"Sodium mismatch. Mods > Approved > Apply shader preset":"Sodium mismatch. Mods > Approved > Apply VR preset"):"Remove "+before.id()+" first. Downgrade blocked.");
 +   }
     if(replaced.put(path,next)!=null)throw new IOException("Duplicate installed mod update target");
    }
    return replaced;
-@@ -273,7 +514,7 @@ final class ProsperoModrinth {
+@@ -273,7 +524,7 @@ final class ProsperoModrinth {
    Path backup=state(game,"content-updates").resolve(UUID.randomUUID().toString());ProsperoDownloads.noLinks(backup);Files.createDirectories(backup);
    Map<Path,Path> moved=new LinkedHashMap<>();List<Path> created=new ArrayList<>();
    try{
@@ -2107,7 +2117,7 @@ index c04bc76..0db3b17 100644
     for(File f:plan.values()){
      ProsperoInstall.active(cancel);Path target=game.resolve(f.kind.folder).resolve(f.filename);ProsperoDownloads.noLinks(target);Files.createDirectories(target.getParent());
      if(!Files.exists(target)){Path part=target.resolveSibling(f.filename+".part");ProsperoDownloads.noLinks(part);try{Files.copy(stage.resolve(f.pin.hash()+".bin"),part,StandardCopyOption.REPLACE_EXISTING);ProsperoInstall.active(cancel);Files.move(part,target);created.add(target);}finally{Files.deleteIfExists(part);}}
-@@ -286,6 +527,7 @@ final class ProsperoModrinth {
+@@ -286,6 +537,7 @@ final class ProsperoModrinth {
     for(var entry:moved.entrySet())try{Files.move(entry.getValue(),entry.getKey());}catch(Exception rollback){failure.addSuppressed(rollback);}
     try{Files.delete(backup);}catch(Exception cleanup){failure.addSuppressed(cleanup);}throw failure;
    }
@@ -2115,7 +2125,7 @@ index c04bc76..0db3b17 100644
    // A cleanup failure leaves private backups outside mods; the committed instance stays valid.
    try{for(Path saved:moved.values())Files.delete(saved);Files.delete(backup);}catch(IOException cleanup){System.err.println("PS5_CONTENT update backup cleanup pending");}
   }
-@@ -330,7 +572,8 @@ final class ProsperoModrinth {
+@@ -330,7 +582,8 @@ final class ProsperoModrinth {
    for(Selection root:selected){
     ProsperoInstall.active(cancel);var plan=new LinkedHashMap<String,File>();Set<String> linked=new HashSet<>();linked.add(root.kind+":"+root.project);
     try{resolveAll(List.of(root),Map.of(),gameVersion,plan,new ArrayList<>(),cancel);}catch(Exception unavailable){ProsperoInstall.active(cancel);}
@@ -2125,7 +2135,7 @@ index c04bc76..0db3b17 100644
     for(int i=groups.size()-1;i>=0;i--)if(!Collections.disjoint(linked,keys.get(i))){group.addAll(groups.remove(i));linked.addAll(keys.remove(i));}
     groups.add(group);keys.add(linked);
    }
-@@ -354,12 +597,24 @@ final class ProsperoModrinth {
+@@ -354,12 +607,24 @@ final class ProsperoModrinth {
    }
    ProsperoInstall.save(state(game,"content-download-errors.json"),new Gson().toJson(failures));
    if(!failures.isEmpty()){
@@ -2150,7 +2160,7 @@ index c04bc76..0db3b17 100644
    if(clearQueue&&selected.isEmpty())throw new IOException("Select something for the queue first");
    if(!loader.equals("fabric")&&selected.stream().anyMatch(s->s.kind==Kind.MOD))throw new IOException("Mods require a Fabric instance");
    LinkedHashMap<String,File> plan=new LinkedHashMap<>();ArrayList<JsonObject> versions=new ArrayList<>();
-@@ -376,7 +631,26 @@ final class ProsperoModrinth {
+@@ -376,7 +641,26 @@ final class ProsperoModrinth {
     Set<String> disabled=disabledIds(game);
     for(File file:plan.values())if(file.kind==Kind.MOD&&!Collections.disjoint(disabled,ProsperoDependencies.providedIds(stage.resolve(file.pin.hash()+".bin"))))
      throw new IOException("A selected dependency is disabled. Enable it in Installed before downloading this selection.");
@@ -2178,7 +2188,7 @@ index c04bc76..0db3b17 100644
     if(!needs.isEmpty())checkDisabledNeeds(game,needs);
     if(needs.isEmpty())break;
     if(pass<15){
-@@ -387,7 +661,7 @@ final class ProsperoModrinth {
+@@ -387,7 +671,7 @@ final class ProsperoModrinth {
      }
      boolean changed=false;
      for(String project:projects){
@@ -2234,7 +2244,7 @@ index 097f9cc..c37cd02 100644
  }
 diff --git a/client/launcher/java/ProsperoVR.java b/client/launcher/java/ProsperoVR.java
 new file mode 100644
-index 0000000..76b3ebc
+index 0000000..2dbcc7f
 --- /dev/null
 +++ b/client/launcher/java/ProsperoVR.java
 @@ -0,0 +1,63 @@
@@ -2265,7 +2275,7 @@ index 0000000..76b3ebc
 +  String key="fabric.debug.disableModIds";
 +  var disabled=new java.util.LinkedHashSet<>(Arrays.asList(System.getProperty(key,"").split(",")));
 +  disabled.remove("");
-+  disabled.addAll(Arrays.asList("controlify","prosperocraft_controlify_keyboard","vivecraft","sodium-extra","iris","vitrail","immediatelyfast"));
++  disabled.addAll(Arrays.asList("controlify","prosperocraft_controlify_keyboard","vivecraft","iris"));
 +  if(hybrid){
 +   disabled.remove("vivecraft");
 +   System.setProperty("mcvr.hybrid","true");
@@ -3643,7 +3653,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..b218db4
+index 0000000..dc0a450
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -3676,7 +3686,7 @@ index 0000000..b218db4
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T52 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T54 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -3692,7 +3702,7 @@ index 0000000..b218db4
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T52 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T54 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -4280,10 +4290,10 @@ index 0000000..a1c8415
 +4. Verify Sense poses, handedness, controls and seated DualSense fallback, pause and resume, tracking loss, VR off/on and clean exit. Measure missed frames and memory before raising resolution.
 diff --git a/tests/psvr2/ApprovedMenuTest.java b/tests/psvr2/ApprovedMenuTest.java
 new file mode 100644
-index 0000000..03e3025
+index 0000000..9d327dc
 --- /dev/null
 +++ b/tests/psvr2/ApprovedMenuTest.java
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,77 @@
 +import java.nio.file.*;
 +import java.util.Comparator;
 +
@@ -4335,7 +4345,7 @@ index 0000000..03e3025
 +   assert app.tick(0)[95].equals("Approved");
 +   app.tick(0x20);app.tick(0x4000);
 +   var f=waitIdle(app);
-+   assert f[103].equals("APPROVED")&&f[83].equals("3"):f[103]+" "+f[2];
++   assert f[103].equals("APPROVED")&&f[83].equals("5"):f[103]+" "+f[2];
 +   assert f[111].equals("[ ] Sodium")&&f[92].equals("Apply VR preset");
 +   app.tick(0x20);app.tick(0x4000);
 +   assert waitIdle(app)[103].equals("INSTALLED");
@@ -4346,6 +4356,15 @@ index 0000000..03e3025
 +   assert app.tick(0x20)[92].equals("Apply VR preset");
 +   app.tick(click|4);
 +   assert app.tick(0)[111].equals("[X] Sodium");
++   var couch=lib.add("Couch","26.3",32,"fabric",false,true);
++   var tv=new ProsperoLauncher(null,root,null);
++   set(tv,"detail",couch);set(tv,"page",12);set(tv,"row",3);
++   tv.tick(0x20);tv.tick(0x4000);
++   var menu=waitIdle(tv);
++   assert menu[92].equals("Apply shader preset") && menu[111].equals("[ ] Sodium");
++   assert menu[112].equals("[ ] FerriteCore") && menu[113].equals("[ ] Mod Menu");
++   assert tv.tick(click)[92].equals("Confirm preset");
++   System.out.println("PASS Couch approved mods and shader preset confirmation");
 +   System.out.println("PASS Browse / Approved / Installed, controller and pointer, queue and confirmation");
 +  }finally{
 +   try(var paths=Files.walk(root)){for(var p:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(p);}
@@ -4739,7 +4758,7 @@ index 0000000..203268e
 +}
 diff --git a/tests/psvr2/LauncherTest.java b/tests/psvr2/LauncherTest.java
 new file mode 100644
-index 0000000..74b7b2a
+index 0000000..8c23239
 --- /dev/null
 +++ b/tests/psvr2/LauncherTest.java
 @@ -0,0 +1,86 @@
@@ -4793,12 +4812,12 @@ index 0000000..74b7b2a
 +   assert System.getProperty("fabric.debug.disableModIds").contains("controlify");
 +   assert "0".equals(System.getProperty("ps5.temporaryControls"));
 +   assert System.getProperty("fabric.debug.disableModIds").contains("vivecraft");
-+   assert !java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")).contains("sodium");
++   assert java.util.Collections.disjoint(java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")),java.util.List.of("sodium","sodium-extra","immediatelyfast","vitrail","modmenu","ferritecore"));
 +   ProsperoVR.prepareCouch(jar,true);
 +   assert Boolean.getBoolean("mcvr.hybrid");
 +   assert !System.getProperty("fabric.debug.disableModIds").contains("vivecraft");
-+   assert !java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")).contains("sodium");
-+   assert System.getProperty("fabric.debug.disableModIds").contains("sodium-extra");
++   assert java.util.Collections.disjoint(java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")),java.util.List.of("sodium","sodium-extra","immediatelyfast","vitrail","modmenu","ferritecore"));
++   assert System.getProperty("fabric.debug.disableModIds").contains("iris");
 +   System.clearProperty("mcvr.hybrid");
 +   for(String key:new String[]{"fabric.addMods","fabric.debug.disableModIds","ps5.temporaryControls"})System.clearProperty(key);
 +   assert ProsperoVR.armPreload(game,false);
@@ -4831,10 +4850,10 @@ index 0000000..74b7b2a
 +}
 diff --git a/tests/psvr2/PresetTest.java b/tests/psvr2/PresetTest.java
 new file mode 100644
-index 0000000..35b0654
+index 0000000..f3e511b
 --- /dev/null
 +++ b/tests/psvr2/PresetTest.java
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,145 @@
 +import java.nio.file.*;
 +import java.util.*;
 +import java.io.*;
@@ -4842,7 +4861,9 @@ index 0000000..35b0654
 +
 +public class PresetTest {
 + public static void main(String[] args)throws Exception {
-+  assert ProsperoModrinth.approved("").total()==3;
++  assert ProsperoModrinth.approved("").total()==5;
++  assert ProsperoModrinth.approved("Ferrite",true).hits().getFirst().id().equals("uXXizFIs");
++  assert ProsperoModrinth.approved("Mod Menu",true).hits().getFirst().id().equals("mOgUt4GM");
 +  assert ProsperoModrinth.approved("SODIUM").total()==2;
 +  assert ProsperoModrinth.approved("Vitrail").total()==0;
 +  assert ProsperoModrinth.defaultMods("fabric").getFirst().title().equals("Controlify");
@@ -4868,6 +4889,21 @@ index 0000000..35b0654
 +   return new ByteArrayInputStream(Objects.requireNonNull(metadata.get(key),key).getBytes());
 +  }));
 +  try(var checker=new ProsperoDependencies.Versions(cache.resolve("loader.jar"),"0.20.1")){
++   var couchGame=Files.createDirectories(root.resolve("couch/game"));
++   var couchClient=client.forCouch(false);
++   if(args.length>2){
++    var folder=Files.createDirectories(couchGame.resolve("mods"));
++    for(var name:List.of("ferritecore-9.0.0-fabric.jar","modmenu-21.0.3.jar","placeholder-api-3.2.0+26.3.jar"))
++     Files.copy(Path.of(args[2],name),folder.resolve(name));
++   }
++   couchClient.installVR(couchGame,"26.3","fabric",checker,(s,n,m)->{},()->false,true);
++   assert couchClient.installed(couchGame).files.stream().map(f->f.project()).collect(java.util.stream.Collectors.toSet()).equals(ProsperoModrinth.VR_PINS.keySet());
++   if(args.length>2){
++    for(var name:List.of("ferritecore-9.0.0-fabric.jar","modmenu-21.0.3.jar","placeholder-api-3.2.0+26.3.jar"))
++     assert Files.mismatch(Path.of(args[2],name),couchGame.resolve("mods").resolve(name))==-1;
++    System.out.println("PASS preserves FerriteCore, Mod Menu and Placeholder API");
++   }
++   System.out.println("PASS Couch shader preset installs only the five graphics projects");
 +   var game=Files.createDirectories(root.resolve("fresh/game"));
 +   client.installVR(game,"26.3","fabric",checker,(s,n,m)->{},()->false,false);
 +   assert client.installed(game).files.size()==5;
@@ -5282,7 +5318,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..7629543
+index 0000000..be60835
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -5307,14 +5343,14 @@ index 0000000..7629543
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T52 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T54 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T52 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T54 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T52 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T54 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

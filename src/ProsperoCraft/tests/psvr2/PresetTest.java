@@ -5,7 +5,9 @@ import com.google.gson.*;
 
 public class PresetTest {
  public static void main(String[] args)throws Exception {
-  assert ProsperoModrinth.approved("").total()==3;
+  assert ProsperoModrinth.approved("").total()==5;
+  assert ProsperoModrinth.approved("Ferrite",true).hits().getFirst().id().equals("uXXizFIs");
+  assert ProsperoModrinth.approved("Mod Menu",true).hits().getFirst().id().equals("mOgUt4GM");
   assert ProsperoModrinth.approved("SODIUM").total()==2;
   assert ProsperoModrinth.approved("Vitrail").total()==0;
   assert ProsperoModrinth.defaultMods("fabric").getFirst().title().equals("Controlify");
@@ -31,6 +33,21 @@ public class PresetTest {
    return new ByteArrayInputStream(Objects.requireNonNull(metadata.get(key),key).getBytes());
   }));
   try(var checker=new ProsperoDependencies.Versions(cache.resolve("loader.jar"),"0.20.1")){
+   var couchGame=Files.createDirectories(root.resolve("couch/game"));
+   var couchClient=client.forCouch(false);
+   if(args.length>2){
+    var folder=Files.createDirectories(couchGame.resolve("mods"));
+    for(var name:List.of("ferritecore-9.0.0-fabric.jar","modmenu-21.0.3.jar","placeholder-api-3.2.0+26.3.jar"))
+     Files.copy(Path.of(args[2],name),folder.resolve(name));
+   }
+   couchClient.installVR(couchGame,"26.3","fabric",checker,(s,n,m)->{},()->false,true);
+   assert couchClient.installed(couchGame).files.stream().map(f->f.project()).collect(java.util.stream.Collectors.toSet()).equals(ProsperoModrinth.VR_PINS.keySet());
+   if(args.length>2){
+    for(var name:List.of("ferritecore-9.0.0-fabric.jar","modmenu-21.0.3.jar","placeholder-api-3.2.0+26.3.jar"))
+     assert Files.mismatch(Path.of(args[2],name),couchGame.resolve("mods").resolve(name))==-1;
+    System.out.println("PASS preserves FerriteCore, Mod Menu and Placeholder API");
+   }
+   System.out.println("PASS Couch shader preset installs only the five graphics projects");
    var game=Files.createDirectories(root.resolve("fresh/game"));
    client.installVR(game,"26.3","fabric",checker,(s,n,m)->{},()->false,false);
    assert client.installed(game).files.size()==5;

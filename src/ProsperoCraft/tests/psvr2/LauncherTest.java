@@ -48,12 +48,12 @@ public class LauncherTest {
    assert System.getProperty("fabric.debug.disableModIds").contains("controlify");
    assert "0".equals(System.getProperty("ps5.temporaryControls"));
    assert System.getProperty("fabric.debug.disableModIds").contains("vivecraft");
-   assert !java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")).contains("sodium");
+   assert java.util.Collections.disjoint(java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")),java.util.List.of("sodium","sodium-extra","immediatelyfast","vitrail","modmenu","ferritecore"));
    ProsperoVR.prepareCouch(jar,true);
    assert Boolean.getBoolean("mcvr.hybrid");
    assert !System.getProperty("fabric.debug.disableModIds").contains("vivecraft");
-   assert !java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")).contains("sodium");
-   assert System.getProperty("fabric.debug.disableModIds").contains("sodium-extra");
+   assert java.util.Collections.disjoint(java.util.Arrays.asList(System.getProperty("fabric.debug.disableModIds").split(",")),java.util.List.of("sodium","sodium-extra","immediatelyfast","vitrail","modmenu","ferritecore"));
+   assert System.getProperty("fabric.debug.disableModIds").contains("iris");
    System.clearProperty("mcvr.hybrid");
    for(String key:new String[]{"fabric.addMods","fabric.debug.disableModIds","ps5.temporaryControls"})System.clearProperty(key);
    assert ProsperoVR.armPreload(game,false);

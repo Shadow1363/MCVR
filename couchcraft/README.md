@@ -15,7 +15,7 @@ This local fork of [Zortos’s Couchcraft 0.2.0](https://github.com/zortos293/Co
 
 The PS5 user selects a controller slot. A separate local guest profile selects the Minecraft identity. Profiles live in the instance’s `config/couchcraft-profiles.json`. The world saves player data by UUID. Local guests can play without a separate Microsoft sign-in. For online play, [link a separate Java account for each guest](../docs/COUCH-ONLINE.md).
 
-Fabric Couch Co-op uses the same Sodium-compatible Couchcraft build as Hybrid. Install **Sodium** for Minecraft 26.3 under **Mods → Browse** and restart. Existing instances can use it. The launcher keeps Vivecraft, Controlify, Sodium Extra, Iris, Vitrail and ImmediatelyFast disabled in TV-only mode. For simultaneous headset and TV play, use the separate [hybrid loader](../docs/HYBRID.md).
+Fabric Couch Co-op and [Hybrid](../docs/HYBRID.md) use the same Sodium-compatible Couchcraft build. In Test 54, choose **Mods → Approved** for Sodium, FerriteCore and Mod Menu. For experimental Vitrail support, follow the [shader preset instructions](../docs/MOD-PRESET.md). TV-only mode still excludes Vivecraft, Controlify and Iris.
 
 For problems, capture the live Minecraft log at `http://<PS5-IP>:8765/exceptions.log` and note the last successful step. Look for `[Couchcraft]` lines for controller detection, profile selection and joining.
 

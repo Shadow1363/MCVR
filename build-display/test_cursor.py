@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as d:
  assert !shown&&INPUT.releases==2&&org.lwjgl.sdl.SDLHints.current.equals("1");
  System.out.println("PASS packaged cursor handoff, held inputs, back and disconnect");
  }'''.replace('INPUT','org.vivecraft.client_vr.provider.InputSimulator'))
- with zipfile.ZipFile('PSVR2-test-52/PPSA73642.zip') as package:
+ with zipfile.ZipFile('PSVR2-test-54/PPSA73642.zip') as package:
   import io
   with zipfile.ZipFile(io.BytesIO(package.read('PPSA73642/assets/java25/ports/vivecraft-psvr2.jar'))) as mod:
    mod.extract('org/vivecraft/client_vr/provider/psvr2/SenseCursor.class',d)

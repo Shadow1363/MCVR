@@ -49,7 +49,7 @@ public class ApprovedMenuTest {
    assert app.tick(0)[95].equals("Approved");
    app.tick(0x20);app.tick(0x4000);
    var f=waitIdle(app);
-   assert f[103].equals("APPROVED")&&f[83].equals("3"):f[103]+" "+f[2];
+   assert f[103].equals("APPROVED")&&f[83].equals("5"):f[103]+" "+f[2];
    assert f[111].equals("[ ] Sodium")&&f[92].equals("Apply VR preset");
    app.tick(0x20);app.tick(0x4000);
    assert waitIdle(app)[103].equals("INSTALLED");
@@ -60,6 +60,15 @@ public class ApprovedMenuTest {
    assert app.tick(0x20)[92].equals("Apply VR preset");
    app.tick(click|4);
    assert app.tick(0)[111].equals("[X] Sodium");
+   var couch=lib.add("Couch","26.3",32,"fabric",false,true);
+   var tv=new ProsperoLauncher(null,root,null);
+   set(tv,"detail",couch);set(tv,"page",12);set(tv,"row",3);
+   tv.tick(0x20);tv.tick(0x4000);
+   var menu=waitIdle(tv);
+   assert menu[92].equals("Apply shader preset") && menu[111].equals("[ ] Sodium");
+   assert menu[112].equals("[ ] FerriteCore") && menu[113].equals("[ ] Mod Menu");
+   assert tv.tick(click)[92].equals("Confirm preset");
+   System.out.println("PASS Couch approved mods and shader preset confirmation");
    System.out.println("PASS Browse / Approved / Installed, controller and pointer, queue and confirmation");
   }finally{
    try(var paths=Files.walk(root)){for(var p:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(p);}

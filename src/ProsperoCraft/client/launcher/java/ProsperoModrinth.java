@@ -16,12 +16,14 @@ final class ProsperoModrinth {
  static final class Installed {ArrayList<File> files=new ArrayList<>();boolean controlifyRemoved;}
  final ProsperoDownloads download;
  ProsperoModrinth(){this(new ProsperoDownloads());}
- ProsperoModrinth(ProsperoDownloads download){this(download,false,false);}
- private final boolean vr,applyPreset;
- private ProsperoModrinth(ProsperoDownloads download,boolean vr,boolean applyPreset){
+ ProsperoModrinth(ProsperoDownloads download){this(download,false,false,false,false);}
+ private final boolean vr,applyPreset,couch,hybrid;
+ private ProsperoModrinth(ProsperoDownloads download,boolean vr,boolean applyPreset,boolean couch,boolean hybrid){
+  this.couch=couch;this.hybrid=hybrid;
   this.download=download;this.vr=vr;this.applyPreset=applyPreset;
  }
- ProsperoModrinth forVR(){return new ProsperoModrinth(download,true,false);}
+ ProsperoModrinth forVR(){return new ProsperoModrinth(download,true,false,false,false);}
+ ProsperoModrinth forCouch(boolean hybrid){return new ProsperoModrinth(download,true,false,true,hybrid);}
  // Reviewed Fabric 26.3 set. Vitrail's declared 0.9.x range is too broad.
  static final String SODIUM="AANobbMI",EXTRA="PtjYWJkn",VITRAIL="oSIKhgz3";
  static final Map<String,String> VR_PINS=Map.of(
@@ -76,7 +78,9 @@ final class ProsperoModrinth {
     other.add(path);
    }
    Path bundled=Path.of("/app0/assets/java25/ports/vivecraft-psvr2.jar");
-   if(!vive&&Files.isRegularFile(bundled))other.add(bundled);
+   if((!couch||hybrid)&&!vive&&Files.isRegularFile(bundled))other.add(bundled);
+   Path coop=bundled.resolveSibling("couchcraft-mcvr.jar");
+   if(couch&&Files.isRegularFile(coop))other.add(coop);
    for(String project:VR_ORDER)if(wanted.contains(project)){
     ProsperoInstall.active(cancel);
     progress.update("Checking releases: "+VR_IDS.get(project),0,1);
@@ -105,7 +109,7 @@ final class ProsperoModrinth {
    if(!choose(order,0)){
     // A large catalog must not exhaust the search before the reviewed set gets a turn.
     fallback=true;
-    if(!choose(order,0))throw new IOException("No compatible VR set. Installed files kept.");
+    if(!choose(order,0))throw new IOException("No compatible graphics set. Installed files kept.");
    }
    var pins=new HashMap<String,String>();
    for(var entry:selected.entrySet()){
@@ -203,7 +207,7 @@ final class ProsperoModrinth {
     if(checker.compare(ProsperoDownloads.text(manifest(fetch(next)),"version"),
         ProsperoDownloads.text(prior,"version"))<=0){
      if(!Set.of(SODIUM,EXTRA).contains(entry.getKey()))return false;
-     if(!applyPreset)throw new IOException("Sodium mismatch. Mods > Approved > Apply VR preset");
+     if(!applyPreset)throw new IOException((couch?"Sodium mismatch. Mods > Approved > Apply shader preset":"Sodium mismatch. Mods > Approved > Apply VR preset"));
     }
    }
    ProsperoDependencies.verifyGraphics(paths,false,"26.3");
@@ -226,12 +230,18 @@ final class ProsperoModrinth {
    return false;
   }
  }
- static final List<Hit> APPROVED=List.of(
+ static final List<Hit> GRAPHICS=List.of(
    new Hit(SODIUM,"Sodium","Rendering",0),
    new Hit(EXTRA,"Sodium Extra","Video options",0),
    new Hit("5ZwdcRci","ImmediatelyFast","Performance",0));
- static Results approved(String query){
-  var hits=APPROVED.stream().filter(h->h.title.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
+ private static final List<Hit> COUCH_APPROVED=List.of(
+   GRAPHICS.getFirst(),
+   new Hit("uXXizFIs","FerriteCore","TV tested",0),
+   new Hit("mOgUt4GM","Mod Menu","TV tested",0));
+ static Results approved(String query){return approved(query,false);}
+ static Results approved(String query,boolean couch){
+  var list=couch?COUCH_APPROVED:List.of(GRAPHICS.get(0),GRAPHICS.get(1),GRAPHICS.get(2),COUCH_APPROVED.get(1),COUCH_APPROVED.get(2));
+  var hits=list.stream().filter(h->h.title.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
   return new Results(hits,hits.size());
  }
  void installVR(Path game,String version,String loader,ProsperoDependencies.Versions checker,
@@ -241,9 +251,9 @@ final class ProsperoModrinth {
    throw new IOException("VR preset needs Fabric Loader 0.20.1 or later.");
   var roots=new ArrayList<Selection>();
   roots.add(new Selection("P7dR8mSH","Fabric API",Kind.MOD));
-  for(Hit h:APPROVED)roots.add(new Selection(h.id,h.title,Kind.MOD));
+  for(Hit h:GRAPHICS)roots.add(new Selection(h.id,h.title,Kind.MOD));
   roots.add(new Selection(VITRAIL,"Vitrail",Kind.MOD));
-  new ProsperoModrinth(download,true,explicit).installSelected(game,version,loader,progress,cancel,f->{},checker,roots,VR_PINS,false);
+  new ProsperoModrinth(download,true,explicit,couch,hybrid).installSelected(game,version,loader,progress,cancel,f->{},checker,roots,VR_PINS,false);
   if(explicit){
    var remaining=new ArrayList<>(queue(game));
    if(remaining.removeIf(s->s.kind==Kind.MOD&&VR_PINS.containsKey(s.project)))
@@ -504,7 +514,7 @@ final class ProsperoModrinth {
    if(checker.compare(after.version(),before.version())<=0){
     boolean pair=next.project.equals(SODIUM)||next.project.equals(EXTRA);
     if(!(pair&&applyPreset&&next.version.equals(vrPins.get(next.project))))
-     throw new IOException(pair&&vr?"Sodium mismatch. Mods > Approved > Apply VR preset":"Remove "+before.id()+" first. Downgrade blocked.");
+     throw new IOException(pair&&vr?(couch?"Sodium mismatch. Mods > Approved > Apply shader preset":"Sodium mismatch. Mods > Approved > Apply VR preset"):"Remove "+before.id()+" first. Downgrade blocked.");
    }
    if(replaced.put(path,next)!=null)throw new IOException("Duplicate installed mod update target");
   }

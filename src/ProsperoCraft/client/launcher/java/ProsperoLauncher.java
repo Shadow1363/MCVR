@@ -1046,7 +1046,7 @@ public final class ProsperoLauncher {
   runTask("MODRINTH",attempt->{
    Path game=library.game(instance);
    var locals=modrinth.local(game,kind);
-   var result=installedView?null:approved?ProsperoModrinth.approved(""):modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
+   var result=installedView?null:approved?ProsperoModrinth.approved("",instance.couch):modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
    var icons=new HashMap<String,String>();
    if(installedView)for(var local:locals){
     if(cancelled(attempt))return;
@@ -1102,14 +1102,14 @@ public final class ProsperoLauncher {
   runTask("CONTENT",attempt->{
    var game=library.game(instance);
    try(var checker=fabric.dependencies(instance.version)){
-    modrinth.installVR(game,instance.version,instance.loader,checker,(text,done,size)->{
+    (instance.couch?modrinth.forCouch(instance.hybrid):modrinth).installVR(game,instance.version,instance.loader,checker,(text,done,size)->{
      synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}
     },()->cancelled(attempt),true);
     library.defaultContentInstalled(instance);
    }
    synchronized(this){if(!cancelled(attempt)){
     localContent=modrinth.local(game,contentKind);contentQueue=modrinth.queue(game);
-    message="VR preset installed. Choose a shader pack in Vitrail.";feedback("success");cached=null;
+    message=(instance.couch?"Shader":"VR")+" preset installed. Choose a shader pack in Vitrail.";feedback("success");cached=null;
    }}
   });
  }
@@ -1129,7 +1129,7 @@ public final class ProsperoLauncher {
    if((b&0x40)!=0&&contentRows()>0){row=4;return;}
    if((b&0x4000)==0)return;
    if(row==SHADOW_BUTTON&&hasApproved()){switchApproved();return;}
-   if(row==0&&approvedView){if(detail.psvr2)applyPreset();else switchApproved();return;}
+   if(row==0&&approvedView){if(detail.psvr2||detail.couch)applyPreset();else switchApproved();return;}
    if(row==0){stopThumbnails();beginName(12);return;}
    if(row==1){downloadQueue();return;}
    if(row==3){
@@ -1254,7 +1254,7 @@ public final class ProsperoLauncher {
   stopThumbnails();
     var instance=detail;message="Preparing download queue";completed=0;total=1;runTask("CONTENT",attempt->{
    try(var checker="fabric".equals(instance.loader)?fabric.dependencies(instance.version):null){
-    (instance.psvr2?modrinth.forVR():modrinth).downloadAll(library.game(instance),instance.version,instance.loader,(text,done,size)->{synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}},()->cancelled(attempt),file->{String icon=modrinth.icon(library.game(instance),file.project(),"",()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){activeContentIcon=icon;cached=null;}}},checker);
+    (instance.couch?modrinth.forCouch(instance.hybrid):instance.psvr2?modrinth.forVR():modrinth).downloadAll(library.game(instance),instance.version,instance.loader,(text,done,size)->{synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}},()->cancelled(attempt),file->{String icon=modrinth.icon(library.game(instance),file.project(),"",()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){activeContentIcon=icon;cached=null;}}},checker);
    }finally{
     synchronized(this){if(!cancelled(attempt)){contentQueue=modrinth.queue(library.game(instance));localContent=modrinth.local(library.game(instance),contentKind);activeContentIcon="";cached=null;}}
    }
@@ -1449,8 +1449,8 @@ public final class ProsperoLauncher {
    f[92]=installedQuery.isEmpty()?"Search installed…":installedQuery;
    f[124]=contentKind!=ProsperoModrinth.Kind.MOD?"":installedFilter==0?"All mods":installedFilter==1?"Enabled":"Disabled";
   }
-  if(approvedView)f[92]=detail.psvr2?(confirmPreset?"Confirm VR preset":"Apply VR preset"):"Back to Browse";
-  f[70]=approvedView?(detail.psvr2?"Apply VR preset checks compatible updates, including Fabric API and experimental Vitrail.":"Player-tested in Fabric PSVR2 for 26.3."):contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
+  if(approvedView)f[92]=detail.couch?(confirmPreset?"Confirm preset":"Apply shader preset"):detail.psvr2?(confirmPreset?"Confirm VR preset":"Apply VR preset"):"Back to Browse";
+  f[70]=approvedView?(detail.couch?"Couch-tested mods. Optional preset adds Vitrail, Fabric API, Sodium, Extra and ImmediatelyFast.":detail.psvr2?"Apply VR preset checks compatible updates, including Fabric API and experimental Vitrail.":"Tested on Fabric 26.3. TV entries tested in Couch Co-op."):contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
 
   f[80]=localProfileSelected()?"":avatar;f[81]=localProfileSelected()?library.settings().localPlayer:session==null?"Sign in":session.name;f[94]=library.settings().showControls?"ON":"OFF";f[95]=page==12?(hasApproved()?(approvedView?"Browse":"Approved"):contentKind==ProsperoModrinth.Kind.SHADER?"SHADOWS: "+shadowScale+"%":""):launchPrepared?"READY":"WAIT";
   f[77]=""+feedbackSerial;f[78]=feedbackCue;f[79]=library.settings().vibration?"ON":"OFF";

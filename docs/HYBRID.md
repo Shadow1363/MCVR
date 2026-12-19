@@ -8,7 +8,7 @@ Three-player hybrid play with Sodium worked on PS5. The fourth player is experim
 
 Use a separate PS5 user for each DualSense. Have guests press Options and choose distinct profiles one at a time. The first guest fills the TV. Two share the TV using the configured split. With three guests the first TV player gets the top half and the others share the bottom. P1 keeps the headset. Test removing the middle guest and rejoining. Look for the new P2, P3 and P4 frame sizes in `/startup-tail.log`.
 
-Start with the v0.8 hybrid setup, without extra mods. Then try **Sodium** alone via Mods → Browse, using the Fabric build for 26.3. Desktop checks use 0.9.4+mc26.3. Test Fabric Couch Co-op separately with the same Sodium version. Sodium is optional and is not bundled. Sodium Extra, Iris, Vitrail and ImmediatelyFast remain disabled for these loaders. If rendering breaks, disable Sodium and restart. The startup log records whether Sodium loaded.
+Start with the v0.8 hybrid setup and test Sodium alone first. Test 54 also allows Sodium Extra, Vitrail and ImmediatelyFast. Use the optional [shader preset](MOD-PRESET.md) and check each TV view and both headset eyes before keeping a pack enabled. Iris and Controlify remain excluded.
 
 To run both desktop checks with a local jar, use `VivecraftMod/gradlew -p couchcraft creativeChecks hybridChecks -PsodiumJar=/absolute/path/to/sodium.jar`. Check actual chunk visibility, independent inventories and headset tracking on console before combining loaders.
 

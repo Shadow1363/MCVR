@@ -1,4 +1,12 @@
-# Fabric PSVR2 mod preset
+# MCVR graphics presets
+
+## Couch Co-op and Hybrid in Test 54
+
+Shaders are optional. Open **Mods → Approved → Apply shader preset → Confirm preset** to install Fabric API, Sodium, Sodium Extra, ImmediatelyFast and Vitrail. The three approved TV mods are Sodium, FerriteCore and Mod Menu. The preset preserves existing FerriteCore and Mod Menu installations.
+
+Confirmation permits the launcher to change managed versions. Vitrail 0.13.0-beta uses Sodium 0.9.2 and Sodium Extra 0.9.5. Previous managed files are backed up in content-updates. Resolve any manual or disabled file conflicts before retrying.
+
+Restart, enter a world with shaders off, join with player two and enable a lightweight pack in Vitrail. Check both views, inventories and menus. If a view fails, turn the pack off and restart. Desktop startup checks cannot establish pack compatibility on PS5.
 
 Back up your worlds before applying the full preset to an existing instance. See the [installation guide](../README.md#first-launch) for new installations.
 
