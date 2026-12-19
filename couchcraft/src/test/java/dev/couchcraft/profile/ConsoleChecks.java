@@ -28,8 +28,9 @@ public final class ConsoleChecks {
         System.out.println("PASS delayed multi-seat sounds and distinct rapid repeats");
         VoiceMeter meter = new VoiceMeter();
         short[] sample = {0, 1, -1, 32767, -32768};
-        for(int i=0;i<49;i++)assert meter.measure(sample)==null;
-        String stats=meter.measure(sample);
+        for(int i=0;i<49;i++)assert meter.measure(sample,(i+1)*20_000_000L)==null;
+        String stats=meter.measure(sample,1_080_000_000L);
+        assert stats.contains("maxReadGapMs=100");
         assert stats.contains("peak=32768") && stats.contains("repeated=49");
         assert Arrays.equals(sample, new short[]{0,1,-1,32767,-32768});
         System.out.println("PASS original microphone samples and retired input profiles");

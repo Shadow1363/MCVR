@@ -5,6 +5,7 @@
 	"client": [
 		"VoiceManagerMixin",
         "VoiceInputMixin",
+        "VoiceMonitorMixin",
         "VoiceSendMixin",
         "VoicePlaybackMixin",
 		"VoiceChannelMixin",

@@ -29,6 +29,8 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
                         "voice.client.microphone.ALMicrophone:observeInput",
                         "voice.client.AudioChannel:voiceLevel",
                         "voice.client.AudioChannel:voicePlayer",
+                        "gui.widgets.MicTestButton$VoiceThread:localMonitor",
+                        "gui.widgets.MicTestButton$VoiceThread:monitorLevel",
                         "voice.client.MicThread:voiceResult",
                         "net.ClientServerChannel:primaryVoicePackets")) {
                     var parts = pair.split(":");

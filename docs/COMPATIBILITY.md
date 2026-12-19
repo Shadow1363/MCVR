@@ -109,3 +109,11 @@ Test 64 reported sustained voice sends and audible white noise with +12 dB. Test
 Check the system microphone level first, then use Simple Voice Chat's System Default in a fresh game launch without running the dual microphone test. Compare a short quiet interval with speaking. Adjust voice activation so quiet does not trigger transmission. Have a nearby remote player verify audibility, then join P2. The log's send count only measures local sends.
 
 For game audio, trigger one block sound and then rapid distinct block sounds near both players. Test 65 matches delayed positional sound copies between seats in the same dimension for up to 350 ms. This does not filter the separate voice channel or headset monitoring.
+
+## Test 66 • Local mic playback
+
+Test 65 confirmed that remote players heard P1 with headphones connected to the TV and the DualSense acting as input. The launcher level test ended before its second prompt. Its meters do not play audio.
+
+Couchcraft mcvr.20 selects Simple Voice Chat's raw monitor path during the in-game mic test. The mod retains control of speaker volume and temporarily reserves the shared mic for the local test. Stop testing before talking to other players. Normal gameplay keeps the same activation, mute and network behavior. The console still has one voice connection at P1's position.
+
+Start with low headphone volume. In the Couch instance, open Simple Voice Chat settings and use the test button for five seconds. Repeat after P2 joins. Check MCVR_MIC localPlayback and volume to confirm the mod calls speaker playback. This does not establish that samples reached the headphones. maxReadGapMs measures the longest gap between application reads, including pauses when switching modes. Compare a steady gameplay interval to one containing the reported cutouts.
