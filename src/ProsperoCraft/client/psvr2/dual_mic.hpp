@@ -13,6 +13,7 @@ struct MicApi {
 struct DualMic {
     MicApi api;
     int ports[2]={-1,-1},routes[2]={-1,-1};
+    int stage=0;
     bool pinned=false;
     int stop(){
         for(int &port:ports){
@@ -22,11 +23,13 @@ struct DualMic {
         return pinned?-6:0;
     }
     int start(int first,int second){
+        stage=0;
         if(pinned)return -6;
         if(ports[0]>=0)return -7;
         if(first<0||second<0||first==second)return -1;
         int users[2]={first,second};
         for(int i=0;i<2;i++){
+            stage=1+i;
             ports[i]=api.open(users[i],1,0,256,16000,1);
             if(ports[i]<0){
                 int result=ports[i];
@@ -36,9 +39,11 @@ struct DualMic {
                 ports[1]=-1;
                 return stop()<0?-6:-2;
             }
+            stage=3+i;
             routes[i]=api.route(ports[i]);
             if(routes[i]<0)return stop()<0?-6:-3;
         }
+        stage=0;
         return 0;
     }
     // Return level and mute flags only. PCM stays on this stack.

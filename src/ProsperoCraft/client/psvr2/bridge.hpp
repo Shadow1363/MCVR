@@ -164,10 +164,22 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         static DualMic test{{sceAudioInOpen,sceAudioInInput,sceAudioInGetSilentState,
                              sceAudioInGetRerouteCount,sceAudioInClose}};
         if(op==47){
-            CouchPads pads;
-            float state[40]={};
-            if((pads.sample(state)&3)!=3)return -1;
-            return test.start(pads.users[0],pads.users[1]);
+            // SDL opens guest pads only after Minecraft starts. AudioIn takes
+            // logged-in users directly. Never guess between multiple guests.
+            if(!values || env->GetArrayLength(values)<1)return -4;
+            int first=-1,second=-1,list[4]={-1,-1,-1,-1};
+            if(sceUserServiceGetInitialUser(&first)<0 || first<0)return -8;
+            if(sceUserServiceGetLoginUserIdList(list)<0)return -9;
+            for(int user:list){
+                if(user<0 || user==first || user==second)continue;
+                if(second>=0)return -10;
+                second=user;
+            }
+            if(second<0)return -1;
+            int result=test.start(first,second);
+            float stage=float(test.stage);
+            env->SetFloatArrayRegion(values,0,1,&stage);
+            return result;
         }
         if(op==49)return test.stop();
         if(!values || env->GetArrayLength(values)!=4)return -4;

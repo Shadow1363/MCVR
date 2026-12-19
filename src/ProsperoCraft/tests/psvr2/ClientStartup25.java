@@ -13,7 +13,7 @@ public class ClientStartup25 {
     public static void main(String[] args) throws InterruptedException {
         System.load(args[0]);
         float[] levels=new float[4];
-        assert call(47)==-100;
+        assert call(47)==-100 && data[0]==2;
         assert call(47)==0 && call(47)==-7;
         assert psvr2(48,levels,null,null,null)==0 && levels[0]==101 && levels[1]==202;
         assert call(49)==0 && call(49)==0 && psvr2(48,levels,null,null,null)==-4;

@@ -352,16 +352,24 @@ public final class ProsperoLauncher {
  }
  private String micStatus="With both players ready, press X to test both inputs. No recordings.";
  private void micTest(){
-  micStatus="Opening both inputs...";
+  message="";micStatus="Opening both inputs...";
   runTask("MIC TEST",attempt->{
-   int result=ClientStartup25.psvr2(47,null,null,null,null);
+   float[] stage=new float[1];
+   int result=ClientStartup25.psvr2(47,stage,null,null,null);
+   String step=switch((int)stage[0]){
+    case 1->"P1 open";case 2->"P2 open";case 3->"P1 route";case 4->"P2 route";default->"PS5 users";};
+   System.err.println("MCVR_MIC stage="+(result==0?"both ready":step)+" result=0x"+Integer.toHexString(result));
    if(result!=0){
-    String status=result==-1?"Connect two controllers as different PS5 users.":result==-6?"Restart MCVR before testing again.":"Could not open both inputs ("+Integer.toHexString(result)+").";
-    synchronized(this){if(!cancelled(attempt))micStatus=status;}
-    System.err.println("MCVR_MIC open="+Integer.toHexString(result));return;
+    String status=result==-6?"Restart MCVR before testing again.":stage[0]!=0?step+" failed (0x"+Integer.toHexString(result)+").":switch(result){
+     case -1->"Sign in P2 as a separate PS5 user and retry.";
+     case -10->"Keep only P1 and P2 signed in for this test.";
+     default->"PS5 user check failed ("+result+").";};
+    synchronized(this){if(!cancelled(attempt)){micStatus=status;message=status;cached=null;}}
+    return;
    }
    float[] sample=new float[4];
-   int[][] peaks=new int[2][2];
+   int[][] peaks=new int[2][2],muted=new int[2][2];
+   int[] blocks=new int[2];
    try{
     for(int phase=0;phase<2&&result==0;phase++){
      String prompt=phase==0?"P1 speak into DualSense. P2 stay quiet.":"P2 speak into headset. P1 stay quiet.";
@@ -372,7 +380,13 @@ public final class ProsperoLauncher {
       if(elapsed>=5000)break;
       result=ClientStartup25.psvr2(48,sample,null,null,null);
       if(result!=0)break;
-      if(elapsed>750)for(int i=0;i<2;i++)peaks[phase][i]=Math.max(peaks[phase][i],(int)sample[i]);
+      if(elapsed>750){
+       blocks[phase]++;
+       for(int i=0;i<2;i++){
+        if(sample[i+2]>0)muted[phase][i]++;
+        peaks[phase][i]=Math.max(peaks[phase][i],(int)sample[i]);
+       }
+      }
       if(count%6==0)synchronized(this){
        if(cancelled(attempt))return;
        micStatus=prompt+"   "+(5-elapsed/1000)+"s     P1 "+(sample[2]>0?"muted":(int)sample[0])+"   P2 "+(sample[3]>0?"muted":(int)sample[1]);
@@ -382,7 +396,7 @@ public final class ProsperoLauncher {
     }
    }finally{
     if(ClientStartup25.psvr2(49,null,null,null,null)!=0)result=-6;
-    System.err.println("MCVR_MIC result="+result+" levels="+Arrays.deepToString(peaks));
+    System.err.println("MCVR_MIC result="+result+" levels="+Arrays.deepToString(peaks)+" muted="+Arrays.deepToString(muted)+" blocks="+Arrays.toString(blocks));
     synchronized(this){
      micStatus=result==-6?"Device close failed. Restart MCVR.":cancelled(attempt)?"Test cancelled.":result!=0?"Input changed or unavailable. Retry.":"P1 spoke "+Arrays.toString(peaks[0])+"    P2 spoke "+Arrays.toString(peaks[1])+"    X to retry";
      cached=null;
