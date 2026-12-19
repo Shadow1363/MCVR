@@ -56,8 +56,15 @@ void psvr2_haptic(int side, float strength, float seconds) {
     else { assert(strength == 0 && seconds == 0); }
 }
 void psvr2_set_dualsense(int use) { assert(use == 0); }
+int psvr2_take_recenter(){return remote;}
 void psvr2_poll() { ++polls; }
 void psvr2_get_controller(int side, uint64_t time, psvr2_controller *c) {
+    if (remote && time == 0) {
+        c->connected = c->tracked = 1;
+        c->stick[1] = .5f;
+        c->buttons = PSVR2_BTN_A;
+        return;
+    }
     assert(time == current * 100 && side == samples % 2);
     ++samples;
     assert(polls == (samples + 1) / 2);
@@ -67,6 +74,7 @@ void psvr2_get_controller(int side, uint64_t time, psvr2_controller *c) {
     c->pose = {{side ? .3f : -.3f,1,-.5f},{0,0,0,1}};
     if (current == 6 && side == 1) c->pose.quat[2] = NAN;
     c->buttons = side ? PSVR2_BTN_TRIGGER : PSVR2_BTN_GRIP;
+    if (side) c->aim.quat[1] = 1;
     c->stick[1] = .75f;
 }
 extern "C" void pc_vr_step(int,const char*,int);

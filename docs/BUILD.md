@@ -26,7 +26,10 @@ Run from the root after restoring sources and supplying those inputs. Keep downl
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 unzip -q inputs/PPSA99874.zip -d build-display
-(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric37.log 2>&1
+printf 'project.build.excludeForge=true\nproject.build.excludeNeoforge=true\n' >> VivecraftMod/local.properties
+clang++ -std=c++23 -IGhost-VR/remote/server quest/thread-test.cpp -o build-display/thread-test
+build-display/thread-test
+(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric53.log 2>&1
 bash branding/render.sh
 bash build-display/compile.sh
 bash build-display/test.sh
@@ -34,7 +37,7 @@ bash support/check.sh
 python3 build-display/link.py > build-display/link2.log 2>&1
 python3 build-display/package.py
 python3 build-display/test_cursor.py
-(cd PSVR2-test-37 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-53 && shasum -a 256 -c SHA256SUMS)
 ```
 
 After hardware testing, copy sce_sys/param.json and sce_sys/icon0.png from the approved ZIP to the repository’s sce_sys directory. Update the tag and test folder in store/prepare.py and follow the [catalog checks](../store/README.md).

@@ -185,7 +185,7 @@ index 0000000..d10150e
 +}
 diff --git a/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java
 new file mode 100644
-index 0000000..b8d7b20
+index 0000000..87fab20
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java
 @@ -0,0 +1,41 @@
@@ -205,7 +205,7 @@ index 0000000..b8d7b20
 +            super.init(new VrOptions[]{
 +                VrOptions.PSVR_INVENTORY, VrOptions.PSVR_REACH,
 +                VrOptions.HUD_WRIST_OFFSET, VrOptions.TOUCH_HOTBAR,
-+                VrOptions.PSVR_PITCH, VrOptions.PSVR_DEADZONE,
++                VrOptions.PSVR_DEADZONE,
 +                VrOptions.PSVR_RUMBLE, VrOptions.PSVR_FPS
 +            }, true);
 +            super.addDefaultButtons();
@@ -257,6 +257,19 @@ index d4357d4..cf8813b 100644
  
          // check that the controller is to the right of the offhand slot, and how far it's to the right
          float fact = handToBar.dot(barLine) / barLine.lengthSquared();
+diff --git a/common/src/main/java/org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.java b/common/src/main/java/org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.java
+index d215efd..7cb1f18 100644
+--- a/common/src/main/java/org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.java
++++ b/common/src/main/java/org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.java
+@@ -212,6 +212,8 @@ public class GuiHandler {
+ 
+         Vector2f tex = getTexCoordsForCursor(GUI_POS_ROOM, GUI_ROTATION_ROOM, GUI_SCALE,
+             DH.vrPlayer.vrdata_room_pre.getController(0));
++        if (MC.gui.screen() != null && DH.vr instanceof org.vivecraft.client_vr.provider.psvr2.PSVR2 ps &&
++            org.vivecraft.client_vr.provider.psvr2.PSVR2.quest()) ps.menuPointer(tex);
+         float u = tex.x;
+         float v = tex.y;
+ 
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/openvr_lwjgl/VRInputAction.java b/common/src/main/java/org/vivecraft/client_vr/provider/openvr_lwjgl/VRInputAction.java
 index 312d975..a6e0323 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/provider/openvr_lwjgl/VRInputAction.java
@@ -537,10 +550,10 @@ index 0000000..fd711b7
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 new file mode 100644
-index 0000000..8bdbb72
+index 0000000..d0c77fd
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
-@@ -0,0 +1,540 @@
+@@ -0,0 +1,555 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +import java.lang.Math;
 +
@@ -585,6 +598,13 @@ index 0000000..8bdbb72
 +    private boolean pendingCapture;
 +    public static boolean quest() { return Boolean.getBoolean("mcvr.quest"); }
 +    private int streamRate;
++    private QuestControls touch = new QuestControls();
++
++    public void menuPointer(Vector2f uv) {
++        SenseHand hand = reversed ? left : right;
++        touch.pointer(mc.gui.screen(), uv.x, uv.y, hand.x, hand.y, System.nanoTime());
++        uv.set(touch.u, touch.v);
++    }
 +
 +    // The remote encoder timestamps the TV flip. Submit only after present().
 +    private void submitCapture() {
@@ -775,6 +795,7 @@ index 0000000..8bdbb72
 +            }
 +            return false;
 +        }
++        touch = new QuestControls();
 +        opened = true;
 +        if (quest()) streamRate = call(39, optics);
 +        var device = vk.getVulkanDevice();
@@ -849,6 +870,12 @@ index 0000000..8bdbb72
 +        pendingCapture = false;
 +        slot = call(sense ? 4 : (dh.viewOnly ? 12 : 1), pose);
 +        timings.poll(System.nanoTime() - begin);
++        if (quest() && sense && slot >= 0 && slot < 3 && touch.transform(pose, begin, mc.level == null)) {
++            VRSettings.LOGGER.info("Quest: recentered room");
++            ignorePressesNextFrame = true;
++            dh.swingTracker.disableSwing = 5;
++            if (mc.gui.screen() != null) GuiHandler.onScreenChanged(null, mc.gui.screen(), true);
++        }
 +        updateHands(sense && slot >= 0 && slot < 3);
 +        if (slot < 0) {
 +            stop(slot);
@@ -925,8 +952,9 @@ index 0000000..8bdbb72
 +        controllerTracking[index] = hand.tracked;
 +        if (!hand.tracked) return;
 +        int i = hand.offset;
-+        // Same local pitch correction as Ghost-VR PS5XR's grip and aim defaults.
-+        orientation.set(pose[i+4], pose[i+5], pose[i+6], pose[i+7]).normalize().rotateX((float) java.lang.Math.toRadians(dh.vrSettings.psPitch));
++        // Touch already supplies an OpenXR aim ray.
++        orientation.set(pose[i+4], pose[i+5], pose[i+6], pose[i+7]).normalize();
++        if (!quest()) orientation.rotateX((float) Math.toRadians(dh.vrSettings.psPitch));
 +        controllerPose[index].rotation(orientation).setTranslation(pose[i+1], pose[i+2], pose[i+3]);
 +    }
 +
@@ -1012,12 +1040,12 @@ index 0000000..8bdbb72
 +            button(mc.options.keySwapOffhand, left, world, left.down(dh.vrSettings.psSwapInventory ? SQUARE : TRIANGLE));
 +            button(mc.options.keySprint, move, world, move.down(STICK));
 +            button(MOD.keyTeleport, turn, world, turn.down(STICK));
-+            button(MOD.keyMenuButton, right, active, right.down(MENU) || (gui && right.down(CIRCLE)));
++            button(MOD.keyMenuButton, right, active, right.down(MENU) || ((gui || quest()) && right.down(CIRCLE)));
 +            button(GuiHandler.KEY_LEFT_CLICK, main, gui, main.down(TRIGGER | CROSS));
 +            button(GuiHandler.KEY_RIGHT_CLICK, off, gui, off.down(TRIGGER));
 +            button(GuiHandler.KEY_SHIFT, off, gui, off.down(GRIP));
-+            button(GuiHandler.KEY_SCROLL_UP, turn, gui, turn.y > .7f);
-+            button(GuiHandler.KEY_SCROLL_DOWN, turn, gui, turn.y < -.7f);
++            button(GuiHandler.KEY_SCROLL_UP, turn, gui && (!quest() || turn != main), turn.y > .7f);
++            button(GuiHandler.KEY_SCROLL_DOWN, turn, gui && (!quest() || turn != main), turn.y < -.7f);
 +        }
 +        senseActive = active;
 +        ignorePressesNextFrame = false;
@@ -1079,6 +1107,90 @@ index 0000000..8bdbb72
 +        if (output != null) output.close();
 +        output = null;
 +        super.destroy();
++    }
++}
+diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/QuestControls.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/QuestControls.java
+new file mode 100644
+index 0000000..6df5dad
+--- /dev/null
++++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/QuestControls.java
+@@ -0,0 +1,78 @@
++package org.vivecraft.client_vr.provider.psvr2;
++
++/** Transform only Vivecraft's sampled room. The stream compositor retains the raw capture pose. */
++final class QuestControls {
++    private float c = 1, s, halfC = 1, halfS, tx, tz;
++    private long downAt = -1, pointerAt;
++    private boolean consumed, pending, stick;
++    private Object screen;
++    float u = .5f, v = .5f;
++
++    boolean transform(float[] p, long now, boolean menu) {
++        int buttons = (int)p[15];
++        p[15] = buttons & 255;
++        if ((buttons & 256) != 0) pending = true;
++        if (p[7] == 1 && (buttons & SenseHand.MENU) != 0) {
++            if (downAt == -1) downAt = now;
++            if (!consumed && now - downAt >= 850_000_000L) pending = consumed = true;
++        } else {
++            downAt = -1;
++            consumed = false;
++        }
++        boolean centered = false;
++        if (pending) {
++            // Horizontal projection of the head's local -Z ray.
++            float fx = -2 * (p[3]*p[5] + p[6]*p[4]);
++            float back = 1 - 2 * (p[3]*p[3] + p[4]*p[4]);
++            if (fx*fx + back*back > .01f) {
++                float x = menu ? 0 : c*p[0] + s*p[2] + tx;
++                float z = menu ? 0 : c*p[2] - s*p[0] + tz;
++                double yaw = Math.atan2(fx, back);
++                c = (float)Math.cos(yaw);
++                s = (float)Math.sin(yaw);
++                halfC = (float)Math.cos(yaw / 2);
++                halfS = (float)Math.sin(yaw / 2);
++                tx = x - c*p[0] - s*p[2];
++                tz = z - c*p[2] + s*p[0];
++                pending = false;
++                centered = true;
++                screen = null;
++                stick = false;
++            }
++        }
++        rotate(p, 0);
++        if (p[7] == 1) rotate(p, 8);
++        if (p[18] == 1) rotate(p, 19);
++        return centered;
++    }
++
++    private void rotate(float[] p, int i) {
++        float x = p[i], z = p[i+2];
++        p[i] = c*x + s*z + tx;
++        p[i+2] = c*z - s*x + tz;
++        float a = p[i+3], b = p[i+4], d = p[i+5], w = p[i+6];
++        p[i+3] = halfC*a + halfS*d;
++        p[i+4] = halfC*b + halfS*w;
++        p[i+5] = halfC*d - halfS*a;
++        p[i+6] = halfC*w - halfS*b;
++    }
++
++    void pointer(Object current, float rayX, float rayY, float dx, float dy, long now) {
++        if (screen != current) {
++            screen = current;
++            u = v = .5f;
++            stick = false;
++            pointerAt = now;
++        }
++        float dt = Math.clamp((now - pointerAt) * 1e-9f, 0f, .05f);
++        pointerAt = now;
++        if (dx*dx + dy*dy > .001f) stick = true;
++        if (stick) {
++            u = Math.clamp(u + dx*dt*.65f, .001f, .999f);
++            v = Math.clamp(v - dy*dt, .001f, .999f);
++        } else if (rayX >= 0 && rayX <= 1 && rayY >= 0 && rayY <= 1) {
++            u = rayX;
++            v = rayY;
++        }
 +    }
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/SenseCursor.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/SenseCursor.java
@@ -2412,6 +2524,50 @@ index 0000000..8027cf1
 +        stats.reset();
 +        assert stats.frame(false,t,0,0,0,0)==null;
 +        System.out.println("PASS timing boundaries, percentiles, mode changes and mirror counts");
++    }
++}
+diff --git a/tests/psvr2/QuestControlsTest.java b/tests/psvr2/QuestControlsTest.java
+new file mode 100644
+index 0000000..c4735a1
+--- /dev/null
++++ b/tests/psvr2/QuestControlsTest.java
+@@ -0,0 +1,38 @@
++package org.vivecraft.client_vr.provider.psvr2;
++
++public class QuestControlsTest {
++    private static float[] sample(int buttons) {
++        float[] p = new float[29];
++        p[0] = 2; p[1] = 1.6f; p[2] = 3;
++        p[4] = p[6] = (float)Math.sqrt(.5);
++        p[7] = p[18] = 1;
++        p[8] = p[19] = 1.5f;
++        p[10] = 3.3f; p[21] = 2.7f;
++        p[12] = p[14] = p[23] = p[25] = p[4];
++        p[15] = buttons;
++        return p;
++    }
++    static boolean near(float a, float b) { return Math.abs(a-b) < .0001f; }
++    public static void main(String[] args) {
++        QuestControls q = new QuestControls();
++        float[] p = sample(64);
++        assert !q.transform(sample(64), 0, true);
++        assert q.transform(p, 900000000, true);
++        assert near(p[0],0) && near(p[2],0) && near(p[1],1.6f);
++        assert near(p[4],0) && near(p[6],1) && near(p[25],1);
++        assert near(p[8],-.3f) && near(p[19],.3f) && near(p[21],-.5f);
++        assert !q.transform(sample(64), 1900000000L, true);
++        p = sample(258);
++        assert new QuestControls().transform(p, 0, false);
++        assert p[15]==2 && near(p[0],2) && near(p[2],3);
++        q.pointer(q, -1,-1,0,0,0);
++        assert q.u==.5f && q.v==.5f;
++        q.pointer(q, .2f,.3f,0,0,1);
++        assert q.u==.2f && q.v==.3f;
++        q.pointer(q,-1,-1,1,1,50000001);
++        assert q.u>.2f && q.v<.3f;
++        q.pointer(p,.7f,.9f,0,0,60000001);
++        assert q.u==.7f && q.v==.9f;
++        System.out.println("PASS Quest room transform, held Menu, system recenter, ray and stick fallback");
 +    }
 +}
 diff --git a/tests/psvr2/SenseHandTest.java b/tests/psvr2/SenseHandTest.java

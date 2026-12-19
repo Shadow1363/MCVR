@@ -266,7 +266,17 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
     int result;
     if (op == 8) {
         if (session.active) return -1;
-        result = pads.sample(data,psvr2_now_us());
+        if (wireless()) {
+            psvr2_controller touch{};
+            psvr2_get_controller(1, 0, &touch);
+            result = touch.connected && touch.tracked ? 2 : 0;
+            if (result && std::isfinite(touch.stick[0]) && std::isfinite(touch.stick[1])) {
+                data[0] = touch.stick[0];
+                data[1] = -touch.stick[1];
+                data[2] = ((touch.buttons & (PSVR2_BTN_TRIGGER | PSVR2_BTN_A)) ? 1 : 0)
+                    | ((touch.buttons & PSVR2_BTN_B) ? 2 : 0);
+            }
+        } else result = pads.sample(data,psvr2_now_us());
     } else if (op == 9) {
         env->GetFloatArrayRegion(values,0,3,data);
         if (!(data[1]>=0 && data[1]<=1 && data[2]>=0 && data[2]<=1) && data[0]!=0) return -8;

@@ -474,8 +474,38 @@ index 35e5475..f87a6f5 100644
  int psvr2_gaze(psvr2_pose *out);
  
  /* Hand tracking (PS VR2 cameras through libSceVrHand). 26 joints per hand in
+diff --git a/remote/backend/frame_encoder_helper.cpp b/remote/backend/frame_encoder_helper.cpp
+index cabaf45..eb2e650 100644
+--- a/remote/backend/frame_encoder_helper.cpp
++++ b/remote/backend/frame_encoder_helper.cpp
+@@ -44,6 +44,7 @@
+ #include <mutex>
+ #include <string>
+ #include <thread>
++#include "gv_thread.h"
+ #include <vector>
+ 
+ #if !defined(GV_WIVRN_PS5)
+@@ -205,7 +206,7 @@ class helper_encoder : public frame_encoder
+ 	std::mutex wake_m;
+ 	std::condition_variable wake;
+ 	uint32_t cap_w = 0, cap_h = 0; // the capture's size from READY (0: a helper before 0.9.18)
+-	std::jthread th;
++	small_jthread th;
+ 	std::string err;
+ 	// the helper's clock against ours: the smallest (receive - send) seen; localhost
+ 	// takes microseconds, so that is the clocks' difference (none on the console)
+@@ -511,7 +512,7 @@ public:
+ 		// the simulated TV shows only what PS5XR's TV swapchain presents, as the console's does
+ 		ps5xr_tv_sim_display(gv_avcap_sim_flip);
+ #endif
+-		th = std::jthread([this] { main_loop(); });
++		th = small_jthread([this](std::stop_token) { main_loop(); });
+ 	}
+ 	~helper_encoder() override { stop(); }
+ 	bool ok() const { return true; }
 diff --git a/remote/backend/psvr2_remote.cpp b/remote/backend/psvr2_remote.cpp
-index ffcae82..0e22b12 100644
+index ffcae82..c24f371 100644
 --- a/remote/backend/psvr2_remote.cpp
 +++ b/remote/backend/psvr2_remote.cpp
 @@ -99,6 +99,12 @@ extern "C" __attribute__((weak)) int gv_runtime_pin(char *, size_t)
@@ -491,7 +521,7 @@ index ffcae82..0e22b12 100644
  using namespace gv::wivrn_remote;
  namespace wv = ::wivrn;
  using namespace std::chrono_literals;
-@@ -194,6 +200,16 @@ config config_load()
+@@ -194,10 +200,20 @@ config config_load()
  		c.show_delay = XrDuration(std::atoll(v)) * 1000;
  	if (const char * v = getenv("GV_REMOTE_TV_HZ"); v && std::atof(v) > 1.0)
  		c.tv_period = XrDuration(1e9 / std::atof(v));
@@ -508,7 +538,49 @@ index ffcae82..0e22b12 100644
  	return c;
  }
  
-@@ -889,6 +905,7 @@ void accept_loop(std::stop_token st)
+-// One connected headset. Destroyed sender first, then the session, then the connection.
++// Stop feedback callbacks before freeing the sender. Keep its session clock alive until joined.
+ struct link
+ {
+ 	std::stop_source stop;
+@@ -214,9 +230,9 @@ struct link
+ 
+ 	~link()
+ 	{
+-		vs.reset();
+ 		if (sess)
+ 			sess->stop();
++		vs.reset();
+ 		sess.reset();
+ 		if (cnx)
+ 			cnx->shutdown();
+@@ -230,7 +246,7 @@ struct backend
+ 	std::condition_variable_any cv;
+ 	std::shared_ptr<link> cur;
+ 	std::unique_ptr<key_store> keys;
+-	std::jthread acceptor;
++	small_jthread acceptor;
+ 	std::string cookie;
+ 
+ 	// pairing and the app's status file (remote_settings.h)
+@@ -249,7 +265,7 @@ struct backend
+ 	std::mutex enc_m;
+ 	bool headset_on = false;
+ 	std::atomic<bool> output_on{false}; // between psvr2_output_start and _stop (eye_w/eye_h are its size)
+-	std::jthread encoder;
++	small_jthread encoder;
+ 	struct job
+ 	{
+ 		int buf = -1;
+@@ -882,6 +898,7 @@ void accept_loop(std::stop_token st)
+ 		catch (std::exception & e)
+ 		{
+ 			XRLOG("remote: headset at %s: %s", who, e.what());
++			QUEST_NOTE("connect.error", 1);
+ 			b.status.str("last_error", e.what());
+ 			b.status.write();
+ 			continue;
+@@ -889,6 +906,7 @@ void accept_loop(std::stop_token st)
  		{
  			std::lock_guard lock(b.m);
  			b.cur = l;
@@ -516,7 +588,7 @@ index ffcae82..0e22b12 100644
  		}
  		b.cv.notify_all();
  		{
-@@ -949,6 +966,7 @@ void accept_loop(std::stop_token st)
+@@ -949,6 +967,7 @@ void accept_loop(std::stop_token st)
  			std::lock_guard lock(b.m);
  			if (b.cur == l)
  				b.cur.reset();
@@ -524,7 +596,16 @@ index ffcae82..0e22b12 100644
  		}
  		{
  			std::lock_guard lock(b.enc_m);
-@@ -1090,6 +1108,11 @@ void encode_loop(std::stop_token st)
+@@ -1012,7 +1031,7 @@ void start()
+ 	char cookie[17];
+ 	std::snprintf(cookie, sizeof cookie, "%08x%08x", rd(), rd());
+ 	b.cookie = cookie;
+-	b.acceptor = std::jthread(accept_loop);
++	b.acceptor = small_jthread(accept_loop);
+ }
+ 
+ void encode_loop(std::stop_token st)
+@@ -1090,6 +1109,11 @@ void encode_loop(std::stop_token st)
  		{
  			since_latency = 0;
  			auto s = l->vs->stats(0);
@@ -536,7 +617,7 @@ index ffcae82..0e22b12 100644
  			if (s.decoded > 30 && s.to_display_ms > 0)
  				b.latency_ns = std::clamp<int64_t>(int64_t(s.to_display_ms * 1e6), 10'000'000, 150'000'000);
  		}
-@@ -1181,7 +1204,7 @@ void on_access_unit_stream(uint8_t stream, frame_encoder::access_unit && au)
+@@ -1181,7 +1205,7 @@ void on_access_unit_stream(uint8_t stream, frame_encoder::access_unit && au)
  		if (!l->vs->admit(0, index, au.idr))
  			return;
  	}
@@ -545,7 +626,7 @@ index ffcae82..0e22b12 100644
  	l->vs->push(encoded_frame{
  	        .stream = stream,
  	        .index = index,
-@@ -1201,6 +1224,18 @@ XrFovf fov_of(const float t[4])
+@@ -1201,6 +1225,18 @@ XrFovf fov_of(const float t[4])
  
  extern "C" {
  
@@ -564,7 +645,16 @@ index ffcae82..0e22b12 100644
  uint64_t psvr2_now_us(void)
  {
  	return uint64_t(now_ns() / 1000);
-@@ -1671,7 +1706,8 @@ void psvr2_haptic(int side, float amplitude, float seconds)
+@@ -1342,7 +1378,7 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void * const * buffers, i
+ 	}
+ 	b.output_on = true;
+ 	b.enc_right = std::move(enc_right);
+-	b.encoder = std::jthread(encode_loop);
++	b.encoder = small_jthread(encode_loop);
+ 	XRLOG("remote: output %ux%u per eye, %s %ux%u at %.0f fps, %u Mbps, %s", eye_w, eye_h, o.hevc ? "HEVC" : "H.264", o.width, o.height,
+ 	      o.fps, o.bitrate_bps / 1'000'000, b.enc->exact_keys() ? "encoded per frame" : "captured (frames paired by time)");
+ 	return 0;
+@@ -1671,7 +1707,8 @@ void psvr2_haptic(int side, float amplitude, float seconds)
  	}
  }
  
@@ -574,7 +664,7 @@ index ffcae82..0e22b12 100644
  
  int ps5xr_remote_audio(const int16_t * pcm, uint32_t frames, uint32_t channels, uint32_t rate)
  {
-@@ -1726,9 +1762,11 @@ int ps5xr_remote_audio(const int16_t * pcm, uint32_t frames, uint32_t channels,
+@@ -1726,9 +1763,11 @@ int ps5xr_remote_audio(const int16_t * pcm, uint32_t frames, uint32_t channels,
  		XRLOG("remote: audio: %s", e.what());
  	}
  	q.erase(q.begin(), q.begin() + at);
@@ -587,3 +677,261 @@ index ffcae82..0e22b12 100644
  void psvr2_set_weapon_triggers(int) {}
  void psvr2_inject(int, int, const psvr2_pose *, int, const psvr2_controller *, uint64_t) {}
  
+@@ -1737,7 +1776,10 @@ int psvr2_gaze(psvr2_pose *) { return 0; } /* the remote backend is the PC side:
+ int psvr2_hands_supported(void) { return 0; } /* the remote backend has no cameras */
+ void psvr2_hands_enable(int) {}
+ int psvr2_hand_joints(int, uint64_t, psvr2_hand *) { return 0; }
+-int psvr2_take_recenter(void) { return 0; }
++int psvr2_take_recenter(void) {
++	auto l = B().get();
++	return l && l->sess->take_recenter();
++}
+ void psvr2_take_pace(float out[4]) { std::memset(out, 0, 16); }
+ void psvr2_set_mirror(int) {}
+ void psvr2_set_dualsense(int) {}
+diff --git a/remote/server/gv_session.cpp b/remote/server/gv_session.cpp
+index 36340cf..66456ee 100644
+--- a/remote/server/gv_session.cpp
++++ b/remote/server/gv_session.cpp
+@@ -27,8 +27,8 @@ session::session(wv::wivrn_connection & cnx, XrDuration frame_duration) :
+ 	for (auto id: {device_id::LEFT_GRIP, device_id::LEFT_AIM, device_id::LEFT_PALM, device_id::RIGHT_GRIP, device_id::RIGHT_AIM,
+ 	               device_id::RIGHT_PALM, device_id::EYE_GAZE})
+ 		poses.emplace(id, std::make_unique<wv::pose_list>(id));
+-	network = std::jthread([this](std::stop_token s) { run_network(s); });
+-	worker = std::jthread([this](std::stop_token s) { run_worker(s); });
++	network = small_jthread([this](std::stop_token s) { run_network(s); });
++	worker = small_jthread([this](std::stop_token s) { run_worker(s); });
+ }
+ 
+ session::~session()
+@@ -156,7 +156,7 @@ session::stats session::get_stats()
+ 
+ void session::operator()(wv::from_headset::tracking && tracking)
+ {
+-	// wivrn_session::operator()(from_headset::tracking &&)
++	if (tracking.state_flags & wv::from_headset::tracking::recentered) center.store(true);
+ 	auto offset = offset_est.get_offset();
+ 	if (offset)
+ 	{
+diff --git a/remote/server/gv_session.h b/remote/server/gv_session.h
+index 7302079..d4dfd4d 100644
+--- a/remote/server/gv_session.h
++++ b/remote/server/gv_session.h
+@@ -22,6 +22,7 @@
+ #include "driver/tracking_control.h"
+ #include "driver/view_list.h"
+ #include "driver/wivrn_connection.h"
++#include "gv_thread.h"
+ 
+ #include <atomic>
+ #include <functional>
+@@ -56,6 +57,7 @@ public:
+ 	session(const session &) = delete;
+ 	session & operator=(const session &) = delete;
+ 
++	bool take_recenter() { return center.exchange(false); }
+ 	bool connected() const { return running && cnx.is_active(); }
+ 	// The headset has an eye tracker it will share (headset_info eye_gaze): ask for its gaze
+ 	// with every head request, as the stock server does for its foveation.
+@@ -115,9 +117,10 @@ private:
+ 	std::function<void(const ::wivrn::from_headset::tracking &)> tracking_cb;
+ 	std::string last_error;
+ 
++	std::atomic<bool> center{false};
+ 	std::atomic<bool> running = true;
+-	std::jthread network;
+-	std::jthread worker;
++	small_jthread network;
++	small_jthread worker;
+ 
+ 	void run_network(std::stop_token stop);
+ 	void run_worker(std::stop_token stop);
+diff --git a/remote/server/gv_thread.h b/remote/server/gv_thread.h
+new file mode 100644
+index 0000000..dd37e04
+--- /dev/null
++++ b/remote/server/gv_thread.h
+@@ -0,0 +1,149 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// Copyright (C) 2026 theghostonline
++//
++// Adapted from the tester’s thread-stack patch. Requests a 256 KiB stack and
++// falls back to the default stack if that fails. On this console plain
++// pthread_create with the default stack can fail with EAGAIN
++// ("thread constructor failed: Resource temporarily unavailable") while the
++// Java runtime's direct-stack fallback keeps working; the Ghost VR C++ threads
++// had no such fallback.
++#pragma once
++
++#include <cstddef>
++#include <cerrno>
++#include <cstdlib>
++#ifdef MCVR_QUEST
++extern "C" void pc_vr_note(const char *,int);
++#endif
++#include <memory>
++#include <pthread.h>
++#include <stop_token>
++#include <system_error>
++#include <type_traits>
++#include <utility>
++
++namespace gv::wivrn_remote
++{
++class small_jthread
++{
++public:
++	// Enough for the network, sender, worker, acceptor and encoder loops.
++	static constexpr std::size_t stack_size = 256 * 1024;
++
++	small_jthread() noexcept = default;
++	template <typename F>
++		requires(!std::is_same_v<std::decay_t<F>, small_jthread>)
++	explicit small_jthread(F && f)
++	{
++		start(std::forward<F>(f));
++	}
++	~small_jthread()
++	{
++		if (joinable())
++		{
++			request_stop();
++			join();
++		}
++	}
++	small_jthread(const small_jthread &) = delete;
++	small_jthread & operator=(const small_jthread &) = delete;
++	small_jthread(small_jthread && other) noexcept :
++	        stop(std::move(other.stop)), thread(other.thread), joinable_(other.joinable_), storage(std::exchange(other.storage, nullptr))
++	{
++		other.thread = {};
++		other.joinable_ = false;
++	}
++	small_jthread & operator=(small_jthread && other) noexcept
++	{
++		if (this != &other)
++		{
++			if (joinable())
++			{
++				request_stop();
++				join();
++			}
++			stop = std::move(other.stop);
++			thread = other.thread;
++			joinable_ = other.joinable_;
++			storage = std::exchange(other.storage, nullptr);
++			other.thread = {};
++			other.joinable_ = false;
++		}
++		return *this;
++	}
++
++	bool joinable() const noexcept { return joinable_; }
++	void join()
++	{
++		if (joinable_)
++		{
++			if (pthread_join(thread, nullptr) != 0) std::terminate();
++			std::free(std::exchange(storage, nullptr));
++			joinable_ = false;
++		}
++	}
++	void request_stop() { stop.request_stop(); }
++	std::stop_token get_stop_token() const noexcept { return stop.get_token(); }
++
++private:
++	struct task_base
++	{
++		std::stop_token token;
++		virtual ~task_base() = default;
++		virtual void run() = 0;
++	};
++	template <typename F>
++	struct task final : task_base
++	{
++		F fn;
++		explicit task(F fn) : fn(std::move(fn)) {}
++		void run() override { fn(token); }
++	};
++
++	static void * trampoline(void * p)
++	{
++		std::unique_ptr<task_base> t(static_cast<task_base *>(p));
++		t->run();
++		return nullptr;
++	}
++
++	template <typename F>
++	void start(F && f)
++	{
++		auto * t = new task<std::decay_t<F>>(std::forward<F>(f));
++		t->token = stop.get_token();
++		int rc = -1;
++		pthread_attr_t attr;
++		if (pthread_attr_init(&attr) == 0)
++		{
++			rc = pthread_attr_setstacksize(&attr, stack_size);
++			if (rc == 0)
++				rc = pthread_create(&thread, &attr, &small_jthread::trampoline, t);
++#ifdef MCVR_QUEST
++			// The console can run out of default thread stacks even with Java heap free.
++			// A successful fallback belongs to this joinable worker until pthread_join.
++			if (rc == EAGAIN && !posix_memalign(&storage, 16384, stack_size)) {
++				rc = pthread_attr_setstack(&attr, storage, stack_size);
++				if (!rc) rc = pthread_create(&thread, &attr, &small_jthread::trampoline, t);
++				pc_vr_note("quest.worker.stack", rc);
++				if (rc) std::free(std::exchange(storage, nullptr));
++			}
++#endif
++			pthread_attr_destroy(&attr);
++		}
++		if (rc != 0) // the default stack is the last try (what std::jthread does)
++			rc = pthread_create(&thread, nullptr, &small_jthread::trampoline, t);
++		if (rc != 0)
++		{
++			delete t;
++			throw std::system_error(rc, std::generic_category(), "thread constructor failed");
++		}
++		joinable_ = true;
++	}
++
++	std::stop_source stop;
++	pthread_t thread{};
++	bool joinable_ = false;
++	void *storage = nullptr;
++};
++} // namespace gv::wivrn_remote
+diff --git a/remote/server/gv_video.cpp b/remote/server/gv_video.cpp
+index 44b24ab..fe4d697 100644
+--- a/remote/server/gv_video.cpp
++++ b/remote/server/gv_video.cpp
+@@ -25,7 +25,7 @@ video_sender::video_sender(wv::wivrn_connection & cnx, std::function<wv::clock_o
+ {
+ 	for (auto & h: idr)
+ 		h = std::make_unique<wv::default_idr_handler>();
+-	thread = std::jthread([this](std::stop_token s) { run(s); });
++	thread = small_jthread([this](std::stop_token s) { run(s); });
+ }
+ 
+ video_sender::~video_sender()
+diff --git a/remote/server/gv_video.h b/remote/server/gv_video.h
+index 91d5cb3..e0696ea 100644
+--- a/remote/server/gv_video.h
++++ b/remote/server/gv_video.h
+@@ -23,6 +23,7 @@
+ #include "driver/wivrn_connection.h"
+ #include "encoder/idr_handler.h"
+ #include "wivrn_packets.h"
++#include "gv_thread.h"
+ 
+ #include <array>
+ #include <atomic>
+@@ -155,7 +156,7 @@ private:
+ 	};
+ 	std::array<std::array<sent_info, 512>, max_streams> sent{};
+ 	std::array<std::ofstream, max_streams> dumps;
+-	std::jthread thread;
++	small_jthread thread;
+ 
+ 	void run(std::stop_token stop);
+ 	void send(const encoded_frame & f);

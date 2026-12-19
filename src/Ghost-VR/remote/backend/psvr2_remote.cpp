@@ -213,7 +213,7 @@ config config_load()
 	return c;
 }
 
-// One connected headset. Destroyed sender first, then the session, then the connection.
+// Stop feedback callbacks before freeing the sender. Keep its session clock alive until joined.
 struct link
 {
 	std::stop_source stop;
@@ -230,9 +230,9 @@ struct link
 
 	~link()
 	{
-		vs.reset();
 		if (sess)
 			sess->stop();
+		vs.reset();
 		sess.reset();
 		if (cnx)
 			cnx->shutdown();
@@ -246,7 +246,7 @@ struct backend
 	std::condition_variable_any cv;
 	std::shared_ptr<link> cur;
 	std::unique_ptr<key_store> keys;
-	std::jthread acceptor;
+	small_jthread acceptor;
 	std::string cookie;
 
 	// pairing and the app's status file (remote_settings.h)
@@ -265,7 +265,7 @@ struct backend
 	std::mutex enc_m;
 	bool headset_on = false;
 	std::atomic<bool> output_on{false}; // between psvr2_output_start and _stop (eye_w/eye_h are its size)
-	std::jthread encoder;
+	small_jthread encoder;
 	struct job
 	{
 		int buf = -1;
@@ -898,6 +898,7 @@ void accept_loop(std::stop_token st)
 		catch (std::exception & e)
 		{
 			XRLOG("remote: headset at %s: %s", who, e.what());
+			QUEST_NOTE("connect.error", 1);
 			b.status.str("last_error", e.what());
 			b.status.write();
 			continue;
@@ -1030,7 +1031,7 @@ void start()
 	char cookie[17];
 	std::snprintf(cookie, sizeof cookie, "%08x%08x", rd(), rd());
 	b.cookie = cookie;
-	b.acceptor = std::jthread(accept_loop);
+	b.acceptor = small_jthread(accept_loop);
 }
 
 void encode_loop(std::stop_token st)
@@ -1377,7 +1378,7 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void * const * buffers, i
 	}
 	b.output_on = true;
 	b.enc_right = std::move(enc_right);
-	b.encoder = std::jthread(encode_loop);
+	b.encoder = small_jthread(encode_loop);
 	XRLOG("remote: output %ux%u per eye, %s %ux%u at %.0f fps, %u Mbps, %s", eye_w, eye_h, o.hevc ? "HEVC" : "H.264", o.width, o.height,
 	      o.fps, o.bitrate_bps / 1'000'000, b.enc->exact_keys() ? "encoded per frame" : "captured (frames paired by time)");
 	return 0;
@@ -1775,7 +1776,10 @@ int psvr2_gaze(psvr2_pose *) { return 0; } /* the remote backend is the PC side:
 int psvr2_hands_supported(void) { return 0; } /* the remote backend has no cameras */
 void psvr2_hands_enable(int) {}
 int psvr2_hand_joints(int, uint64_t, psvr2_hand *) { return 0; }
-int psvr2_take_recenter(void) { return 0; }
+int psvr2_take_recenter(void) {
+	auto l = B().get();
+	return l && l->sess->take_recenter();
+}
 void psvr2_take_pace(float out[4]) { std::memset(out, 0, 16); }
 void psvr2_set_mirror(int) {}
 void psvr2_set_dualsense(int) {}

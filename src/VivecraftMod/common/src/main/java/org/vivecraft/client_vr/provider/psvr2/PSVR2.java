@@ -42,6 +42,13 @@ public final class PSVR2 extends NullVR {
     private boolean pendingCapture;
     public static boolean quest() { return Boolean.getBoolean("mcvr.quest"); }
     private int streamRate;
+    private QuestControls touch = new QuestControls();
+
+    public void menuPointer(Vector2f uv) {
+        SenseHand hand = reversed ? left : right;
+        touch.pointer(mc.gui.screen(), uv.x, uv.y, hand.x, hand.y, System.nanoTime());
+        uv.set(touch.u, touch.v);
+    }
 
     // The remote encoder timestamps the TV flip. Submit only after present().
     private void submitCapture() {
@@ -232,6 +239,7 @@ public final class PSVR2 extends NullVR {
             }
             return false;
         }
+        touch = new QuestControls();
         opened = true;
         if (quest()) streamRate = call(39, optics);
         var device = vk.getVulkanDevice();
@@ -306,6 +314,12 @@ public final class PSVR2 extends NullVR {
         pendingCapture = false;
         slot = call(sense ? 4 : (dh.viewOnly ? 12 : 1), pose);
         timings.poll(System.nanoTime() - begin);
+        if (quest() && sense && slot >= 0 && slot < 3 && touch.transform(pose, begin, mc.level == null)) {
+            VRSettings.LOGGER.info("Quest: recentered room");
+            ignorePressesNextFrame = true;
+            dh.swingTracker.disableSwing = 5;
+            if (mc.gui.screen() != null) GuiHandler.onScreenChanged(null, mc.gui.screen(), true);
+        }
         updateHands(sense && slot >= 0 && slot < 3);
         if (slot < 0) {
             stop(slot);
@@ -382,8 +396,9 @@ public final class PSVR2 extends NullVR {
         controllerTracking[index] = hand.tracked;
         if (!hand.tracked) return;
         int i = hand.offset;
-        // Same local pitch correction as Ghost-VR PS5XR's grip and aim defaults.
-        orientation.set(pose[i+4], pose[i+5], pose[i+6], pose[i+7]).normalize().rotateX((float) java.lang.Math.toRadians(dh.vrSettings.psPitch));
+        // Touch already supplies an OpenXR aim ray.
+        orientation.set(pose[i+4], pose[i+5], pose[i+6], pose[i+7]).normalize();
+        if (!quest()) orientation.rotateX((float) Math.toRadians(dh.vrSettings.psPitch));
         controllerPose[index].rotation(orientation).setTranslation(pose[i+1], pose[i+2], pose[i+3]);
     }
 
@@ -469,12 +484,12 @@ public final class PSVR2 extends NullVR {
             button(mc.options.keySwapOffhand, left, world, left.down(dh.vrSettings.psSwapInventory ? SQUARE : TRIANGLE));
             button(mc.options.keySprint, move, world, move.down(STICK));
             button(MOD.keyTeleport, turn, world, turn.down(STICK));
-            button(MOD.keyMenuButton, right, active, right.down(MENU) || (gui && right.down(CIRCLE)));
+            button(MOD.keyMenuButton, right, active, right.down(MENU) || ((gui || quest()) && right.down(CIRCLE)));
             button(GuiHandler.KEY_LEFT_CLICK, main, gui, main.down(TRIGGER | CROSS));
             button(GuiHandler.KEY_RIGHT_CLICK, off, gui, off.down(TRIGGER));
             button(GuiHandler.KEY_SHIFT, off, gui, off.down(GRIP));
-            button(GuiHandler.KEY_SCROLL_UP, turn, gui, turn.y > .7f);
-            button(GuiHandler.KEY_SCROLL_DOWN, turn, gui, turn.y < -.7f);
+            button(GuiHandler.KEY_SCROLL_UP, turn, gui && (!quest() || turn != main), turn.y > .7f);
+            button(GuiHandler.KEY_SCROLL_DOWN, turn, gui && (!quest() || turn != main), turn.y < -.7f);
         }
         senseActive = active;
         ignorePressesNextFrame = false;

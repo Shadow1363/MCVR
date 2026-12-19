@@ -2518,10 +2518,10 @@ index be39582..5841079 100644
  }
 diff --git a/client/psvr2/bridge.hpp b/client/psvr2/bridge.hpp
 new file mode 100644
-index 0000000..05a225e
+index 0000000..41dbb07
 --- /dev/null
 +++ b/client/psvr2/bridge.hpp
-@@ -0,0 +1,327 @@
+@@ -0,0 +1,337 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <jni.h>
@@ -2790,7 +2790,17 @@ index 0000000..05a225e
 +    int result;
 +    if (op == 8) {
 +        if (session.active) return -1;
-+        result = pads.sample(data,psvr2_now_us());
++        if (wireless()) {
++            psvr2_controller touch{};
++            psvr2_get_controller(1, 0, &touch);
++            result = touch.connected && touch.tracked ? 2 : 0;
++            if (result && std::isfinite(touch.stick[0]) && std::isfinite(touch.stick[1])) {
++                data[0] = touch.stick[0];
++                data[1] = -touch.stick[1];
++                data[2] = ((touch.buttons & (PSVR2_BTN_TRIGGER | PSVR2_BTN_A)) ? 1 : 0)
++                    | ((touch.buttons & PSVR2_BTN_B) ? 2 : 0);
++            }
++        } else result = pads.sample(data,psvr2_now_us());
 +    } else if (op == 9) {
 +        env->GetFloatArrayRegion(values,0,3,data);
 +        if (!(data[1]>=0 && data[1]<=1 && data[2]>=0 && data[2]<=1) && data[0]!=0) return -8;
@@ -3190,7 +3200,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..e8e7a23
+index 0000000..5dbadab
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -3223,7 +3233,7 @@ index 0000000..e8e7a23
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T37 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T53 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -3239,7 +3249,7 @@ index 0000000..e8e7a23
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T37 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T53 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -3375,10 +3385,10 @@ index 0000000..0da6db1
 +}
 diff --git a/client/psvr2/session.hpp b/client/psvr2/session.hpp
 new file mode 100644
-index 0000000..27e7428
+index 0000000..0bece2e
 --- /dev/null
 +++ b/client/psvr2/session.hpp
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,186 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <cmath>
@@ -3422,7 +3432,11 @@ index 0000000..27e7428
 +    for (float x : c.stick) if (!std::isfinite(x) || std::abs(x) > 1.01f) return;
 +    out[0] = 1;
 +    for (int i = 0; i < 3; ++i) out[1+i] = c.pose.pos[i];
-+    for (int i = 0; i < 4; ++i) out[4+i] = c.pose.quat[i];
++    // Touch reports a separate OpenXR pointing ray. Fall back to grip for missing aim.
++    float aimNorm = 0;
++    if (wireless()) for (float q : c.aim.quat) aimNorm += q*q;
++    const float *rotation = aimNorm > .99f && aimNorm < 1.01f ? c.aim.quat : c.pose.quat;
++    for (int i = 0; i < 4; ++i) out[4+i] = rotation[i];
 +    out[8] = static_cast<float>(c.buttons & 255);
 +    out[9] = c.stick[0];
 +    out[10] = c.stick[1];
@@ -3544,6 +3558,10 @@ index 0000000..27e7428
 +            psvr2_poll();
 +            for (int side = 0; side < 2; ++side)
 +                read_hand(side, display, data + 7 + side * hand_size);
++#ifdef MCVR_QUEST
++            // Bit 8 above the left button mask is consumed before SenseHand sees it.
++            if (wireless() && psvr2_take_recenter()) data[15] += 256;
++#endif
 +        }
 +        return slot;
 +    }
@@ -3921,10 +3939,10 @@ index 0000000..910efd7
 +}
 diff --git a/tests/psvr2/ClientStartup25.java b/tests/psvr2/ClientStartup25.java
 new file mode 100644
-index 0000000..f394425
+index 0000000..f9e5954
 --- /dev/null
 +++ b/tests/psvr2/ClientStartup25.java
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,150 @@
 +import java.nio.ByteBuffer;
 +
 +public class ClientStartup25 {
@@ -4062,12 +4080,14 @@ index 0000000..f394425
 +            assert call(3)==0;
 +        }
 +        assert call(38)==0;
++        assert call(8)==2 && data[1]==-.5f && data[2]==1;
 +        assert psvr2(24,data,a,b,c)==-11;
 +        assert psvr2(0,data,a,b,c)==0;
 +        assert call(39)==60;
 +        assert call(38)==-1;
 +        assert call(4)==0;
 +        assert data[7]==1 && data[18]==1;
++        assert data[14]==1 && data[15]==258 && data[23]==1 && data[25]==0;
 +        assert call(35)==-11;
 +        assert call(3)==0;
 +        System.out.println("PS VR2 and Quest routing mock JNI tests passed");
@@ -4493,10 +4513,10 @@ index 0000000..afd8dcc
 +}
 diff --git a/tests/psvr2/mock.cpp b/tests/psvr2/mock.cpp
 new file mode 100644
-index 0000000..7eb77bf
+index 0000000..32e3dc0
 --- /dev/null
 +++ b/tests/psvr2/mock.cpp
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,184 @@
 +#define MCVR_LSFG 1
 +#define MCVR_QUEST 1
 +static bool remote;
@@ -4555,8 +4575,15 @@ index 0000000..7eb77bf
 +    else { assert(strength == 0 && seconds == 0); }
 +}
 +void psvr2_set_dualsense(int use) { assert(use == 0); }
++int psvr2_take_recenter(){return remote;}
 +void psvr2_poll() { ++polls; }
 +void psvr2_get_controller(int side, uint64_t time, psvr2_controller *c) {
++    if (remote && time == 0) {
++        c->connected = c->tracked = 1;
++        c->stick[1] = .5f;
++        c->buttons = PSVR2_BTN_A;
++        return;
++    }
 +    assert(time == current * 100 && side == samples % 2);
 +    ++samples;
 +    assert(polls == (samples + 1) / 2);
@@ -4566,6 +4593,7 @@ index 0000000..7eb77bf
 +    c->pose = {{side ? .3f : -.3f,1,-.5f},{0,0,0,1}};
 +    if (current == 6 && side == 1) c->pose.quat[2] = NAN;
 +    c->buttons = side ? PSVR2_BTN_TRIGGER : PSVR2_BTN_GRIP;
++    if (side) c->aim.quat[1] = 1;
 +    c->stick[1] = .75f;
 +}
 +extern "C" void pc_vr_step(int,const char*,int);
@@ -4675,7 +4703,7 @@ index 0000000..7eb77bf
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..96354d0
+index 0000000..9eb0c0b
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,41 @@
@@ -4700,13 +4728,13 @@ index 0000000..96354d0
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T37 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T53 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T37 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T53 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

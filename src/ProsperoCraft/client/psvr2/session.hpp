@@ -41,7 +41,11 @@ inline void read_hand(int side, uint64_t display, float *out) {
     for (float x : c.stick) if (!std::isfinite(x) || std::abs(x) > 1.01f) return;
     out[0] = 1;
     for (int i = 0; i < 3; ++i) out[1+i] = c.pose.pos[i];
-    for (int i = 0; i < 4; ++i) out[4+i] = c.pose.quat[i];
+    // Touch reports a separate OpenXR pointing ray. Fall back to grip for missing aim.
+    float aimNorm = 0;
+    if (wireless()) for (float q : c.aim.quat) aimNorm += q*q;
+    const float *rotation = aimNorm > .99f && aimNorm < 1.01f ? c.aim.quat : c.pose.quat;
+    for (int i = 0; i < 4; ++i) out[4+i] = rotation[i];
     out[8] = static_cast<float>(c.buttons & 255);
     out[9] = c.stick[0];
     out[10] = c.stick[1];
@@ -163,6 +167,10 @@ struct Session {
             psvr2_poll();
             for (int side = 0; side < 2; ++side)
                 read_hand(side, display, data + 7 + side * hand_size);
+#ifdef MCVR_QUEST
+            // Bit 8 above the left button mask is consumed before SenseHand sees it.
+            if (wireless() && psvr2_take_recenter()) data[15] += 256;
+#endif
         }
         return slot;
     }

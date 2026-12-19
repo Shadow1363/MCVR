@@ -14,7 +14,7 @@ public final class GuiPSVRSettings extends GuiVROptionsBase {
             super.init(new VrOptions[]{
                 VrOptions.PSVR_INVENTORY, VrOptions.PSVR_REACH,
                 VrOptions.HUD_WRIST_OFFSET, VrOptions.TOUCH_HOTBAR,
-                VrOptions.PSVR_PITCH, VrOptions.PSVR_DEADZONE,
+                VrOptions.PSVR_DEADZONE,
                 VrOptions.PSVR_RUMBLE, VrOptions.PSVR_FPS
             }, true);
             super.addDefaultButtons();
