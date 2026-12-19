@@ -5,13 +5,13 @@
   <p><a href="#ps-vr2-gameplay">Gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-## Quest tester preview
+## Quest Test 53 · Awaiting hardware test
 
-**[Download Quest preview 37](https://github.com/Shadow1363/MCVR/releases/download/v0.7.0-quest.1/PPSA73642.zip)** · [Setup and test checklist](quest/TESTING.md)
+The local build includes Touch aim, a menu cursor fallback, recentering and wireless connection fixes. [Track the test results](docs/V0.7-PLAN.md) · [Tester instructions](quest/TESTING.md)
 
-This branch is for Ghost VR Wireless hardware testing. It uses the stable title ID and replaces the installed app. Back up your worlds before installing. The instructions below describe stable PS VR2 mode.
+Test 53 is unpublished. The previous Quest preview 37 predates these changes. This branch uses the same title ID as stable MCVR, so back up worlds before testing.
 
-**[MCVR v0.6 · Stable download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.6/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.6/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.8.1 · Stable download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.8.1/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.8.1/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
 **New in v0.6** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 

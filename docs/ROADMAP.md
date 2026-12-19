@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | v0.5 | [Shaders](V0.5-PLAN.md) | Experimental support shipped. Cold starts and pack compatibility remain open. |
 | v0.6 | [Lossless Frame Gen](V0.6-PLAN.md) | Experimental 2x and 4x shipped. Sustained 120 FPS and latency testing remain open. |
-| v0.7 | [Quest support](V0.7-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
+| Test 53 | [Quest support](V0.7-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
 | v0.8 | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |
 | v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
 | v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |
@@ -19,7 +19,7 @@ Start with [Clear and Daylight](V0.5-PLAN.md) in an isolated Fabric PSVR2 instan
 
 [Target 60 rendered plus 60 generated stereo pairs per second](V0.6-PLAN.md) for heavier shaders and quality mods. Compare against existing reprojection and native modes. Preserve native rendering if the experiment misses its latency or visual targets.
 
-## v0.7 • Quest support
+## Quest Test 53 · Awaiting hardware test
 
 [Adapt Ghost-VR’s remote backend](V0.7-PLAN.md) for the native PS5 game. Prove streaming and tracking before combining it with shaders or frame generation. Keep local PS VR2 play independent of network availability.
 

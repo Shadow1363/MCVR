@@ -1,6 +1,8 @@
 # MCVR v0.7 Quest preview 53
 
-**Hardware test requested.** Minecraft Java 26.3 runs on PS5. Ghost VR Wireless carries the picture, audio and tracking between the PS5 and a standalone Quest. Quest 3 is the first test target. No PS VR2 is needed for this path.
+**Awaiting hardware test.** [Test 53 checklist](../docs/V0.7-PLAN.md)
+
+Minecraft Java 26.3 runs on PS5. Ghost VR Wireless carries the picture, audio and tracking between the PS5 and a standalone Quest. Quest 3 is the first test target. No PS VR2 is needed for this path.
 
 **Back up your worlds and instances first.** This preview uses the same PPSA73642 title ID as stable MCVR and replaces its app files. Keep the [stable v0.8.1 package](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.1) for rollback. You need your own Minecraft Java Edition account.
 
