@@ -1,5 +1,14 @@
 # MCVR graphics presets
 
+## Choosing a mod version in Test 56
+
+Open **Mods → Browse** or **Approved**, highlight a mod and press **Triangle**. The same shortcut works on launcher-managed entries in **Installed**. The dropdown uses the selected instance's Minecraft version and Fabric loader. Listed releases, betas and alphas with supported client files are eligible. Matching the instance alone cannot establish compatibility with your other mods.
+
+- Press **X** on a version to queue it. Use **L2/R2** to jump eight rows or **Circle** to cancel.
+- Choose **Automatic** to let the launcher resolve that project again. The normal Browse queue shortcut still uses automatic selection.
+- Choose **Download all** in Browse or Approved. Queue related versions together so the launcher can check dependencies before changing files. Explicit choices apply to this download. Later preset updates can change managed versions.
+- When a conflict blocks installation, change the selection or choose **Remove from queue**. Managed replacements are backed up. Manually uploaded JARs cannot be switched directly from Installed.
+
 ## Couch Co-op and Hybrid in Test 55
 
 Shaders are optional. Open **Mods → Approved → Apply shader preset → Confirm preset** to install Fabric API, Sodium, Sodium Extra, ImmediatelyFast and Vitrail. The three approved TV mods are Sodium, FerriteCore and Mod Menu. The preset preserves existing FerriteCore and Mod Menu installations.

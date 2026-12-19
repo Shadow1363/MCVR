@@ -1147,16 +1147,19 @@ index 0000000..c7addb9
 +    }
 +}
 diff --git a/client/launcher/java/ProsperoLauncher.java b/client/launcher/java/ProsperoLauncher.java
-index 126e4a5..fa4a57f 100644
+index 126e4a5..e74e403 100644
 --- a/client/launcher/java/ProsperoLauncher.java
 +++ b/client/launcher/java/ProsperoLauncher.java
-@@ -4,7 +4,211 @@ import java.util.*;
+@@ -4,7 +4,214 @@ import java.util.*;
  /** Controller model. Native UI is independent; downloads and authentication use workers. */
  public final class ProsperoLauncher {
   static final int FIELD_COUNT=131;
 - private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=11,SETTINGS_VISIBLE=6;
 + private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=13,SETTINGS_VISIBLE=6;
-+ private static final int MEMORY_PICKER=13;
++ private static final int MEMORY_PICKER=13,MOD_VERSION_PICKER=17;
++ private String versionProject,versionTitle;
++ private List<ProsperoModrinth.Release> releases=List.of();
++ private List<String> releaseLabels=List.of();
 + private static final int GUEST_PICKER=15,GUEST_REMOVE=16;
 + private List<ProsperoGuestAccounts.Action> guestChoices=List.of();
 + private ProsperoGuestAccounts.Action pendingGuest;
@@ -1363,7 +1366,7 @@ index 126e4a5..fa4a57f 100644
   private int settingsFirst;
   private boolean physicalEditing=false,desktopDispatch=false;
   private ProsperoWeb web;private boolean webMutating;private int webAddress;private long webStateAt;private String webError="Stopped";private boolean serverWeb;private long serverWebRetry;
-@@ -23,13 +227,28 @@ public final class ProsperoLauncher {
+@@ -23,13 +230,28 @@ public final class ProsperoLauncher {
   private ProsperoDedicatedServer.Session hosted;
   private final ProsperoAuth auth;private final ProsperoLibrary library;private ProsperoInstall installer;
   private ProsperoFabric fabric;private final ProsperoModrinth modrinth=new ProsperoModrinth();
@@ -1393,7 +1396,7 @@ index 126e4a5..fa4a57f 100644
   private int guideReturn=0,guideTab=0,guideSection=0;private boolean guideTop=false;private ProsperoOfflineAccount offlineAccount;private boolean offlineLaunch;private String localLaunchName="";
   private String fabricLoaderVersion="";private String avatar="";private final ProsperoAccountStore accounts;
   private ProsperoAuth.Session session;private Thread worker;private long completed,total,lastProgress;private String[] cached;
-@@ -65,6 +284,8 @@ public final class ProsperoLauncher {
+@@ -65,6 +287,8 @@ public final class ProsperoLauncher {
    var auth=new ProsperoAuth();
    current=new ProsperoLauncher(auth,storage);
    current.migrationClosed=true;
@@ -1402,7 +1405,7 @@ index 126e4a5..fa4a57f 100644
    var reportRoot=System.getProperty("ps5.report.root");
    if(reportRoot!=null)current.lastFailure=ProsperoFailure.read(Path.of(reportRoot));
    String serving=System.getenv("PROSPERO_SERVER_VERSION");
-@@ -139,6 +360,17 @@ public final class ProsperoLauncher {
+@@ -139,6 +363,17 @@ public final class ProsperoLauncher {
     case 7->{if(confirm)dropdown(8,settings.theme);return;}
     case 8->{if(confirm)dropdown(5,settings.background-1);return;}
     case 9->settings.vibration=!settings.vibration;
@@ -1420,7 +1423,7 @@ index 126e4a5..fa4a57f 100644
     case 10->{if(confirm&&!busy){page=STORAGE_PAGE;storageScan(false);}return;}
     default->{return;}
    }
-@@ -296,7 +528,20 @@ public final class ProsperoLauncher {
+@@ -296,7 +531,20 @@ public final class ProsperoLauncher {
     }
    });
   }
@@ -1442,7 +1445,7 @@ index 126e4a5..fa4a57f 100644
       Path.of("/app0/assets/java25/ports/prosperocraft-controlify-keyboard.jar"));}
   static String selectedRenderSize(){int[]size=ProsperoLibrary.RESOLUTIONS[current.library.settings().resolution];return size[0]+"x"+size[1];}
   static Path selectedWork(){return current.library.game(current.detail);}
-@@ -356,11 +601,12 @@ public final class ProsperoLauncher {
+@@ -356,11 +604,12 @@ public final class ProsperoLauncher {
   private void runTask(String kind,Job job){if(busy){message="A task is running. Circle cancels it.";return;}busy=true;task=kind;migrationEpoch++;int attempt=++generation;worker=new Thread(()->{try{job.run(attempt);}catch(Exception failure){synchronized(this){if(generation==attempt){message=failure instanceof ProsperoAuth.Failure?failure.getMessage():friendly(failure);feedback("error");System.err.println("PS5_LAUNCHER task="+kind+" result=FAILED storageCode="+(failure instanceof java.io.IOException io?ProsperoStorage.code(io):"NONE"));}}}finally{synchronized(this){if(generation==attempt||worker==Thread.currentThread()){busy=false;task="";if(kind.equals("HOST"))serverPreparing=false;code="";uri="";cached=null;}}}},"ProsperoCraft "+kind);worker.setDaemon(true);worker.start();}
   interface Job{void run(int attempt)throws Exception;}
   private static String friendly(Exception error){
@@ -1456,7 +1459,7 @@ index 126e4a5..fa4a57f 100644
   private void catalog(){message="Getting available Minecraft versions";runTask("CATALOG",attempt->{var result=installer.catalog(library.settings().snapshots,()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){versions=result;versionChoice=0;if(draftName.isEmpty()&&!versions.isEmpty())draftName=defaultName(versions.get(0).id());message="Choose a version, name and icon.";cached=null;}}});}
   private ProsperoAuth.View accountView(int attempt){return new ProsperoAuth.View(){public void stage(String text){synchronized(ProsperoLauncher.this){if(!cancelled(attempt)){message=text;cached=null;}}}public void code(String value,String address){synchronized(ProsperoLauncher.this){if(!cancelled(attempt)){code=value;uri=address;cached=null;}}}};}
   private void acceptAccount(ProsperoAuth.Session result,int attempt)throws Exception {acceptAccount(result,attempt,true);}
-@@ -385,7 +631,7 @@ public final class ProsperoLauncher {
+@@ -385,7 +634,7 @@ public final class ProsperoLauncher {
     message="Microsoft account selected.";return;
    }
    if(session==null){signIn();return;}
@@ -1465,7 +1468,7 @@ index 126e4a5..fa4a57f 100644
   }
   private void restoreAccount(){runTask("ACCOUNT",attempt->{String refresh;try{refresh=accounts.load();}catch(ProsperoAccountStore.SignInRequired changedApp){synchronized(this){if(!cancelled(attempt)){message=changedApp.getMessage();cached=null;}}return;}if(refresh.isEmpty())return;try{acceptAccount(auth.resume(refresh,accountView(attempt),()->cancelled(attempt)),attempt,false);}catch(ProsperoAuth.Failure failure){if(failure.code.equals("DECLINED")||failure.code.equals("REGISTRATION"))accounts.clear();throw failure;}});}
   private void signIn(){if(busy)return;message="Connecting to Microsoft";runTask("AUTH",attempt->acceptAccount(auth.signIn(accountView(attempt),()->cancelled(attempt)),attempt));}
-@@ -420,11 +666,13 @@ public final class ProsperoLauncher {
+@@ -420,11 +669,13 @@ public final class ProsperoLauncher {
    });
   }
   private void installDefaultContent(ProsperoLibrary.Instance instance,int attempt)throws Exception {
@@ -1482,7 +1485,7 @@ index 126e4a5..fa4a57f 100644
    }
    ProsperoInstall.active(()->cancelled(attempt));library.defaultContentInstalled(instance);
   }
-@@ -442,7 +690,7 @@ public final class ProsperoLauncher {
+@@ -442,7 +693,7 @@ public final class ProsperoLauncher {
    if(!launchable(instance.version,instance.loader)||!("SDL".equals(installed.window)||(ProsperoGraphics.glfw(instance.version)&&"GLFW".equals(installed.window)))){message="Coming soon for this version. Downloads are kept.";return;}
  
    if("fabric".equals(instance.loader)){var work=library.game(instance);ProsperoDependencies.prepareJavaCompatibility(modrinth.local(work,ProsperoModrinth.Kind.MOD).stream().filter(file->!file.disabled()).map(file->work.resolve("mods").resolve(file.filename())).toList(),work,instance.version);}
@@ -1491,7 +1494,7 @@ index 126e4a5..fa4a57f 100644
     Path work = library.game(instance);
     if (modrinth.hasControlify(work)) {
      try { ProsperoControlifyGuidePreset.prepare(work); }
-@@ -457,7 +705,7 @@ public final class ProsperoLauncher {
+@@ -457,7 +708,7 @@ public final class ProsperoLauncher {
   static boolean experimental(String version,String loader){return Prospero121.experimental(version,loader);}
   static boolean developmentTest(String version,String loader){return ProsperoGraphics.zink(version,loader)&&!Prospero121.supported(version,loader);}
   static boolean launchable(String version,String loader){return supported(version,loader)||developmentTest(version,loader);}
@@ -1500,7 +1503,7 @@ index 126e4a5..fa4a57f 100644
   private String fabricLabel(){return "Fabric";}
   static boolean selectedZink(){return current.receipt!=null&&ProsperoGraphics.zink(current.receipt.version,current.detail.loader);}
   static boolean configureSelectedSodiumLwjglTest(){return current.receipt!=null&&ProsperoGraphics.configureSodiumLwjglTest(current.receipt.version,current.detail.loader);}
-@@ -510,7 +758,7 @@ public final class ProsperoLauncher {
+@@ -510,7 +761,7 @@ public final class ProsperoLauncher {
    stopWeb();page=15;webAddress=0;webError="Starting";
    try{final String selectedInstance=detail.id;web=new ProsperoWeb(library,new ProsperoWeb.Owner(){
     public String selectedInstance(){return selectedInstance;}
@@ -1509,18 +1512,64 @@ index 126e4a5..fa4a57f 100644
     public void begin()throws Exception{synchronized(ProsperoLauncher.this){if(page!=15||busy||launch||webMutating)throw new ProsperoWeb.Refused(409,"Instance content is locked by the launcher or game");webMutating=true;cached=null;}}
     public void end(boolean changed){synchronized(ProsperoLauncher.this){webMutating=false;if(changed){localContent=List.of();message="Browser content updated. Reopen Installed to refresh.";}cached=null;}}
    },Integer.getInteger("ps5.launcher.web.port",8092));}catch(java.io.IOException unavailable){webError="Unavailable: port binding failed. Close and reopen to retry.";}
-@@ -752,13 +1000,18 @@ public final class ProsperoLauncher {
+@@ -752,13 +1003,64 @@ public final class ProsperoLauncher {
   private void cardPage(int direction){int next=selected/8*8+direction*8;if(next>=0&&next<cardCount()){selected=Math.min(cardCount()-1,next+selected%8);top=false;}}
   private int listFirst=0,listReturnFirst=0;
   private int visibleListFirst(int size){int visible=page==13?7:8;listFirst=Math.max(0,Math.min(Math.min(listFirst,row),Math.max(0,size-visible)));if(row>=listFirst+visible)listFirst=row-visible+1;return listFirst;}
 - private List<String> choices(){return switch(dropdownKind){case 0->versions.stream().map(v->v.id()+(v.type().equals("snapshot")?"  [snapshot]":"")+(draftSupported(v.id())?"":"  [Coming soon]")).toList();case 1,2->List.of(ProsperoLibrary.ICONS);case 3->java.util.stream.IntStream.range(0,ProsperoLibrary.RESOLUTIONS.length).mapToObj(ProsperoLibrary::resolutionLabel).toList();case 4->List.of("1","2","3","4","5","6");case 6->List.of("Vanilla",fabricLabel(),"NeoForge  [Coming soon]");case 7->ProsperoInput.LABELS;case 8->List.of(THEMES);case 9->List.of("Quick refresh - launch cache","Full repair - verify every file");case 11->ProsperoDedicatedServer.RELEASES.stream().map(ProsperoDedicatedServer.Release::version).toList();case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].options.stream().map(ProsperoLauncher::serverOptionLabel).toList();default->List.of(BACKGROUNDS);};}
 + private List<String> choices(){return switch(dropdownKind){
++  case MOD_VERSION_PICKER->releaseLabels;
 +  case GUEST_PICKER->guestChoices.stream().map(ProsperoGuestAccounts.Action::label).toList();
 +  case GUEST_REMOVE->List.of("Cancel","Unlink from this console");
 +  case 0->versions.stream().map(v->v.id()+(v.type().equals("snapshot")?"  [snapshot]":"")+(draftSupported(v.id())?"":"  [Coming soon]")).toList();case 1,2->List.of(ProsperoLibrary.ICONS);case 3->java.util.stream.IntStream.range(0,ProsperoLibrary.RESOLUTIONS.length).mapToObj(ProsperoLibrary::resolutionLabel).toList();case LOSSLESS_PICKER->List.of("Cancel","Test 50% flow","Test 75% flow","Test 100% flow");case MEMORY_PICKER->ProsperoHeap.LABELS;case 4->List.of("1","2","3","4","5","6");case 6->List.of("Vanilla",fabricLabel(),"Fabric PSVR2","Fabric Couch Co-op","Fabric Hybrid VR + TV","NeoForge  [Coming soon]");case 7->ProsperoInput.LABELS;case 8->List.of(THEMES);case 9->List.of("Quick refresh - launch cache","Full repair - verify every file");case 11->ProsperoDedicatedServer.RELEASES.stream().map(ProsperoDedicatedServer.Release::version).toList();case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].options.stream().map(ProsperoLauncher::serverOptionLabel).toList();default->List.of(BACKGROUNDS);};}
   private void dropdown(int kind,int choice){dropdownKind=kind;dropdownChoice=choice;dropdownReturn=page;dropdownRow=row;listReturnFirst=listFirst;page=10;row=choice;listFirst=Math.max(0,choice-7);top=false;}
 - private void choose()throws Exception {if(dropdownKind==9){int choice=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;if(choice==0)refreshCache();else install(false);return;}switch(dropdownKind){case SERVER_SETTING_PICKER->{var setting=SERVER_SETTING_ROWS[dropdownRow];saveServerSetting(setting,setting.options.get(row));}case 11->{draftServerVersion=ProsperoDedicatedServer.RELEASES.get(row).version();row=dropdownRow;listFirst=listReturnFirst;beginServerName("Vanilla "+draftServerVersion);return;}case 0->{versionChoice=row;if(!customName)draftName=defaultName(versions.get(row).id());}case 1->draftIcon=row;case 2->library.icon(detail,row);case 3->{library.settings().resolution=row;library.save();}case 4->{library.settings().workers=row+1;library.save();}case 5->{library.settings().background=row+1;library.save();}case 8->{int before=library.settings().theme;library.settings().theme=row;try{library.save();}catch(Exception failed){library.settings().theme=before;throw failed;}}case 7->{int before=library.settings().controllerKeys[bindingIndex];library.settings().controllerKeys[bindingIndex]=ProsperoInput.CODES.get(row);try{library.save();}catch(Exception failed){library.settings().controllerKeys[bindingIndex]=before;throw failed;}}case 6->{if(row==2)throw new java.io.IOException("NeoForge is coming soon");draftLoader=row;if(!customName&&!versions.isEmpty())draftName=defaultName(versions.get(versionChoice).id());}}page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}
++ private void pickVersion(String project,String title){
++  if(project.isBlank()){message="Manual mod. Find its project in Browse.";return;}
++  stopThumbnails();
++  var instance=detail;
++  message="Loading Fabric versions for "+instance.version;
++  runTask("MODRINTH",attempt->{
++   var options=modrinth.releases(project,instance.version,instance.loader,()->cancelled(attempt));
++   var game=library.game(instance);
++   var installed=modrinth.installed(game).files.stream().filter(f->f.project().equals(project)&&f.kind()==ProsperoModrinth.Kind.MOD)
++     .map(ProsperoModrinth.File::version).findFirst().orElse("");
++   synchronized(this){
++    if(cancelled(attempt)||page!=12||detail!=instance)return;
++    if(options.isEmpty()){message="No downloadable Fabric versions for "+instance.version;return;}
++    versionProject=project;versionTitle=title;releases=options;
++    var queued=contentQueue.stream().filter(q->q.project().equals(project)&&q.kind()==contentKind).findFirst();
++    var labels=new ArrayList<String>();
++    labels.add("Automatic (resolve dependencies)");
++    int selected=0;
++    for(var option:options){
++     boolean pending=queued.isPresent()&&option.id().equals(queued.get().version());
++     if(pending)selected=labels.size();
++     labels.add((pending?"Queued  ":option.id().equals(installed)?"Installed  ":"")+option.display());
++    }
++    if(queued.isPresent())labels.add("Remove from queue");
++    releaseLabels=List.copyOf(labels);
++    message="Choose a version to queue. Download checks dependencies and backs up replacements.";
++    dropdown(MOD_VERSION_PICKER,selected);
++   }
++  });
++ }
 + private void choose()throws Exception {
++  if(dropdownKind==MOD_VERSION_PICKER){
++   Path game=library.game(detail);
++   var item=new ProsperoModrinth.Selection(versionProject,versionTitle,contentKind);
++   if(row>releases.size()){
++    modrinth.toggle(game,item);message="Removed from queue";
++   }else{
++    if(row>0){
++     var release=releases.get(row-1);
++     item=new ProsperoModrinth.Selection(versionProject,versionTitle,contentKind,release.id(),release.number());
++    }
++    modrinth.select(game,item);
++    message="Queued "+versionTitle+" "+(row==0?"(automatic)":item.label())+". Use Download in Browse.";
++   }
++   contentQueue=modrinth.queue(game);page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;return;
++  }
 +  if(dropdownKind==GUEST_PICKER||dropdownKind==GUEST_REMOVE){guestChoice();return;}
 +  if(dropdownKind==9){int choice=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;if(choice==0)refreshCache();else install(false);return;}switch(dropdownKind){case LOSSLESS_PICKER->testLossless(row);case MEMORY_PICKER->heap.save(row);case SERVER_SETTING_PICKER->{var setting=SERVER_SETTING_ROWS[dropdownRow];saveServerSetting(setting,setting.options.get(row));}case 11->{draftServerVersion=ProsperoDedicatedServer.RELEASES.get(row).version();row=dropdownRow;listFirst=listReturnFirst;beginServerName("Vanilla "+draftServerVersion);return;}case 0->{if(draftLoader>=FABRIC_PSVR2&&!draftSupported(versions.get(row).id()))throw new java.io.IOException(draftLoaderLabel()+" requires "+ProsperoLibrary.VR_VERSION);versionChoice=row;if(!customName)draftName=defaultName(versions.get(row).id());}case 1->draftIcon=row;case 2->library.icon(detail,row);case 3->{library.settings().resolution=row;library.save();}case 4->{library.settings().workers=row+1;library.save();}case 5->{library.settings().background=row+1;library.save();}case 8->{int before=library.settings().theme;library.settings().theme=row;try{library.save();}catch(Exception failed){library.settings().theme=before;throw failed;}}case 7->{int before=library.settings().controllerKeys[bindingIndex];library.settings().controllerKeys[bindingIndex]=ProsperoInput.CODES.get(row);try{library.save();}catch(Exception failed){library.settings().controllerKeys[bindingIndex]=before;throw failed;}}case 6->{if(row==5)throw new java.io.IOException("NeoForge is coming soon");selectLoader(row);if(!customName&&!versions.isEmpty())draftName=defaultName(versions.get(versionChoice).id());}}page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}
   private boolean canUseMods(){return detail!=null&&"fabric".equals(detail.loader);}
@@ -1531,7 +1580,7 @@ index 126e4a5..fa4a57f 100644
   private int hitStart;
   private Thread thumbnails;
   private void stopThumbnails(){
-@@ -787,13 +1040,13 @@ public final class ProsperoLauncher {
+@@ -787,13 +1089,13 @@ public final class ProsperoLauncher {
   private void browse(int offset,int focus){
    if(busy)return;
    stopThumbnails();
@@ -1548,7 +1597,7 @@ index 126e4a5..fa4a57f 100644
     var icons=new HashMap<String,String>();
     if(installedView)for(var local:locals){
      if(cancelled(attempt))return;
-@@ -832,8 +1085,36 @@ public final class ProsperoLauncher {
+@@ -832,8 +1134,36 @@ public final class ProsperoLauncher {
    contentOffset=offset;row=focus;
   }
   private static final int SHADOW_BUTTON=16,INSTALLED_BUTTON=17;
@@ -1586,7 +1635,7 @@ index 126e4a5..fa4a57f 100644
    allInstalled=localContent=List.of();contentTotal=0;browse();
   }
   private void searchInput(int b)throws Exception{
-@@ -843,10 +1124,12 @@ public final class ProsperoLauncher {
+@@ -843,10 +1173,12 @@ public final class ProsperoLauncher {
     return;
    }
    if(row<4||row>=16){
@@ -1601,7 +1650,18 @@ index 126e4a5..fa4a57f 100644
     if(row==0){stopThumbnails();beginName(12);return;}
     if(row==1){downloadQueue();return;}
     if(row==3){
-@@ -907,7 +1190,15 @@ public final class ProsperoLauncher {
+@@ -868,6 +1200,10 @@ public final class ProsperoLauncher {
+   if((b&0x20)!=0&&slot%cols<cols-1&&slot+1<contentRows()){row++;return;}
+   if((b&0x4000)==0)return;
+   var hit=visibleHit(slot);
++  if(contentQueue.stream().anyMatch(q->q.project().equals(hit.id())&&q.kind()==contentKind)){
++   modrinth.toggle(library.game(detail),new ProsperoModrinth.Selection(hit.id(),hit.title(),contentKind));
++   contentQueue=modrinth.queue(library.game(detail));message="Removed from queue";return;
++  }
+   var matches=localContent.stream().filter(i->i.project().equals(hit.id())).toList();
+   if(matches.size()==1){
+    stopThumbnails();pendingUninstall=matches.getFirst();uninstallReturnRow=row;page=14;row=0;return;
+@@ -907,7 +1243,15 @@ public final class ProsperoLauncher {
     if(contentTotal>0)moveInstalled(contentOffset+Math.max(0,slot)+((b&0x200)!=0?capacity():-capacity()),false);
     return true;
    }
@@ -1617,7 +1677,7 @@ index 126e4a5..fa4a57f 100644
     boolean mods=contentKind==ProsperoModrinth.Kind.MOD;
     if((b&0x80)!=0)row=!mods&&row==2?0:Math.max(0,row-1);
     if((b&0x20)!=0)row=!mods&&row==0?2:Math.min(3,row+1);
-@@ -941,6 +1232,7 @@ public final class ProsperoLauncher {
+@@ -941,9 +1285,16 @@ public final class ProsperoLauncher {
   }
   private int contentRows(){return contentInstalled?Math.min(capacity(),Math.max(0,localContent.size()-contentOffset)):Math.min(capacity(),Math.max(0,hitStart+contentHits.size()-contentOffset));}
   private void contentInput(int buttons)throws Exception {
@@ -1625,7 +1685,16 @@ index 126e4a5..fa4a57f 100644
    if((buttons&0x2000)!=0){if(busy){cancel();message="Cancelled. Verified downloads are kept.";}else{stopThumbnails();page=5;row=2+contentKind.ordinal();}return;}
    if(busy)return;
    if(buttons==0)return;
-@@ -962,7 +1254,7 @@ public final class ProsperoLauncher {
++  if(contentKind==ProsperoModrinth.Kind.MOD&&canUseMods()&&row>=4&&row-4<contentRows()
++      &&(buttons&0x1000)!=0){
++   if(contentInstalled){var item=localContent.get(contentOffset+row-4);pickVersion(item.project(),item.title());}
++   else{var hit=visibleHit(row-4);pickVersion(hit.id(),hit.title());}
++   return;
++  }
+   if(contentInstalled){
+    if(installedInput(buttons))return;
+    if(row>=20){pendingUninstall=localContent.get(contentOffset+row-20);uninstallReturnRow=row;page=14;row=0;return;}
+@@ -962,7 +1313,7 @@ public final class ProsperoLauncher {
    stopThumbnails();
      var instance=detail;message="Preparing download queue";completed=0;total=1;runTask("CONTENT",attempt->{
     try(var checker="fabric".equals(instance.loader)?fabric.dependencies(instance.version):null){
@@ -1634,7 +1703,7 @@ index 126e4a5..fa4a57f 100644
     }finally{
      synchronized(this){if(!cancelled(attempt)){contentQueue=modrinth.queue(library.game(instance));localContent=modrinth.local(library.game(instance),contentKind);activeContentIcon="";cached=null;}}
     }
-@@ -1005,6 +1297,12 @@ public final class ProsperoLauncher {
+@@ -1005,6 +1356,12 @@ public final class ProsperoLauncher {
    cached=null;return state();
   }
   private String[] tickModel(int buttons){
@@ -1647,7 +1716,13 @@ index 126e4a5..fa4a57f 100644
    if((buttons>>>28)!=0){boolean before=desktopDispatch;desktopDispatch=true;try{return desktopInput(buttons);}finally{desktopDispatch=before;}}
    if(buttons!=0&&!desktopDispatch)physicalEditing=false;
    try{
-@@ -1047,20 +1345,23 @@ public final class ProsperoLauncher {
+@@ -1042,25 +1399,28 @@ public final class ProsperoLauncher {
+     if((buttons&0x2000)!=0){page=2;row=SETTINGS_CONTROLS;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(22,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(22,row+1);if((buttons&0x4000)!=0){if(row==0){library.settings().controllerKeys=ProsperoInput.DEFAULT.clone();library.save();message="Default controller bindings restored.";}else{bindingIndex=row+7;int choice=ProsperoInput.CODES.indexOf(library.settings().controllerKeys[bindingIndex]);dropdown(7,Math.max(0,choice));}}}if(buttons!=0)cached=null;return state();
+    }
+    if(page==12){contentInput(buttons);if(buttons!=0)cached=null;return state();}
+-   if(page==10){int count=choices().size();if(dropdownKind==1||dropdownKind==2){if((buttons&0x80)!=0&&row%8>0)row--;if((buttons&0x20)!=0&&row%8<7&&row+1<count)row++;if((buttons&0x10)!=0)row=Math.max(row%8,row-8);if((buttons&0x40)!=0&&row+8<count)row+=8;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(count-1,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(count-1,row+1);}if((buttons&0x2000)!=0){page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}else if((buttons&0x4000)!=0&&count>0)choose();if(buttons!=0)cached=null;return state();}
++   if(page==10){int count=choices().size();if(dropdownKind==MOD_VERSION_PICKER){if((buttons&0x2000)!=0)message="";if((buttons&0x300)!=0)row=Math.clamp(row+((buttons&0x200)!=0?8:-8),0,count-1);}if(dropdownKind==1||dropdownKind==2){if((buttons&0x80)!=0&&row%8>0)row--;if((buttons&0x20)!=0&&row%8<7&&row+1<count)row++;if((buttons&0x10)!=0)row=Math.max(row%8,row-8);if((buttons&0x40)!=0&&row+8<count)row+=8;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(count-1,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(count-1,row+1);}if((buttons&0x2000)!=0){page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}else if((buttons&0x4000)!=0&&count>0)choose();if(buttons!=0)cached=null;return state();}
+    if(page==9){
      if((buttons&0x2000)!=0){page=5;row=6;}
      else if((buttons&0x4008)!=0&&busy){message="Wait for the current task before deleting an instance.";feedback("error");}
      else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
@@ -1675,7 +1750,7 @@ index 126e4a5..fa4a57f 100644
     if((buttons&0xc00)!=0){moveTab((buttons&0x800)!=0?1:-1);return state();}
     if((buttons&0x2000)!=0){if(busy){cancel();message="Cancelled. Verified downloads are kept.";}if(page==5&&detail!=null){page=4;top=false;row=1;cached=null;return state();}int keep=(page==4||page==5)&&detail!=null?library.instances().indexOf(detail):0;page=tabPage();top=false;row=0;selected=Math.max(0,keep);cached=null;return state();}
     if(page==0&&(buttons&0x300)!=0){cardPage((buttons&0x200)!=0?1:-1);cached=null;return state();}
-@@ -1075,16 +1376,16 @@ public final class ProsperoLauncher {
+@@ -1075,16 +1435,16 @@ public final class ProsperoLauncher {
      if((buttons&0x10)!=0){if(row==0)top=true;else row=switch(row){case 1->0;case 2,3->1;case 4->canUseMods()?2:3;case 7->3;case 5->8;case 6->8;case 8->4;default->7;};}
      if((buttons&0x40)!=0)row=switch(row){case 0->1;case 1->canUseMods()?2:3;case 2->4;case 3->canUseMods()?7:4;case 4->8;case 7->8;case 8->5;default->row;};
     }else if((buttons&0x10)!=0){if(row==0)top=true;else row--;}
@@ -1696,7 +1771,7 @@ index 126e4a5..fa4a57f 100644
      else if(page==5){if(row==8){openWeb();return state();}if(row==7){duplicateInstance();cached=null;return state();}if(row>=2&&row<=4&&!busy){openContent(ProsperoModrinth.Kind.values()[row-2]);cached=null;return state();}if(row==0)beginName(5);if(row==1){dropdown(2,detail.icon);cached=null;return state();}if(row==5){page=4;row=0;}if(row==6){if(busy){message="Wait for the current task before deleting an instance.";feedback("error");}else{page=9;row=0;}}}
     }
     if(buttons!=0)cached=null;
-@@ -1116,15 +1417,15 @@ public final class ProsperoLauncher {
+@@ -1116,15 +1476,15 @@ public final class ProsperoLauncher {
   private String[] state(){
    if((page==15||page==16)&&System.currentTimeMillis()-webStateAt>500){cached=null;webStateAt=System.currentTimeMillis();}
    if(cached!=null)return cached;String[] f=new String[FIELD_COUNT];Arrays.fill(f,"");
@@ -1706,7 +1781,7 @@ index 126e4a5..fa4a57f 100644
 -  f[13]=""+(all.size()+1);for(int i=0;i<8&&start+i<=all.size();i++){int at=32+i*4;if(start+i==all.size()){f[at]="";f[at+2]="-1";f[at+3]="ADD";}else{var instance=all.get(start+i);f[at]=instance.name;f[at+1]=instance.version+("fabric".equals(instance.loader)?" / Fabric":"");f[at+2]=""+instance.icon;f[at+3]=!launchable(instance.version,instance.loader)?"COMING SOON":experimental(instance.version,instance.loader)?"EXPERIMENTAL":ProsperoVersions.release121(instance.version)&&developmentTest(instance.version,instance.loader)?"DEV TEST":"";}}
 -  if(page==10){List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
 +  f[13]=""+(all.size()+1);for(int i=0;i<8&&start+i<=all.size();i++){int at=32+i*4;if(start+i==all.size()){f[at]="";f[at+2]="-1";f[at+3]="ADD";}else{var instance=all.get(start+i);f[at]=instance.name;f[at+1]=instance.version+("fabric".equals(instance.loader)?" / "+instance.loaderLabel():"");f[at+2]=""+instance.icon;f[at+3]=!launchable(instance.version,instance.loader)?"COMING SOON":experimental(instance.version,instance.loader)?"EXPERIMENTAL":ProsperoVersions.release121(instance.version)&&developmentTest(instance.version,instance.loader)?"DEV TEST":"";}}
-+  if(page==10){List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case LOSSLESS_PICKER->"Offscreen test - trusted DLL only";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
++  if(page==10){if(dropdownKind==MOD_VERSION_PICKER)f[7]="X  Queue selection     L2 / R2  Jump     CIRCLE  Cancel";List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case MOD_VERSION_PICKER->versionTitle+" / Fabric "+detail.version;case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case LOSSLESS_PICKER->"Offscreen test - trusted DLL only";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
    if(page==14&&pendingUninstall!=null){f[82]="Uninstall this file?";f[85]=pendingUninstall.filename();f[96]=contentIcons.getOrDefault(pendingUninstall.project(),"");f[70]="Only this file is removed. Worlds and settings are kept. Mods that depend on it may stop working.";}
    if(page==13){f[109]=java.util.stream.IntStream.range(0,23).mapToObj(i->i==0?"Restore default controller bindings":ProsperoInput.ACTIONS[i+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[i+7])).max(Comparator.comparingInt(String::length)).orElse("");f[82]="Controller keybinds";int first=visibleListFirst(23);f[107]=first>0?(first-1==0?"Restore default controller bindings":ProsperoInput.ACTIONS[first+6]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+6])):"";f[108]=first+7<23?ProsperoInput.ACTIONS[first+14]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+14]):"";f[83]="23";f[84]=""+first;for(int n=0;n<7&&first+n<23;n++){int index=first+n;f[85+n]=index==0?"Restore default controller bindings":ProsperoInput.ACTIONS[index+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[index+7]);}f[70]="USB keyboard/mouse use Minecraft Controls. Controller menu controls stay available.";}
    if(page==5)f[103]=canUseMods()?"FABRIC":"VANILLA";
@@ -1717,16 +1792,25 @@ index 126e4a5..fa4a57f 100644
     if(contentInstalled){
      var item=localContent.get(contentOffset+n);
      f[111+n]=(item.disabled()?"[D] ":"[I] ")+item.title();
-@@ -1137,7 +1438,7 @@ public final class ProsperoLauncher {
+@@ -1135,22 +1495,24 @@ public final class ProsperoLauncher {
+     var hit=visibleHit(n);
+     boolean queued=contentQueue.stream().anyMatch(q->q.project().equals(hit.id())&&q.kind()==contentKind);
      boolean installed=localContent.stream().anyMatch(i->i.project().equals(hit.id()));
-     f[111+n]=(installed?"[I] ":queued?"[X] ":"[ ] ")+hit.title();
+-    f[111+n]=(installed?"[I] ":queued?"[X] ":"[ ] ")+hit.title();
++    String label=contentQueue.stream().filter(q->q.project().equals(hit.id())&&q.kind()==contentKind).map(ProsperoModrinth.Selection::label).findFirst().orElse("");
++    f[111+n]=(queued?"[X] ":installed?"[I] ":"[ ] ")+hit.title()+(label.isEmpty()?"":" "+label);
      if(n<4)f[85+n]=f[111+n];
 -    f[32+n]=String.format(Locale.ROOT,"%,d downloads",hit.downloads());
 +    f[32+n]=approvedView?hit.description():String.format(Locale.ROOT,"%,d downloads",hit.downloads());
      f[n<6?96+n:125+n-6]=contentIcons.getOrDefault(hit.id(),"");
     }
    }
-@@ -1148,9 +1449,10 @@ public final class ProsperoLauncher {
+   f[123]=installedGrid?"GRID":"LIST";
+-  if(!contentInstalled)f[7]="D-PAD  Navigate     X  Select     L2 / R2  Jump     CIRCLE  Back";
++  if(!contentInstalled)f[7]=contentKind==ProsperoModrinth.Kind.MOD?"X  Select     TRIANGLE  Versions     L2 / R2  Jump     CIRCLE  Back":"D-PAD  Navigate     X  Select     L2 / R2  Jump     CIRCLE  Back";
+   if(contentInstalled){
+-   f[7]="D-PAD  Navigate     "+(contentKind==ProsperoModrinth.Kind.MOD?"X  Toggle     ":"")+"TRIANGLE  Uninstall     L2 / R2  Jump     CIRCLE  Back";
++   f[7]="D-PAD  Navigate     "+(contentKind==ProsperoModrinth.Kind.MOD?"X  Toggle     TRIANGLE  Versions     ":"")+"SQUARE  Uninstall     L2 / R2  Jump     CIRCLE  Back";
     f[92]=installedQuery.isEmpty()?"Search installed…":installedQuery;
     f[124]=contentKind!=ProsperoModrinth.Kind.MOD?"":installedFilter==0?"All mods":installedFilter==1?"Enabled":"Disabled";
    }
@@ -1739,7 +1823,7 @@ index 126e4a5..fa4a57f 100644
    f[77]=""+feedbackSerial;f[78]=feedbackCue;f[79]=library.settings().vibration?"ON":"OFF";
    if(page==15){
     f[7]="CIRCLE  Close browser management";f[107]=web==null?webError:web.status().state();f[108]="";f[109]="";f[110]="";
-@@ -1179,6 +1481,9 @@ public final class ProsperoLauncher {
+@@ -1179,6 +1541,9 @@ public final class ProsperoLauncher {
     f[7]="L1 / R1  Tabs     X  Select     CIRCLE  Back     OPTIONS  Controls";
     settingsFirst=Math.min(settingsFirst,row);
     if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
@@ -1749,7 +1833,7 @@ index 126e4a5..fa4a57f 100644
     f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);
     f[107]=library.settings().serverBeta?"ON":"OFF";
    }
-@@ -1227,8 +1532,15 @@ public final class ProsperoLauncher {
+@@ -1227,8 +1592,15 @@ public final class ProsperoLauncher {
    }
    f[104]=""+(page==10&&dropdownKind==8?row:library.settings().theme);f[75]=""+library.settings().background;f[76]=BACKGROUNDS[library.settings().background-1];
    f[73]=ProsperoChannel.label();f[74]=page==8?""+guideSection:"";
@@ -1851,10 +1935,59 @@ index d6d24b4..8e108a2 100644
    }
    noLink(root.resolve("instances"));noLink(source);Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
 diff --git a/client/launcher/java/ProsperoModrinth.java b/client/launcher/java/ProsperoModrinth.java
-index c04bc76..8932086 100644
+index c04bc76..b70f685 100644
 --- a/client/launcher/java/ProsperoModrinth.java
 +++ b/client/launcher/java/ProsperoModrinth.java
-@@ -16,7 +16,250 @@ final class ProsperoModrinth {
+@@ -11,12 +11,304 @@ final class ProsperoModrinth {
+  enum Kind {MOD("mod","mods","Mods"),SHADER("shader","shaderpacks","Shaders"),RESOURCE("resourcepack","resourcepacks","Resource packs");final String type,folder,title;Kind(String t,String f,String n){type=t;folder=f;title=n;}}
+  record Hit(String id,String title,String description,long downloads,String icon){Hit(String id,String t,String d,long n){this(id,t,d,n,"");}}
+  record Results(List<Hit> hits,int total){}
+- record Selection(String project,String title,Kind kind){}
++ record Selection(String project,String title,Kind kind,String version,String label){
++  Selection(String project,String title,Kind kind){this(project,title,kind,"","");}
++  Selection{if(version==null)version="";if(label==null)label="";}
++ }
++ record Release(String id,String number,String channel,String date){
++  String display(){return number+"  ·  "+channel+"  "+date;}
++ }
++ List<Release> releases(String project,String game,String loader,BooleanSupplier cancel)throws Exception{
++  id(project);
++  if(!"fabric".equals(loader))throw new IOException("Choose a Fabric instance first.");
++  var result=new ArrayList<Release>();
++  var seen=new HashSet<String>();
++  for(var element:projectVersions(project,Kind.MOD,game,cancel)){
++   ProsperoInstall.active(cancel);
++   if(!element.isJsonObject())continue;
++   var v=element.getAsJsonObject();
++   String status=ProsperoDownloads.text(v,"status");
++   if(!status.isEmpty()&&!status.equals("listed"))continue;
++   try{
++    verifyVersion(v,project,Kind.MOD,game);
++    var f=file(v,Kind.MOD);
++    String number=ProsperoDownloads.text(v,"version_number");
++    String date=ProsperoDownloads.text(v,"date_published");
++    if(seen.add(f.version))result.add(new Release(f.version,number.isBlank()?f.version:number,
++      ProsperoDownloads.text(v,"version_type"),date.substring(0,Math.min(10,date.length()))));
++   }catch(IOException|RuntimeException malformed){continue;}
++  }
++  result.sort(Comparator.comparing(Release::date).reversed());
++  return List.copyOf(result);
++ }
++ synchronized void select(Path game,Selection selection)throws Exception{
++  id(selection.project);
++  if(!selection.version.isEmpty())id(selection.version);
++  var list=new ArrayList<>(queue(game));
++  list.removeIf(s->s.project.equals(selection.project)&&s.kind==selection.kind);
++  if(list.size()>=128)throw new IOException("Download queue is full");
++  list.add(selection);
++  ProsperoInstall.save(state(game,"content-queue.json"),new Gson().toJson(list));
++ }
++ private static Map<String,String> requested(List<Selection> roots){
++  var pins=new HashMap<String,String>();
++  for(var root:roots)if(root.kind==Kind.MOD&&!root.version.isEmpty())pins.put(root.project,root.version);
++  return pins;
++ }
+  record File(String project,String version,Kind kind,String filename,ProsperoDownloads.Pin pin){}
   static final class Installed {ArrayList<File> files=new ArrayList<>();boolean controlifyRemoved;}
   final ProsperoDownloads download;
   ProsperoModrinth(){this(new ProsperoDownloads());}
@@ -1891,11 +2024,13 @@ index c04bc76..8932086 100644
 +  final Set<Path> temporary=new HashSet<>();
 +  int attempts;
 +  boolean fallback;
++  Map<String,String> manual=Map.of();
 +  VRSearch(Path game,ProsperoDependencies.Versions checker,BooleanSupplier cancel,ProsperoInstall.Progress progress){
 +   this.game=game;this.checker=checker;this.cancel=cancel;this.progress=progress;
 +   stage=game.getParent().resolve("content-downloads");
 +  }
 +  void prepare(List<Selection> roots)throws Exception{
++   manual=requested(roots);
 +   var wanted=new LinkedHashSet<String>();
 +   for(var s:roots)if(s.kind==Kind.MOD&&VR_IDS.containsKey(s.project))wanted.add(s.project);
 +   if(wanted.isEmpty())return;
@@ -1927,6 +2062,10 @@ index c04bc76..8932086 100644
 +   for(String project:VR_ORDER)if(wanted.contains(project)){
 +    ProsperoInstall.active(cancel);
 +    progress.update("Checking releases: "+VR_IDS.get(project),0,1);
++    if(manual.containsKey(project)){
++     choices.put(project,List.of(version(project,manual.get(project),Kind.MOD,"26.3",cancel)));
++     continue;
++    }
 +    var list=new ArrayList<JsonObject>();
 +    for(var el:projectVersions(project,Kind.MOD,"26.3",cancel)){
 +     var v=el.getAsJsonObject();
@@ -2045,7 +2184,7 @@ index c04bc76..8932086 100644
 +   for(var entry:existing.entrySet()){
 +    var old=entry.getValue();
 +    var next=selected.get(entry.getKey());
-+    if(old.version.equals(ProsperoDownloads.text(next,"id")))continue;
++    if(manual.containsKey(entry.getKey())||old.version.equals(ProsperoDownloads.text(next,"id")))continue;
 +    var prior=manifest(game.resolve("mods").resolve(old.filename));
 +    if(checker.compare(ProsperoDownloads.text(manifest(fetch(next)),"version"),
 +        ProsperoDownloads.text(prior,"version"))<=0){
@@ -2063,7 +2202,7 @@ index c04bc76..8932086 100644
 +    String id=ProsperoDownloads.text(v,"id");
 +    if(project.equals(SODIUM)&&selected.containsKey(VITRAIL)
 +        &&"Q3nKuPKJ".equals(ProsperoDownloads.text(selected.get(VITRAIL),"id"))&&!"bAZQdGpg".equals(id))continue;
-+    if(fallback&&!id.equals(VR_PINS.get(project)))continue;
++    if(fallback&&!manual.containsKey(project)&&!id.equals(VR_PINS.get(project)))continue;
 +    if(!fallback&&++attempts>128)return false;
 +    selected.put(project,v);
 +    boolean last=index+1==order.size();
@@ -2099,14 +2238,14 @@ index c04bc76..8932086 100644
 +  new ProsperoModrinth(download,true,explicit,couch,hybrid).installSelected(game,version,loader,progress,cancel,f->{},checker,roots,VR_PINS,false);
 +  if(explicit){
 +   var remaining=new ArrayList<>(queue(game));
-+   if(remaining.removeIf(s->s.kind==Kind.MOD&&VR_PINS.containsKey(s.project)))
++   if(remaining.removeIf(s->s.kind==Kind.MOD&&s.version.isEmpty()&&VR_PINS.containsKey(s.project)))
 +    ProsperoInstall.save(state(game,"content-queue.json"),new Gson().toJson(remaining));
 +  }
 + }
   static void id(String id)throws IOException {if(id==null||!id.matches("[A-Za-z0-9_-]{1,80}"))throw new IOException("Invalid Modrinth identifier");}
   static boolean validFilename(String name,Kind kind){
    if(name==null||kind==null||name.isEmpty()||name.startsWith(".")||name.endsWith(" ")||name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>180||!name.endsWith(kind==Kind.MOD?".jar":".zip"))return false;
-@@ -207,12 +450,15 @@ final class ProsperoModrinth {
+@@ -207,12 +499,15 @@ final class ProsperoModrinth {
   }
   private void resolve(Selection s,JsonObject dependency,String game,LinkedHashMap<String,File> plan,Set<String> active,List<JsonObject> versions,BooleanSupplier cancel,Map<String,String> constraints,Map<String,String> required)throws Exception {
    String key=s.kind+":"+s.project;
@@ -2123,7 +2262,28 @@ index c04bc76..8932086 100644
    if(v.has("dependencies"))for(var element:v.getAsJsonArray("dependencies")){
     var dep=element.getAsJsonObject();if(!"required".equals(ProsperoDownloads.text(dep,"dependency_type")))continue;
     String project=ProsperoDownloads.text(dep,"project_id"),id=ProsperoDownloads.text(dep,"version_id");
-@@ -264,7 +510,12 @@ final class ProsperoModrinth {
+@@ -238,6 +533,11 @@ final class ProsperoModrinth {
+    boolean matches=true;for(var entry:required.entrySet()){
+     File f=plan.get("MOD:"+entry.getKey());if(f==null||!f.version.equals(entry.getValue())){matches=false;break;}
+    }
++   for(var root:selected)if(!root.version.isEmpty()){
++    var chosen=plan.get(root.kind+":"+root.project);
++    if(chosen==null||!root.version.equals(chosen.version)||!root.version.equals(required.getOrDefault(root.project,root.version)))
++     throw new IOException("Required dependency conflicts with selected "+root.title+" "+root.label+". Change versions.");
++   }
+    if(matches)return;
+    constraints=new HashMap<>(pins);constraints.putAll(required);
+   }
+@@ -256,7 +556,7 @@ final class ProsperoModrinth {
+   Map<String,Path> paths=new LinkedHashMap<>();for(Local local:local(game,Kind.MOD)){if(local.disabled)continue;Path path=game.resolve("mods").resolve(local.filename);if(!replaced.contains(path))paths.put(local.filename,path);}
+   for(File f:plan.values())if(f.kind==Kind.MOD)paths.put(f.filename,stage.resolve(f.pin.hash()+".bin"));return List.copyOf(paths.values());
+  }
+- private Map<Path,File> replacements(Path game,Installed receipt,Map<String,File> plan,Path stage,ProsperoDependencies.Versions checker)throws Exception {
++ private Map<Path,File> replacements(Map<String,String> manual,Path game,Installed receipt,Map<String,File> plan,Path stage,ProsperoDependencies.Versions checker)throws Exception {
+   Map<Path,File> replaced=new LinkedHashMap<>();
+   for(File next:plan.values())for(File old:receipt.files)if(old.kind==next.kind&&old.project.equals(next.project)&&!old.version.equals(next.version)){
+    Path path=game.resolve(old.kind.folder).resolve(old.filename);ProsperoDownloads.noLinks(path);
+@@ -264,7 +564,12 @@ final class ProsperoModrinth {
     if(next.kind!=Kind.MOD||checker==null)throw new IOException("Another version is already installed. Keep it or remove it before adding a new version.");
     if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||!ProsperoDownloads.hash(path,old.pin.algorithm()).equals(old.pin.hash()))throw new IOException("Installed mod was modified: "+old.filename+". Keep it or uninstall it before updating.");
     var before=ProsperoDependencies.rootModule(path);var after=ProsperoDependencies.rootModule(stage.resolve(next.pin.hash()+".bin"));
@@ -2131,13 +2291,13 @@ index c04bc76..8932086 100644
 +   if(!before.id().equals(after.id()))throw new IOException("Mod ID changed. Keep or remove "+old.filename);
 +   if(checker.compare(after.version(),before.version())<=0){
 +    boolean pair=next.project.equals(SODIUM)||next.project.equals(EXTRA);
-+    if(!(pair&&applyPreset&&next.version.equals(vrPins.get(next.project))))
++    if(!next.version.equals(manual.get(next.project))&&!(pair&&applyPreset&&next.version.equals(vrPins.get(next.project))))
 +     throw new IOException(pair&&vr?(couch?"Sodium mismatch. Mods > Approved > Apply shader preset":"Sodium mismatch. Mods > Approved > Apply VR preset"):"Remove "+before.id()+" first. Downgrade blocked.");
 +   }
     if(replaced.put(path,next)!=null)throw new IOException("Duplicate installed mod update target");
    }
    return replaced;
-@@ -273,7 +524,7 @@ final class ProsperoModrinth {
+@@ -273,7 +578,7 @@ final class ProsperoModrinth {
    Path backup=state(game,"content-updates").resolve(UUID.randomUUID().toString());ProsperoDownloads.noLinks(backup);Files.createDirectories(backup);
    Map<Path,Path> moved=new LinkedHashMap<>();List<Path> created=new ArrayList<>();
    try{
@@ -2146,7 +2306,7 @@ index c04bc76..8932086 100644
     for(File f:plan.values()){
      ProsperoInstall.active(cancel);Path target=game.resolve(f.kind.folder).resolve(f.filename);ProsperoDownloads.noLinks(target);Files.createDirectories(target.getParent());
      if(!Files.exists(target)){Path part=target.resolveSibling(f.filename+".part");ProsperoDownloads.noLinks(part);try{Files.copy(stage.resolve(f.pin.hash()+".bin"),part,StandardCopyOption.REPLACE_EXISTING);ProsperoInstall.active(cancel);Files.move(part,target);created.add(target);}finally{Files.deleteIfExists(part);}}
-@@ -286,6 +537,7 @@ final class ProsperoModrinth {
+@@ -286,6 +591,7 @@ final class ProsperoModrinth {
     for(var entry:moved.entrySet())try{Files.move(entry.getValue(),entry.getKey());}catch(Exception rollback){failure.addSuppressed(rollback);}
     try{Files.delete(backup);}catch(Exception cleanup){failure.addSuppressed(cleanup);}throw failure;
    }
@@ -2154,17 +2314,19 @@ index c04bc76..8932086 100644
    // A cleanup failure leaves private backups outside mods; the committed instance stays valid.
    try{for(Path saved:moved.values())Files.delete(saved);Files.delete(backup);}catch(IOException cleanup){System.err.println("PS5_CONTENT update backup cleanup pending");}
   }
-@@ -330,7 +582,8 @@ final class ProsperoModrinth {
+@@ -329,8 +635,9 @@ final class ProsperoModrinth {
+   List<List<Selection>> groups=new ArrayList<>();List<Set<String>> keys=new ArrayList<>();Map<Selection,Set<String>> requiredByRoot=new HashMap<>();
    for(Selection root:selected){
     ProsperoInstall.active(cancel);var plan=new LinkedHashMap<String,File>();Set<String> linked=new HashSet<>();linked.add(root.kind+":"+root.project);
-    try{resolveAll(List.of(root),Map.of(),gameVersion,plan,new ArrayList<>(),cancel);}catch(Exception unavailable){ProsperoInstall.active(cancel);}
+-   try{resolveAll(List.of(root),Map.of(),gameVersion,plan,new ArrayList<>(),cancel);}catch(Exception unavailable){ProsperoInstall.active(cancel);}
 -   linked.addAll(plan.keySet());requiredByRoot.put(root,Set.copyOf(linked));List<Selection> group=new ArrayList<>();group.add(root);
++   try{resolveAll(List.of(root),requested(List.of(root)),gameVersion,plan,new ArrayList<>(),cancel);}catch(Exception unavailable){ProsperoInstall.active(cancel);}
 +   linked.addAll(plan.keySet());
 +   if(vr&&VR_IDS.keySet().stream().anyMatch(id->linked.contains("MOD:"+id)))linked.add("VR:profile");requiredByRoot.put(root,Set.copyOf(linked));List<Selection> group=new ArrayList<>();group.add(root);
     for(int i=groups.size()-1;i>=0;i--)if(!Collections.disjoint(linked,keys.get(i))){group.addAll(groups.remove(i));linked.addAll(keys.remove(i));}
     groups.add(group);keys.add(linked);
    }
-@@ -354,12 +607,24 @@ final class ProsperoModrinth {
+@@ -354,12 +661,26 @@ final class ProsperoModrinth {
    }
    ProsperoInstall.save(state(game,"content-download-errors.json"),new Gson().toJson(failures));
    if(!failures.isEmpty()){
@@ -2179,7 +2341,9 @@ index c04bc76..8932086 100644
 +  VRSearch search=vr&&checker!=null&&"26.3".equals(gameVersion)?new VRSearch(game,checker,cancel,progress):null;
 +  try{
 +   if(search!=null){vrPins=VR_PINS;search.prepare(roots);}
-+   installResolved(game,gameVersion,loader,progress,cancel,current,checker,roots,pins,clearQueue);
++   var locks=new HashMap<>(pins);
++   locks.putAll(requested(roots));
++   installResolved(game,gameVersion,loader,progress,cancel,current,checker,roots,locks,clearQueue);
 +  }finally{
 +   if(search!=null)vrPins=VR_PINS;
 +   if(search!=null)for(var path:search.temporary)try{Files.deleteIfExists(path);}catch(IOException ignored){}
@@ -2189,7 +2353,13 @@ index c04bc76..8932086 100644
    if(clearQueue&&selected.isEmpty())throw new IOException("Select something for the queue first");
    if(!loader.equals("fabric")&&selected.stream().anyMatch(s->s.kind==Kind.MOD))throw new IOException("Mods require a Fabric instance");
    LinkedHashMap<String,File> plan=new LinkedHashMap<>();ArrayList<JsonObject> versions=new ArrayList<>();
-@@ -376,7 +641,26 @@ final class ProsperoModrinth {
+@@ -371,12 +692,32 @@ final class ProsperoModrinth {
+    checkDisabledPlan(game,plan);
+    total=plan.values().stream().mapToLong(f->f.pin.size()).sum();done=0;
+    for(File f:plan.values()){ProsperoInstall.active(cancel);current.accept(f);progress.update("Downloading "+f.filename,done,total);try{download.obtain(f.pin,stage.resolve(f.pin.hash()+".bin"),cancel);}catch(IOException failure){ProsperoInstall.active(cancel);throw new ContentDownloadFailure(f,failure);}done+=f.pin.size();progress.update("Downloading "+f.filename,done,total);}
+-   replaced=replacements(game,receipt,plan,stage,checker);
++   replaced=replacements(requested(selected),game,receipt,plan,stage,checker);
+    if(!loader.equals("fabric"))break;
     Set<String> disabled=disabledIds(game);
     for(File file:plan.values())if(file.kind==Kind.MOD&&!Collections.disjoint(disabled,ProsperoDependencies.providedIds(stage.resolve(file.pin.hash()+".bin"))))
      throw new IOException("A selected dependency is disabled. Enable it in Installed before downloading this selection.");
@@ -2213,15 +2383,17 @@ index c04bc76..8932086 100644
 +    }
 +    ProsperoDependencies.verifyGraphics(paths,false,gameVersion);
 +   }
++   if(!vr&&"26.3".equals(gameVersion))ProsperoDependencies.verifyGraphics(paths,false,gameVersion);
 +   var needs=ProsperoDependencies.requiredUpdates(paths,gameVersion,checker);
     if(!needs.isEmpty())checkDisabledNeeds(game,needs);
     if(needs.isEmpty())break;
     if(pass<15){
-@@ -387,7 +671,7 @@ final class ProsperoModrinth {
+@@ -387,7 +728,8 @@ final class ProsperoModrinth {
      }
      boolean changed=false;
      for(String project:projects){
 -     File prior=plan.get("MOD:"+project);String latest=version(project,"",Kind.MOD,gameVersion,cancel).get("id").getAsString();
++     if(requested(selected).containsKey(project))continue;
 +     File prior=plan.get("MOD:"+project);String latest=vr&&vrPins.containsKey(project)?vrPins.get(project):version(project,"",Kind.MOD,gameVersion,cancel).get("id").getAsString();
       if(prior!=null&&prior.version.equals(latest))continue;
       progress.update("Updating required dependency "+project,0,1);
@@ -3682,7 +3854,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..e6486d7
+index 0000000..46a422a
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -3715,7 +3887,7 @@ index 0000000..e6486d7
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T55 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T56 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -3731,7 +3903,7 @@ index 0000000..e6486d7
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T55 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T56 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -4879,10 +5051,10 @@ index 0000000..8c23239
 +}
 diff --git a/tests/psvr2/PresetTest.java b/tests/psvr2/PresetTest.java
 new file mode 100644
-index 0000000..950247c
+index 0000000..70ae776
 --- /dev/null
 +++ b/tests/psvr2/PresetTest.java
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,199 @@
 +import java.nio.file.*;
 +import java.util.*;
 +import java.io.*;
@@ -4918,6 +5090,48 @@ index 0000000..950247c
 +   return new ByteArrayInputStream(Objects.requireNonNull(metadata.get(key),key).getBytes());
 +  }));
 +  try(var checker=new ProsperoDependencies.Versions(cache.resolve("loader.jar"),"0.20.1")){
++   String sodium=ProsperoModrinth.SODIUM;
++   var picker=client.releases(sodium,"26.3","fabric",()->false);
++   assert picker.size()>8&&picker.stream().anyMatch(v->v.channel().equals("beta"));
++   assert client.releases(sodium,"1.20.1","fabric",()->false).isEmpty();
++   try{client.releases(sodium,"26.3","forge",()->false);throw new AssertionError();}
++   catch(IOException expected){assert expected.getMessage().contains("Fabric");}
++   var menuRoot=Files.createDirectories(root.resolve("menu"));
++   var library=new ProsperoLibrary(menuRoot);
++   var instance=library.add("Versions","26.3",32,"fabric",true);
++   var app=new ProsperoLauncher(null,menuRoot,null);
++   ApprovedMenuTest.set(app,"modrinth",client);
++   ApprovedMenuTest.set(app,"detail",instance);ApprovedMenuTest.set(app,"page",12);ApprovedMenuTest.set(app,"row",3);
++   app.tick(0x20);app.tick(0x4000);ApprovedMenuTest.waitIdle(app);app.tick(0x40);
++   app.tick(0x1000);var menu=ApprovedMenuTest.waitIdle(app);
++   assert menu[82].contains("Fabric 26.3")&&menu[85].contains("Automatic"):menu[82]+menu[2];
++   app.tick(0x2000);assert client.queue(library.game(instance)).isEmpty();
++   app.tick(0x1000);ApprovedMenuTest.waitIdle(app);
++   app.tick(0x200);app.tick(0x4000);
++   assert client.queue(library.game(instance)).getFirst().version().equals(picker.get(7).id());
++   app.tick(0x1000);ApprovedMenuTest.waitIdle(app);app.tick(0x100);app.tick(0x4000);
++   assert client.queue(library.game(instance)).getFirst().version().isEmpty();
++   System.out.println("PASS Fabric version menu, cancel, paging, manual queue and automatic reset");
++   var plain=Files.createDirectories(root.resolve("plain/game"));
++   client.select(plain,new ProsperoModrinth.Selection(sodium,"Sodium",ProsperoModrinth.Kind.MOD,"bAZQdGpg","0.9.2"));
++   client.downloadAll(plain,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);
++   assert Files.isRegularFile(plain.resolve("mods/sodium-fabric-0.9.2+mc26.3.jar"));
++   assert client.queue(plain).isEmpty();
++   System.out.println("PASS plain Fabric selected version");
++   var manualGame=Files.createDirectories(root.resolve("picker/game"));
++   var coop=client.forCouch(false);
++   for(String release:List.of("WpLMZKBh","bAZQdGpg")){
++    coop.select(manualGame,new ProsperoModrinth.Selection(sodium,"Sodium",ProsperoModrinth.Kind.MOD,release,release));
++    coop.downloadAll(manualGame,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);
++    assert coop.installed(manualGame).files.stream().anyMatch(f->f.project().equals(sodium)&&f.version().equals(release));
++   }
++   coop.select(manualGame,new ProsperoModrinth.Selection(sodium,"Sodium",ProsperoModrinth.Kind.MOD,"WpLMZKBh","0.9.4"));
++   coop.select(manualGame,new ProsperoModrinth.Selection(ProsperoModrinth.VITRAIL,"Vitrail",ProsperoModrinth.Kind.MOD,"Q3nKuPKJ","0.13.0-beta"));
++   try{coop.downloadAll(manualGame,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);throw new AssertionError();}
++   catch(IOException expected){assert expected.getMessage().contains("compatible graphics"):expected;}
++   assert coop.queue(manualGame).size()==2;
++   assert Files.isRegularFile(manualGame.resolve("mods/sodium-fabric-0.9.2+mc26.3.jar"));
++   System.out.println("PASS selected Sodium downgrade and incompatible Vitrail pair kept queued");
 +   var couchGame=Files.createDirectories(root.resolve("couch/game"));
 +   var vitrail=cache.resolve("vitrail-0.13.0-beta+mc26.3.jar");
 +   var latest=cache.resolve("sodium-fabric-0.9.4+mc26.3.jar");
@@ -5359,7 +5573,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..188e7a8
+index 0000000..c52a4cb
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -5384,14 +5598,14 @@ index 0000000..188e7a8
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T55 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T56 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T55 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T56 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T55 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T56 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

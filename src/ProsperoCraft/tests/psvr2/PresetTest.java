@@ -33,6 +33,48 @@ public class PresetTest {
    return new ByteArrayInputStream(Objects.requireNonNull(metadata.get(key),key).getBytes());
   }));
   try(var checker=new ProsperoDependencies.Versions(cache.resolve("loader.jar"),"0.20.1")){
+   String sodium=ProsperoModrinth.SODIUM;
+   var picker=client.releases(sodium,"26.3","fabric",()->false);
+   assert picker.size()>8&&picker.stream().anyMatch(v->v.channel().equals("beta"));
+   assert client.releases(sodium,"1.20.1","fabric",()->false).isEmpty();
+   try{client.releases(sodium,"26.3","forge",()->false);throw new AssertionError();}
+   catch(IOException expected){assert expected.getMessage().contains("Fabric");}
+   var menuRoot=Files.createDirectories(root.resolve("menu"));
+   var library=new ProsperoLibrary(menuRoot);
+   var instance=library.add("Versions","26.3",32,"fabric",true);
+   var app=new ProsperoLauncher(null,menuRoot,null);
+   ApprovedMenuTest.set(app,"modrinth",client);
+   ApprovedMenuTest.set(app,"detail",instance);ApprovedMenuTest.set(app,"page",12);ApprovedMenuTest.set(app,"row",3);
+   app.tick(0x20);app.tick(0x4000);ApprovedMenuTest.waitIdle(app);app.tick(0x40);
+   app.tick(0x1000);var menu=ApprovedMenuTest.waitIdle(app);
+   assert menu[82].contains("Fabric 26.3")&&menu[85].contains("Automatic"):menu[82]+menu[2];
+   app.tick(0x2000);assert client.queue(library.game(instance)).isEmpty();
+   app.tick(0x1000);ApprovedMenuTest.waitIdle(app);
+   app.tick(0x200);app.tick(0x4000);
+   assert client.queue(library.game(instance)).getFirst().version().equals(picker.get(7).id());
+   app.tick(0x1000);ApprovedMenuTest.waitIdle(app);app.tick(0x100);app.tick(0x4000);
+   assert client.queue(library.game(instance)).getFirst().version().isEmpty();
+   System.out.println("PASS Fabric version menu, cancel, paging, manual queue and automatic reset");
+   var plain=Files.createDirectories(root.resolve("plain/game"));
+   client.select(plain,new ProsperoModrinth.Selection(sodium,"Sodium",ProsperoModrinth.Kind.MOD,"bAZQdGpg","0.9.2"));
+   client.downloadAll(plain,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);
+   assert Files.isRegularFile(plain.resolve("mods/sodium-fabric-0.9.2+mc26.3.jar"));
+   assert client.queue(plain).isEmpty();
+   System.out.println("PASS plain Fabric selected version");
+   var manualGame=Files.createDirectories(root.resolve("picker/game"));
+   var coop=client.forCouch(false);
+   for(String release:List.of("WpLMZKBh","bAZQdGpg")){
+    coop.select(manualGame,new ProsperoModrinth.Selection(sodium,"Sodium",ProsperoModrinth.Kind.MOD,release,release));
+    coop.downloadAll(manualGame,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);
+    assert coop.installed(manualGame).files.stream().anyMatch(f->f.project().equals(sodium)&&f.version().equals(release));
+   }
+   coop.select(manualGame,new ProsperoModrinth.Selection(sodium,"Sodium",ProsperoModrinth.Kind.MOD,"WpLMZKBh","0.9.4"));
+   coop.select(manualGame,new ProsperoModrinth.Selection(ProsperoModrinth.VITRAIL,"Vitrail",ProsperoModrinth.Kind.MOD,"Q3nKuPKJ","0.13.0-beta"));
+   try{coop.downloadAll(manualGame,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);throw new AssertionError();}
+   catch(IOException expected){assert expected.getMessage().contains("compatible graphics"):expected;}
+   assert coop.queue(manualGame).size()==2;
+   assert Files.isRegularFile(manualGame.resolve("mods/sodium-fabric-0.9.2+mc26.3.jar"));
+   System.out.println("PASS selected Sodium downgrade and incompatible Vitrail pair kept queued");
    var couchGame=Files.createDirectories(root.resolve("couch/game"));
    var vitrail=cache.resolve("vitrail-0.13.0-beta+mc26.3.jar");
    var latest=cache.resolve("sodium-fabric-0.9.4+mc26.3.jar");
