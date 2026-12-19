@@ -1,4 +1,4 @@
-# MCVR TV co-op · v0.8.1
+# MCVR TV co-op · v0.8.2
 
 These instructions cover TV-only play. To use a headset and a DualSense together, follow the [hybrid setup](../docs/HYBRID.md).
 

@@ -1,4 +1,4 @@
-# Hybrid VR + TV · v0.8.1
+# Hybrid VR + TV · v0.8.2
 
 This experimental loader runs one headset player and up to three TV guests in a shared local Minecraft 26.3 world. P1 uses PS VR2 and Sense controllers. Each TV guest uses a separate DualSense. The players share a JVM and audio. The existing Fabric PSVR2 and Fabric Couch Co-op instances keep their own modes.
 

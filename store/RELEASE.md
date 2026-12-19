@@ -1,15 +1,19 @@
-# MCVR v0.8.1 · Sodium for co-op and three-player hybrid
+# MCVR v0.8.2 · Multiplayer shaders (beta)
 
-**Fabric Couch Co-op** and **Fabric Hybrid VR + TV** remain separate. Both now use the same Sodium-compatible Couchcraft build. Open your existing instance, choose **Mods → Browse**, install Sodium for Fabric 26.3 and restart. Sodium is optional and is not bundled.
+**Split-screen shaders are in beta.** Two players rendered shaders together in a local PS5 world. Shadows can still move incorrectly in one view, and some packs can freeze the game. Online servers, larger groups and hybrid VR + TV have limited shader testing.
 
-## Hybrid play
+## Try it in Couch Co-op
 
-One player uses PS VR2 and Sense controllers. Two more can share the TV with separate DualSense controllers. Enter a local world in VR, then have each guest press **Options** and choose a different profile.
+1. Back up your worlds and install **PPSA73642.zip** (00.008.058). If you already installed Test 58, you have this build.
+2. In **Fabric Couch Co-op**, choose **Mods → Approved → Apply shader preset → Confirm preset**. For the tested setup, disable ImmediatelyFast under **Mods → Installed** before launching.
+3. Start with shaders off, let both players join the same world, then enable a pack in Vitrail. Turn shaders off before quitting. If freezing persists, disable Vitrail under **Mods → Installed**.
 
-Three-player hybrid with Sodium worked on PS5. A fourth player (three on TV) is experimental. TV-only co-op already supports four players. Sodium 0.9.4+mc26.3 passed desktop loading checks in both modes, with TV-only Sodium gameplay still awaiting console verification.
+The test setup used Vitrail 0.13.0-beta, Sodium 0.9.2 and Sodium Extra 0.9.5. Avoid Body Camera Shader v1.6.2 for now. It rendered and then froze during testing.
 
-## Install
+## What changed
 
-Back up your worlds and install **PPSA73642.zip** (00.008.052). If you installed Test 52, you already have this build.
+- Couchcraft tracks each player's camera history and refreshes shadows per view. This may lower frame rates.
+- The launcher checks for the Vitrail and Sodium mismatch that caused crashes on world entry.
+- Highlight a mod and press **Triangle** to choose a version for your Minecraft and Fabric instance. Automatic selection remains the default.
 
-[Hybrid guide](https://github.com/Shadow1363/MCVR/blob/v0.8.1/docs/HYBRID.md) · [TV guide](https://github.com/Shadow1363/MCVR/blob/v0.8.1/couchcraft/README.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.8.1/CREDITS.md)
+[Mod setup](https://github.com/Shadow1363/MCVR/blob/v0.8.2/docs/MOD-PRESET.md) · [Compatibility](https://github.com/Shadow1363/MCVR/blob/v0.8.2/docs/COMPATIBILITY.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.8.2/CREDITS.md)
