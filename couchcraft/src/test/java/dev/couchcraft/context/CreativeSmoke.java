@@ -19,6 +19,16 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Class.forName("net.minecraft.client.Minecraft",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl",false,loader);
             Class.forName("net.minecraft.client.multiplayer.ClientPacketListener", false, loader);
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("voicechat")) {
+                for (String pair : java.util.List.of("voice.client.ClientManager:keepPrimaryVoice",
+                        "net.ClientServerChannel:primaryVoicePackets")) {
+                    var parts = pair.split(":");
+                    var type = Class.forName("de.maxhenkel.voicechat." + parts[0], false, loader);
+                    if (java.util.Arrays.stream(type.getDeclaredMethods()).noneMatch(m -> m.getName().contains(parts[1])))
+                        throw new AssertionError("Missing voice hook " + parts[1]);
+                }
+                System.out.println("PASS shared voice manager and packet hooks");
+            }
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vitrail")) {
                 var defines = Class.forName("dev.vitrail.render.PackDefines", false, loader);
                 if (java.util.Arrays.stream(defines.getDeclaredMethods()).noneMatch(m -> m.getName().contains("shaderRegistryStamp")))

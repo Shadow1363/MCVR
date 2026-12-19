@@ -117,3 +117,11 @@ if (project.hasProperty('sodiumJar')) {
 // No Vitrail code or API stubs on the runtime classpath.
 sourceSets { vitrailApi {} }
 dependencies { compileOnly sourceSets.vitrailApi.output }
+
+// Optional local compatibility fixtures, never bundled in the Couchcraft jar.
+if (project.hasProperty('couchTestMods')) {
+    def extraMods = project.property('couchTestMods').split(java.util.regex.Pattern.quote(File.pathSeparator))
+    tasks.named('creativeChecks', JavaExec) {
+        systemProperty 'fabric.addMods', files(extraMods).asPath
+    }
+}

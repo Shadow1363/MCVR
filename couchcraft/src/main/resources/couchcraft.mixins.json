@@ -3,6 +3,8 @@
 	"package": "dev.couchcraft.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"VoiceManagerMixin",
+		"VoiceChannelMixin",
 		"VitrailRegistryMixin",
 		"VitrailFrameAccess",
 		"VitrailViewMixin",

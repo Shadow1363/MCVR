@@ -70,3 +70,13 @@ Pending PS5 verification, keep ImmediatelyFast disabled, Sodium 0.9.2 and Sodium
 Couchcraft mcvr.15 gives Vitrail 0.13.0-beta a separate camera history per player. While split, it requests fresh shadow passes and disables Vitrail's shared temporal accumulation. Shader packs can still implement their own history effects. Redrawing shadows may reduce frame rate.
 
 Desktop TV and hybrid checks exercised 600 switches across three simulated seats. Two-player PS5 testing showed partial success. Shadow artifacts and pack freezes remain possible. Test BSL with ImmediatelyFast off, one player stationary and the other rotating and walking. Swap roles. Check for moving shadows, ghosting and frame rate changes. If needed, disable the pack's TAA and motion blur for comparison. Body Camera Shader v1.6.2 froze after rendering on Test 57. A fix has yet to be confirmed.
+
+## Test 61 • Online couch voice and shader reloads
+
+PS5 verification pending. Test 59 with Simple Voice Chat 2.6.28+26.3 reset the shared voice connection on P2 join. Vitrail 0.13.0-beta logged repeated registry reloads with BSL 10.1.9.
+
+Couchcraft mcvr.16 keeps the voice connection on P1. One microphone transmits from P1's location. P2 joining or leaving should leave P1 connected. No independent guest microphone or proximity stream is provided. The same-dimension Vitrail reload check now covers remote couch guests too. Actual world registries stay separate.
+
+1. Select the DualSense input and headset output in PS5 Sound settings. Route game audio to the headset. In Simple Voice Chat use the PS5 system microphone and PS5 Speakers. Check mute and activation mode.
+2. With shaders off, have a remote player verify P1 can speak and hear them. Join P2, leave and rejoin. Check two-way audio each time. Look for "voice P1 retained" in exceptions.log and check that joining P2 does not restart voice.
+3. Enable BSL with both players in the same dimension. Check both views, movement and audio. A continuing stream of "reloading the pack" messages after loading indicates a regression.
