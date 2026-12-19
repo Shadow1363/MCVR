@@ -113,3 +113,7 @@ if (project.hasProperty('sodiumJar')) {
         }
     }
 }
+
+// No Vitrail code or API stubs on the runtime classpath.
+sourceSets { vitrailApi {} }
+dependencies { compileOnly sourceSets.vitrailApi.output }

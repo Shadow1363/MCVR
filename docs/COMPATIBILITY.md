@@ -64,3 +64,9 @@ On Test 56 with ImmediatelyFast disabled, two players joined an integrated serve
 Couchcraft mcvr.14 uses the host registry identity for Vitrail's reload check when a local guest shares the host's dimension. The players keep separate registry data. Remote servers and different dimensions retain Vitrail's normal behavior.
 
 Pending PS5 verification, keep ImmediatelyFast disabled, Sodium 0.9.2 and Sodium Extra 0.9.5 installed. Join with two players in the same dimension, then select BSL. Check both views for smooth movement and correct lighting. In exceptions.log, check that repeated registry reload messages and target allocations stop once the pack settles.
+
+## Split-screen camera and shadow test 58
+
+Couchcraft mcvr.15 gives Vitrail 0.13.0-beta a separate camera history per player. While split, it requests fresh shadow passes and disables Vitrail's shared temporal accumulation. Shader packs can still implement their own history effects. Redrawing shadows may reduce frame rate.
+
+Desktop TV and hybrid checks exercised 600 switches across three simulated seats. PS5 rendering is unverified. Test BSL with ImmediatelyFast off, one player stationary and the other rotating and walking. Swap roles. Check for moving shadows, ghosting and frame rate changes. If needed, disable the pack's TAA and motion blur for comparison. Body Cam reportedly froze on Test 57 and remains unverified.

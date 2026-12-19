@@ -23,6 +23,15 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
                 var defines = Class.forName("dev.vitrail.render.PackDefines", false, loader);
                 if (java.util.Arrays.stream(defines.getDeclaredMethods()).noneMatch(m -> m.getName().contains("shaderRegistryStamp")))
                     throw new AssertionError("Missing Vitrail registry stamp redirect");
+                for (String pair : java.util.List.of("PackValues:playerFrame", "FrameState:oldHandLight",
+                        "ShadowAmortisation:shadowInterval", "TemporalAccumulation:temporalHistory")) {
+                    var parts = pair.split(":");
+                    var target = Class.forName("dev.vitrail.render." + parts[0], false, loader);
+                    if (java.util.Arrays.stream(target.getDeclaredMethods()).noneMatch(m -> m.getName().contains(parts[1])))
+                        throw new AssertionError("Missing Vitrail integration " + pair);
+                }
+                verifyShaderViews(loader);
+                System.out.println("PASS Vitrail per-player frame and shadow hooks");
                 Object registry = new Object();
                 if (PlayerContext.shaderRegistryKey(registry) != registry) throw new AssertionError("Solo registry changed");
                 System.out.println("PASS Vitrail registry stamp redirect");
@@ -147,5 +156,50 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             System.out.println("PASS four creative grids and 400 switches with zero redundant rebuilds, permission change rebuilt");
             System.exit(0);
         } catch(Throwable t) {t.printStackTrace(); System.exit(1);}
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyShaderViews(ClassLoader loader) throws Exception {
+        var values = Class.forName("dev.vitrail.render.PackValues", true, loader);
+        var create = values.getDeclaredConstructor();
+        create.setAccessible(true);
+        Object pack = create.newInstance();
+        var world = values.getMethod("world");
+        Object main = world.invoke(pack);
+        var active = Couch.class.getDeclaredField("current");
+        var seats = Couch.class.getDeclaredField("CONTEXTS");
+        active.setAccessible(true);
+        seats.setAccessible(true);
+        var players = (java.util.List<PlayerContext>) seats.get(null);
+        if (!players.isEmpty() || active.get(null) != null) throw new AssertionError("Expected pre-launch");
+        var ctor = PlayerContext.class.getDeclaredConstructors()[0];
+        ctor.setAccessible(true);
+        try {
+            for (int i=0;i<3;i++) players.add((PlayerContext)ctor.newInstance(i,"Seat"+i,
+                java.util.UUID.randomUUID(),null,null,null,null,null,null));
+            var history = new Object[]{main,null,null};
+            for (int i=0;i<600;i++) {
+                int seat=i%3;
+                active.set(null,players.get(seat));
+                Object state=world.invoke(pack);
+                if (history[seat]==null) history[seat]=state;
+                if (state!=history[seat]) throw new AssertionError("Camera history lost");
+            }
+            if (history[0]==history[1] || history[0]==history[2] || history[1]==history[2])
+                throw new AssertionError("Shared camera history");
+            var shadows=Class.forName("dev.vitrail.render.ShadowAmortisation",true,loader);
+            if (!Integer.valueOf(0).equals(shadows.getMethod("frames").invoke(null)))
+                throw new AssertionError("Shared shadow reuse enabled");
+            var temporal=Class.forName("dev.vitrail.render.TemporalAccumulation",true,loader);
+            var wanted=temporal.getDeclaredMethod("wanted");
+            wanted.setAccessible(true);
+            if (!Boolean.FALSE.equals(wanted.invoke(null))) throw new AssertionError("Shared history enabled");
+            values.getMethod("leaveWorld").invoke(pack);
+            if (world.invoke(pack)==history[2]) throw new AssertionError("Stale guest history");
+        } finally {
+            active.set(null,null);
+            players.clear();
+        }
+        if (world.invoke(pack)!=main) throw new AssertionError("Primary state lost");
     }
 }

@@ -4,6 +4,10 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"VitrailRegistryMixin",
+		"VitrailFrameAccess",
+		"VitrailViewMixin",
+		"VitrailShadowMixin",
+		"VitrailTemporalMixin",
 		"PlayerInfoMixin",
 		"access.SkinInvoker",
 		"access.CreativeScreenAccess",
