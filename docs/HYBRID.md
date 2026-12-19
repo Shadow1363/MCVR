@@ -1,6 +1,8 @@
-# Hybrid VR + TV · Test 52
+# Hybrid VR + TV · v0.8.1
 
 This experimental loader runs one headset player and up to three TV guests in a shared local Minecraft 26.3 world. P1 uses PS VR2 and Sense controllers. Each TV guest uses a separate DualSense. The players share a JVM and audio. The existing Fabric PSVR2 and Fabric Couch Co-op instances keep their own modes.
+
+Three-player hybrid play with Sodium worked on PS5. The fourth player is experimental. If the third DualSense cannot connect wirelessly, try a USB data cable and select **Settings → Accessories → Controller (General) → Communication Method → Use USB Cable**. The console must recognize it as a separate controller before the player can join.
 
 ## Four-player trial
 

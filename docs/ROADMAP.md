@@ -1,6 +1,6 @@
 # MCVR roadmap
 
-**Current release · [v0.8](https://github.com/Shadow1363/MCVR/releases/tag/v0.8)** adds [hybrid VR and TV co-op](HYBRID.md) on one PS5.
+**Current release · [v0.8.1](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.1)** adds optional Sodium to both co-op loaders and supports two TV guests alongside PS VR2.
 
 | Version | Focus | What counts as success |
 | --- | --- | --- |
@@ -9,6 +9,7 @@
 | v0.7 | [Four-player TV co-op](COUCH-ONLINE.md) | Shipped with up to four players in local worlds and on compatible Java servers. |
 | Unscheduled | [Quest support](QUEST-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
 | v0.8 | [Hybrid VR and TV](HYBRID.md) | Shipped with two independent views in a local world. |
+| v0.8.1 | [Hybrid guests and Sodium](HYBRID.md) | Three players tested on PS5. A fourth hybrid player remains experimental. |
 | Unscheduled | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |
 | v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
 | v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |

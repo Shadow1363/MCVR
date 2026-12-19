@@ -1,4 +1,4 @@
-# MCVR TV co-op · v0.8
+# MCVR TV co-op · v0.8.1
 
 These instructions cover TV-only play. To use a headset and a DualSense together, follow the [hybrid setup](../docs/HYBRID.md).
 
@@ -15,7 +15,7 @@ This local fork of [Zortos’s Couchcraft 0.2.0](https://github.com/zortos293/Co
 
 The PS5 user selects a controller slot. A separate local guest profile selects the Minecraft identity. Profiles live in the instance’s `config/couchcraft-profiles.json`. The world saves player data by UUID. Local guests can play without a separate Microsoft sign-in. For online play, [link a separate Java account for each guest](../docs/COUCH-ONLINE.md).
 
-The launcher skips Controlify and the VR preset for couch instances. Keep Sodium, Iris, Vitrail and Vivecraft out of this test. TV co-op supports four local players or [up to four online players](../docs/COUCH-ONLINE.md). Simultaneous VR and TV play is unavailable.
+Fabric Couch Co-op uses the same Sodium-compatible Couchcraft build as Hybrid. Install **Sodium** for Minecraft 26.3 under **Mods → Browse** and restart. Existing instances can use it. The launcher keeps Vivecraft, Controlify, Sodium Extra, Iris, Vitrail and ImmediatelyFast disabled in TV-only mode. For simultaneous headset and TV play, use the separate [hybrid loader](../docs/HYBRID.md).
 
 For problems, capture the live Minecraft log at `http://<PS5-IP>:8765/exceptions.log` and note the last successful step. Look for `[Couchcraft]` lines for controller detection, profile selection and joining.
 

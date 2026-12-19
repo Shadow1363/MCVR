@@ -5,7 +5,7 @@ MCVR targets Minecraft Java 26.3 with Fabric and bundled Vivecraft. The followin
 | Mod or feature | Reported support | Notes |
 | --- | --- | --- |
 | Vitrail | Experimental | Player confirmed the GUI returned with shaders on Test 28. See pack-specific limits below. |
-| Sodium | Working in VR | Tested again on Test 25 alongside Sodium Extra and ImmediatelyFast. |
+| Sodium | Working in solo VR and three-player hybrid | Optional in both co-op loaders. Desktop checks passed with Fabric 0.9.4+mc26.3 in TV-only and hybrid modes. TV-only gameplay with Sodium still needs a console test. |
 | Sodium Extra | Working in VR | The FPS overlay can count multiple render passes per headset frame. |
 | ImmediatelyFast | Working in VR | Tested in the same mod set. Individual performance gains were not measured. |
 | Proximity voice chat | Reported working in multiplayer | Exact voice chat mod and version still need confirmation. |
