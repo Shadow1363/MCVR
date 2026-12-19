@@ -4,7 +4,7 @@ import java.util.*;
 /** Controller model. Native UI is independent; downloads and authentication use workers. */
 public final class ProsperoLauncher {
  static final int FIELD_COUNT=131;
- private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=14,SETTINGS_VISIBLE=6;
+ private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=15,SETTINGS_VISIBLE=6;
  private static final int MEMORY_PICKER=13,MOD_VERSION_PICKER=17;
  private String versionProject,versionTitle;
  private List<ProsperoModrinth.Release> releases=List.of();
@@ -350,6 +350,7 @@ public final class ProsperoLauncher {
    else{confirmingCleanup=true;row=0;message="";}
   }
  }
+ private boolean secondMic,routedP2;
  private String micStatus="With both players ready, press X to test both inputs. No recordings.";
  private void micTest(){
   message="";micStatus="Opening both inputs...";
@@ -418,6 +419,13 @@ public final class ProsperoLauncher {
    case 8->{if(confirm)dropdown(5,settings.background-1);return;}
    case 9->settings.vibration=!settings.vibration;
    case 13->{if(confirm&&!busy)micTest();return;}
+   case 14->{
+    if(!busy){
+     secondMic=!secondMic;
+     message="Voice uses "+(secondMic?"P2":"P1")+" input for this launch. Choose DualSense in PS5 Sound settings.";
+    }
+    return;
+   }
    case 12->{
     if(confirm&&!busy){
      losslessStatus=checkLossless(Path.of("/app0"));
@@ -826,7 +834,13 @@ public final class ProsperoLauncher {
     catch (java.io.IOException failure) { System.err.println("Controlify screen guide preset could not be saved."); }
    }
   }
-  microphone.prepare(); // Automatic system input; physical controller/system mute remains authoritative.
+  if(secondMic || routedP2){
+   int route=ClientStartup25.psvr2(50,new float[]{secondMic?2:1},null,null,null);
+   if(route!=0){message="P2 mic requires exactly two signed-in PS5 users. Check Settings.";return;}
+   ProsperoMicrophone.enable(false);routedP2=secondMic;
+   System.err.println("MCVR_MIC selected=P"+(secondMic?2:1));
+  }
+  microphone.prepare(); // System mute and input-device selection remain authoritative.
   installer.verify(installed);receipt=installed;loader=installer.loader(installed);if("fabric".equals(instance.loader)){var f=fabric.read(instance.version);loader=fabric.loader(f,loader);fabricLoaderVersion=f.loader;}detail=instance;offlineLaunch=offline;localLaunchName=localProfileSelected()?library.settings().localPlayer:"";launchPrepared=true;launch=!awaitingTutorial;message="Starting "+instance.name;
  }
  static boolean supported(String version){return "26.2".equals(version)||"26.3".equals(version)||snapshot(version)||Prospero121.supported(version,"vanilla");}
@@ -1853,7 +1867,7 @@ public final class ProsperoLauncher {
    settingsFirst=Math.min(settingsFirst,row);
    if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
    f[85]=heap==null?ProsperoHeap.LABELS.get(1):ProsperoHeap.LABELS.get(heap.selected);
-   f[87]=losslessStatus;f[88]=micStatus;
+   f[87]=losslessStatus;f[88]=micStatus;f[89]=secondMic?"P2 input":"P1 input";
    f[86]=heap==null?"Restart MCVR after changing the preset.":heap.detail();
    f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);
    f[107]=library.settings().serverBeta?"ON":"OFF";

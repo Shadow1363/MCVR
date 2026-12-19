@@ -1,4 +1,5 @@
 #define MCVR_LSFG 1
+#define MCVR_MIC_ROUTE 1
 #include "../../client/psvr2/bridge.hpp"
 extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
  return flow==75 && size==3 && bytes[0]==42 && bytes[2]==84 ? 0 : -3;
@@ -8,7 +9,11 @@ extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
 
 static int micPass=0,livePorts=0;
 static bool guestPadReady=false;
-extern "C" int sceAudioInOpen(int user,unsigned type,unsigned index,unsigned grain,unsigned rate,unsigned format){
+extern "C" JNIEXPORT jint JNICALL Java_ClientStartup25_testRoute(JNIEnv*,jclass){
+ return prospero_vr::__wrap_sceAudioInOpen(5,1,0,0,16000,1);
+}
+extern "C" int __real_sceAudioInOpen(int user,unsigned type,unsigned index,unsigned grain,unsigned rate,unsigned format){
+ if(!grain)return user;
  assert(type==1&&index==0&&grain==256&&rate==16000&&format==1);
  if(user==5){assert(!livePorts);micPass++;}
  if(user==6 && micPass==1)return -100;

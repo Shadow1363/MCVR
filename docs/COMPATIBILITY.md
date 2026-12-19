@@ -90,3 +90,14 @@ Couchcraft mcvr.16 keeps the voice connection on P1. One microphone transmits fr
 ## Test 63 • Launcher microphone detection
 
 Test 62 returned 0xffffffff on every launcher test attempt. Its preflight depended on the guest controller handle that SDL normally opens in game. Test 63 gets the two signed-in PS5 users directly. Sign in only P1 and P2 for this test so the second input is unambiguous. Open Settings → Two-player microphones and press X once. During the two prompts, speak into the requested mic only. The diagnostic reports input-open failures separately and logs aggregate level and mute counts, without audio or user IDs. Separate in-game voice connections remain pending hardware verification.
+
+## Test 64 • Couch voice input
+
+Test 63 opened both signed-in users' inputs. Neither reported mute during the prompts. The second pass showed a stronger signal from each prompted input. In-game, Simple Voice Chat opened one system source. An audio worker also lost the player level while P2 loaded.
+
+1. In PS5 Sound settings choose the controller mic for the speaking user, when available. Keep the headset as output. If a wired headset takes over that controller's input, use the other user's bare controller.
+2. In the launcher choose Settings → Game microphone. P1 is the default. P2 requires exactly two signed-in users and resets when the launcher restarts. The selection applies to the game's OpenAL microphone for that launch. Get the second user's agreement before selecting their mic.
+3. In a Couch instance with Simple Voice Chat 2.6.28, select PS5 mic +12 dB. Try +24 dB only for quiet input. These are gain profiles for the chosen system input. Default and PS5 system microphone use normal gain. Leave the system mute and voice activation settings under player control.
+4. Test with a nearby remote player before and after P2 joins. Check the MCVR_MIC frame peaks and sendOk/sendFailed counts in exceptions.log. Successful sends are local reports and cannot confirm audibility at the receiver. Check for AudioChannel errors when P2 loads.
+
+This build keeps one proximity connection at P1's position. The physical source for each user follows PS5 routing. No audio samples are logged.

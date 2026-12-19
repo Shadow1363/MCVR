@@ -10,12 +10,20 @@ import javax.imageio.ImageIO;
 import java.util.Arrays;
 import dev.couchcraft.context.Layouts;
 import dev.couchcraft.input.Gamepads;
+import dev.couchcraft.input.VoiceGain;
 import dev.couchcraft.input.PadController;
 import dev.couchcraft.input.SearchKeyboard;
 import java.nio.file.Files;
 
 public final class ConsoleChecks {
     public static void main(String[] args) throws Exception {
+        var names = VoiceGain.profiles(java.util.List.of("PS5 system microphone (select DualSense in PS5 settings)"));
+        assert names.size()==3 && VoiceGain.profiles(names).size()==3;
+        assert VoiceGain.factor(null)==1 && VoiceGain.factor(names.get(1))==4;
+        short[] sample = {0, 1, -1, 32767, -32768};
+        assert VoiceGain.apply(sample, VoiceGain.factor(names.get(2)))==32768;
+        assert Arrays.equals(sample, new short[]{0,16,-16,32767,-32768});
+        System.out.println("PASS PS5 input profiles, silence and clipping");
         assert PadController.cursorPosition(480, 0, true) == 480;
         assert PadController.cursorPosition(480, 960, false) == 480;
         assert PadController.cursorPosition(480, 960, true) == 1440;

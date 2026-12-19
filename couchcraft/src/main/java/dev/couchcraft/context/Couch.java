@@ -31,6 +31,7 @@ import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.Connection;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -53,6 +54,9 @@ public final class Couch {
 	private static final List<PlayerContext> PENDING_REMOVALS = new ArrayList<>();
 
 	private static @Nullable PlayerContext current;
+    // Audio workers cannot use the mutable render context while the guest loads.
+    private static volatile @Nullable LocalPlayer primaryVoice;
+    public static @Nullable LocalPlayer voicePlayer() { return primaryVoice; }
 	private static boolean layoutDirty = true;
 	private static int lastWidth = -1;
 	private static int lastHeight = -1;
@@ -425,6 +429,7 @@ public final class Couch {
 		VirtualWindow.Frame previousFrame = VirtualWindow.active();
 		if (previous != context) {
 			if (previous != null) {
+				if (previous.primary) primaryVoice = minecraft.player;
 				previous.saveFrom(minecraft);
 			}
 
@@ -432,7 +437,9 @@ public final class Couch {
 			try {
 				context.loadInto(minecraft);
 				current = context;
+				if (context.primary) primaryVoice = null;
 			} catch (RuntimeException | Error failure) {
+				if (previous != null && previous.primary) primaryVoice = null;
 				Hybrid.select(previous != null && !previous.primary);
 				throw failure;
 			}
@@ -460,12 +467,14 @@ public final class Couch {
 			Minecraft minecraft = Minecraft.getInstance();
 			if (this.previous != null && current != this.previous) {
 				try {
+					if (current.primary) primaryVoice = minecraft.player;
 					current.saveFrom(minecraft);
 				} finally {
 					Hybrid.select(!this.previous.primary);
 				}
 				this.previous.loadInto(minecraft);
 				current = this.previous;
+				if (this.previous.primary) primaryVoice = null;
 			}
 
 			VirtualWindow.set(this.previousFrame);

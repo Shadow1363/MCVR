@@ -43,8 +43,12 @@ public class ApprovedMenuTest {
    var settings=new ProsperoLauncher(null,root,null);
    set(settings,"page",2);set(settings,"row",12);
    String[] check=settings.tick(0);
-   assert check[83].equals("14")&&check[88].contains("both inputs")&&check[84].equals("7")&&check[87].contains("Offscreen");
+   assert check[83].equals("15")&&check[88].contains("both inputs")&&check[84].equals("7")&&check[87].contains("Offscreen");
    assert !settings.tick(0x4000)[87].equals(check[87]);
+   settings.tick(0x40);
+   assert settings.tick(0x40)[89].equals("P1 input");
+   assert settings.tick(0x4000)[89].equals("P2 input");
+   assert settings.tick(0x4000)[89].equals("P1 input");
    set(app,"detail",vr);set(app,"page",12);set(app,"row",18);
    assert app.tick(0)[95].equals("Apply VR preset");
    app.tick(0x20);app.tick(0x4000);
