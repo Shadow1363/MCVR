@@ -4,7 +4,7 @@ import java.util.*;
 /** Controller model. Native UI is independent; downloads and authentication use workers. */
 public final class ProsperoLauncher {
  static final int FIELD_COUNT=131;
- private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=13,SETTINGS_VISIBLE=6;
+ private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=14,SETTINGS_VISIBLE=6;
  private static final int MEMORY_PICKER=13,MOD_VERSION_PICKER=17;
  private String versionProject,versionTitle;
  private List<ProsperoModrinth.Release> releases=List.of();
@@ -350,6 +350,46 @@ public final class ProsperoLauncher {
    else{confirmingCleanup=true;row=0;message="";}
   }
  }
+ private String micStatus="With both players ready, press X to test both inputs. No recordings.";
+ private void micTest(){
+  micStatus="Opening both inputs...";
+  runTask("MIC TEST",attempt->{
+   int result=ClientStartup25.psvr2(47,null,null,null,null);
+   if(result!=0){
+    String status=result==-1?"Connect two controllers as different PS5 users.":result==-6?"Restart MCVR before testing again.":"Could not open both inputs ("+Integer.toHexString(result)+").";
+    synchronized(this){if(!cancelled(attempt))micStatus=status;}
+    System.err.println("MCVR_MIC open="+Integer.toHexString(result));return;
+   }
+   float[] sample=new float[4];
+   int[][] peaks=new int[2][2];
+   try{
+    for(int phase=0;phase<2&&result==0;phase++){
+     String prompt=phase==0?"P1 speak into DualSense. P2 stay quiet.":"P2 speak into headset. P1 stay quiet.";
+     long start=System.nanoTime();
+     for(int count=0;count<600;count++){
+      if(cancelled(attempt))return;
+      long elapsed=(System.nanoTime()-start)/1000000;
+      if(elapsed>=5000)break;
+      result=ClientStartup25.psvr2(48,sample,null,null,null);
+      if(result!=0)break;
+      if(elapsed>750)for(int i=0;i<2;i++)peaks[phase][i]=Math.max(peaks[phase][i],(int)sample[i]);
+      if(count%6==0)synchronized(this){
+       if(cancelled(attempt))return;
+       micStatus=prompt+"   "+(5-elapsed/1000)+"s     P1 "+(sample[2]>0?"muted":(int)sample[0])+"   P2 "+(sample[3]>0?"muted":(int)sample[1]);
+       cached=null;
+      }
+     }
+    }
+   }finally{
+    if(ClientStartup25.psvr2(49,null,null,null,null)!=0)result=-6;
+    System.err.println("MCVR_MIC result="+result+" levels="+Arrays.deepToString(peaks));
+    synchronized(this){
+     micStatus=result==-6?"Device close failed. Restart MCVR.":cancelled(attempt)?"Test cancelled.":result!=0?"Input changed or unavailable. Retry.":"P1 spoke "+Arrays.toString(peaks[0])+"    P2 spoke "+Arrays.toString(peaks[1])+"    X to retry";
+     cached=null;
+    }
+   }
+  });
+ }
  private void settingsInput(int direction,boolean confirm)throws Exception {
   var settings=library.settings();
   switch(row){
@@ -363,6 +403,7 @@ public final class ProsperoLauncher {
    case 7->{if(confirm)dropdown(8,settings.theme);return;}
    case 8->{if(confirm)dropdown(5,settings.background-1);return;}
    case 9->settings.vibration=!settings.vibration;
+   case 13->{if(confirm&&!busy)micTest();return;}
    case 12->{
     if(confirm&&!busy){
      losslessStatus=checkLossless(Path.of("/app0"));
@@ -1586,6 +1627,10 @@ public final class ProsperoLauncher {
   cached=null;return state();
  }
  private String[] tickModel(int buttons){
+  if(busy&&task.equals("MIC TEST")){
+   if((buttons&0x2000)!=0){cancel();micStatus="Stopping test...";cached=null;}
+   return state();
+  }
   if(!guestLogin.isEmpty()){
    if((buttons>>>28)==0&&(buttons&0x2000)!=0){
     cancel();finishGuestLogin();message="Guest sign-in cancelled.";
@@ -1794,7 +1839,7 @@ public final class ProsperoLauncher {
    settingsFirst=Math.min(settingsFirst,row);
    if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
    f[85]=heap==null?ProsperoHeap.LABELS.get(1):ProsperoHeap.LABELS.get(heap.selected);
-   f[87]=losslessStatus;
+   f[87]=losslessStatus;f[88]=micStatus;
    f[86]=heap==null?"Restart MCVR after changing the preset.":heap.detail();
    f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);
    f[107]=library.settings().serverBeta?"ON":"OFF";

@@ -5,6 +5,9 @@ import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
 import com.mojang.authlib.services.ProfileActionType;
 import com.mojang.authlib.services.ProfileResult;
 import dev.couchcraft.mixin.access.MinecraftAccessor;
+import dev.couchcraft.mixin.access.ConnectScreenAccessor;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.network.protocol.common.ClientboundTransferPacket;
 import java.net.InetSocketAddress;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -44,6 +47,20 @@ public final class OnlineGuest implements AutoCloseable {
 	}
 
 	private static Connection enabledHost;
+    private record Transfer(ConnectScreen screen, String destination, long started) {}
+    private static Transfer pendingTransfer;
+    private static String destination;
+
+    // Only a vanilla P1 transfer may move the existing seat selection. A new
+    // guest still needs an explicit Options press and all normal join checks.
+    public static void transferring(Connection old, ClientboundTransferPacket packet) {
+        var mc = Minecraft.getInstance();
+        if (!mc.isSameThread() || old != enabledHost || !(mc.gui.screen() instanceof ConnectScreen screen)) return;
+        String host = packet.host();
+        if (host.contains(":") && !host.startsWith("[")) host = "[" + host + "]";
+        pendingTransfer = new Transfer(screen, host + ":" + packet.port(), System.nanoTime());
+        System.out.println("MCVR_COUCH P1 transfer pending");
+    }
 
 	public static String key(int seat) {
 		if (seat < 1 || seat > 3) throw new IllegalArgumentException("Invalid guest slot");
@@ -53,8 +70,26 @@ public final class OnlineGuest implements AutoCloseable {
 	// The launcher rechecks both account sessions on every explicit Options press.
 	public static void checkHost(Minecraft mc) {
 		if (enabledHost == null) return;
+        Transfer move = pendingTransfer;
+        if (move != null) {
+            Connection next = ((ConnectScreenAccessor)(Object)move.screen()).couchcraft$connection();
+            var listener = mc.getConnection();
+            if (System.nanoTime() - move.started() < 60_000_000_000L) {
+                if (next != null && next.isConnected() && listener != null && listener.getConnection() == next) {
+                    enabledHost = next;
+                    destination = move.destination();
+                    pendingTransfer = null;
+                    System.out.println("MCVR_COUCH P1 transfer complete; Options to rejoin");
+                    return;
+                }
+                if (mc.gui.screen() == move.screen() || (next != null && next.isConnected() && listener == null
+                        && mc.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen)) return;
+            }
+            pendingTransfer = null;
+        }
 		if (enabledHost.isConnected() && (mc.getConnection() == null || mc.getConnection().getConnection() == enabledHost)) return;
 		enabledHost = null;
+		destination = null;
 		for (int seat = 1; seat <= 3; seat++) System.clearProperty(key(seat));
 		try {
 			Class.forName("ProsperoLauncher", false, ClassLoader.getSystemClassLoader())
@@ -66,7 +101,7 @@ public final class OnlineGuest implements AutoCloseable {
 		var target = mc.getCurrentServer();
 		if (target == null || target.isRealm() || !(host.getRemoteAddress() instanceof InetSocketAddress address)
 				|| address.isUnresolved() || !mc.allowsMultiplayer()) throw new IllegalStateException();
-		var server = new ServerData(target.name, target.ip, ServerData.Type.OTHER);
+		var server = new ServerData(target.name, destination == null ? target.ip : destination, ServerData.Type.OTHER);
 		var hostId = mc.getUser().getProfileId();
 		if (enabledHost != null && enabledHost != host) throw new IllegalStateException();
 		enabledHost = host;

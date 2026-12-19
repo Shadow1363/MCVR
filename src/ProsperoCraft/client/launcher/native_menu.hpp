@@ -509,6 +509,7 @@ inline void compose_content(Canvas& c) noexcept {
    {"Storage","See what uses space and clean unused downloads.","Manage"},
    {"Java memory",fields[86].data(),fields[85].data()},
    {"Lossless Scaling",fields[87].data(),"Stereo test"},
+   {"Two-player microphones",fields[88].data(),"Test inputs"},
   };
   constexpr int count=sizeof(rows)/sizeof(rows[0]);
   const int first=std::clamp(number(84),0,count-settings_rows_visible);

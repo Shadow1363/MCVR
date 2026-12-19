@@ -6,6 +6,21 @@ extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
 #include <cassert>
 #include <cstring>
 
+static int micPass=0,livePorts=0;
+extern "C" int sceAudioInOpen(int user,unsigned type,unsigned index,unsigned grain,unsigned rate,unsigned format){
+ assert(type==1&&index==0&&grain==256&&rate==16000&&format==1);
+ if(user==5){assert(!livePorts);micPass++;}
+ if(user==6 && micPass==1)return -100;
+ ++livePorts;return user;
+}
+extern "C" int sceAudioInInput(int port,void *out){
+ assert(livePorts==2);
+ for(int i=0;i<256;i++)static_cast<short*>(out)[i]=port==5?-101:202;
+ return 256;
+}
+extern "C" int sceAudioInGetSilentState(int port){return micPass==3&&port==6;}
+extern "C" int sceAudioInGetRerouteCount(int){return 1;}
+extern "C" int sceAudioInClose(int){assert(livePorts>0);--livePorts;return 0;}
 static int starts, closes, repeats, warm, outputs;
 extern "C" int mcvr_lsfg_start(int flow,const unsigned char*,int size,unsigned eye,unsigned count){
  outputs=count;

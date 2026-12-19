@@ -5,6 +5,14 @@
 #include "effects.hpp"
 #include "early.hpp"
 #include "flat.hpp"
+#include "dual_mic.hpp"
+extern "C" {
+int sceAudioInOpen(int,unsigned,unsigned,unsigned,unsigned,unsigned);
+int sceAudioInInput(int,void*);
+int sceAudioInGetSilentState(int);
+int sceAudioInGetRerouteCount(int);
+int sceAudioInClose(int);
+}
 extern "C" void pc_vr_note(const char*,int);
 
 extern "C" void pc_vr_begin();
@@ -152,6 +160,22 @@ struct Interpolation {
 // ClientStartup25 serializes calls. The provider owns the mappings through close.
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                              jobject a, jobject b, jobject c) {
+    if(op>=47 && op<=49){
+        static DualMic test{{sceAudioInOpen,sceAudioInInput,sceAudioInGetSilentState,
+                             sceAudioInGetRerouteCount,sceAudioInClose}};
+        if(op==47){
+            CouchPads pads;
+            float state[40]={};
+            if((pads.sample(state)&3)!=3)return -1;
+            return test.start(pads.users[0],pads.users[1]);
+        }
+        if(op==49)return test.stop();
+        if(!values || env->GetArrayLength(values)!=4)return -4;
+        float levels[4]={};
+        int rc=test.levels(levels);
+        if(!rc)env->SetFloatArrayRegion(values,0,4,levels);
+        return rc;
+    }
     if(op==45) {
         if(!values || env->GetArrayLength(values)!=40) return -1;
         static CouchPads couch;

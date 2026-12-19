@@ -26,6 +26,11 @@ public abstract class ClientCommonPacketListenerImplMixin {
 		}
 	}
 
+    @Inject(method = "handleTransfer", at = @At("RETURN"))
+    private void couchcraft$hostTransfer(net.minecraft.network.protocol.common.ClientboundTransferPacket packet, CallbackInfo ci) {
+        dev.couchcraft.net.OnlineGuest.transferring(connection, packet);
+    }
+
 	@Inject(method = "handleResourcePackPush", at = @At("HEAD"), cancellable = true)
 	private void couchcraft$guestPack(net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket pack, CallbackInfo ci) {
 		if (!dev.couchcraft.context.Couch.isGuestConnection(connection) || connection.isMemoryConnection()) return;

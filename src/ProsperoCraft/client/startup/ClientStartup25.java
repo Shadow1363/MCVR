@@ -555,7 +555,8 @@ public final class ClientStartup25 {
    }
    catch(InvocationTargetException failure){throw failure.getCause();}
    stage("Original Main returned;this alone does not establish menu or gameplay success");
-   session.verifyCleanReturn(ProsperoLauncher.runningGameLoader());
+   session.awaitCleanReturn(ProsperoLauncher.runningGameLoader(),2000,
+     text->{stage(text);console.println(text);});
    ProsperoFailure.clear(reports);
    normalQuit=true;
    stage("PS5_SESSION CLEAN_QUIT; original SDL/window/renderer/audio shutdown complete; replacing process before library/relaunch");

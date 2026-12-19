@@ -80,3 +80,9 @@ Couchcraft mcvr.16 keeps the voice connection on P1. One microphone transmits fr
 1. Select the DualSense input and headset output in PS5 Sound settings. Route game audio to the headset. In Simple Voice Chat use the PS5 system microphone and PS5 Speakers. Check mute and activation mode.
 2. With shaders off, have a remote player verify P1 can speak and hear them. Join P2, leave and rejoin. Check two-way audio each time. Look for "voice P1 retained" in exceptions.log and check that joining P2 does not restart voice.
 3. Enable BSL with both players in the same dimension. Check both views, movement and audio. A continuing stream of "reloading the pack" messages after loading indicates a regression.
+
+## Test 62 • Dual input test, multiplayer transfers and exit diagnostics
+
+- In launcher Settings, open Two-player microphones with two controllers assigned to separate PS5 users. Connect the headset to the second controller. With both players ready, press X. Speak in turn as prompted. Each pair shows the strongest average input levels for P1 and P2 during that turn. The test discards audio and logs only levels and status. Circle cancels. Cross-talk, mute or a shared system route can make the result inconclusive. Gameplay still uses Test 61 shared voice until separate inputs and voice clients are working.
+- When P1 changes regions via a Minecraft transfer, wait for the destination to load, then press Options on P2 for a fresh join. The launcher keeps the selection pending for up to 60 seconds for the specific transfer connection. An ordinary disconnect still clears guests. Servers that accept only transferred connections may reject a fresh join.
+- After quitting normally, check the PS5_SESSION AUDIT result in exceptions.log. The clean-return check allows up to two seconds for logs and shutdown to settle. A failed audit still reports a failure.
