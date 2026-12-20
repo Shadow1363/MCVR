@@ -1,20 +1,15 @@
 # MCVR roadmap
 
-**Current release · [v0.8.3](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.3)** adds world management, unified Mods navigation and shared couch voice.
+**Current release · [v0.8.4](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.4)** adds browser world management and cross-instance ZIP transfers, tested on PS5.
 
-## Next up • Worlds and browser management
+## Next up • Data packs and minigames
 
-**Test 68 · awaiting PS5 testing.** Open **Browser uploads / Reports** and choose an instance → **Worlds**. Rename, duplicate, back up or restore a copy. Choose **Download ZIP** to save a world to your device. Keep the launcher screen open until the download finishes.
-
-Upload one Java save per ZIP with `level.dat` at the root or inside a single folder. The archive and expanded world each have a 16 GiB limit. Leave space for both on the console. Imports create new folders. A matching name gets an **(Imported)** suffix. Check the destination's game version and mods before opening the copy.
-
-For console testing, download a small save, upload it into the same instance and open both copies independently. Check that the browser Back button and instance links keep the pairing form hidden during a valid session. Disconnect should show the form again.
+Browse Modrinth for the instance version, upload a custom ZIP and manage packs independently for each world. Back up saves automatically before changes. Start with a Lava Rises lobby and support custom maps for future games.
 
 [Launcher plan and acceptance tests](LAUNCHER-PLAN.md) · [Interactive menu preview](launcher-preview.html) (download and open in a browser)
 
 | Proposed version | Player-facing change | First hardware check |
 | --- | --- | --- |
-| v0.8.4 | World settings and browser ZIP transfers | Download a world, upload it as a copy and confirm both saves load independently. |
 | v0.8.5 | Per-world data pack downloads and management | Install a pack in one of two worlds, verify the other is unchanged, then roll back. |
 | v0.8.6 | Bring the same navigation to shaders, resource packs and settings | Complete the setup from the sofa with DualSense and Sense, then repeat with a mouse. |
 | v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
