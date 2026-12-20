@@ -134,7 +134,7 @@ final class ProsperoWeb implements AutoCloseable {
    String[] route=path.split("/");require(route.length==5&&route[1].equals("content"),404,"Page unavailable");
    var instance=library.instances().stream().filter(i->i.id.equals(route[2])).findFirst().orElseThrow(()->new Refused(404,"Instance unavailable"));
    String kind=route[3];
-   if(kind.equals("worlds")){worlds(socket,in,out,instance,method,route[4],length);return;}
+   if(kind.equals("worlds")){worlds(socket,in,out,instance,method,route[4],length,headers);return;}
    require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
    boolean mutate=!method.equals("GET");boolean entered=false,changed=false;
    try{
@@ -247,11 +247,20 @@ final class ProsperoWeb implements AutoCloseable {
       }
       require(!closed,409,"Service stopped; upload cancelled");require(clock.getAsLong()<until,408,"Upload timed out");
  }
+ static void json(OutputStream out,Object body)throws IOException{
+  respond(out,200,"application/json",new Gson().toJson(body),"");
+ }
+ static String smallBody(InputStream in,long length)throws IOException{
+  require(length<=1024,400,"Invalid request size.");
+  byte[] body=in.readNBytes((int)length);
+  require(body.length==length,400,"Incomplete request.");
+  return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(body)).toString();
+ }
  static String worldId(Path path){
   return UUID.nameUUIDFromBytes(path.getFileName().toString().getBytes(StandardCharsets.UTF_8)).toString();
  }
  void worlds(Socket socket,InputStream in,OutputStream out,ProsperoLibrary.Instance instance,
-             String method,String op,long length)throws Exception{
+             String method,String op,long length,Map<String,String> headers)throws Exception{
   var game=library.game(instance);
   var worlds=new ProsperoWorlds(game);
   boolean changed=false;
@@ -270,6 +279,25 @@ final class ProsperoWeb implements AutoCloseable {
      respond(out,200,"application/json","{}","");return;
     }
     var entries=worlds.list();
+    var packs=new ProsperoPacks(game,instance.version,()->closed,new ProsperoDownloads());
+    if(method.equals("GET")&&op.equals("games")){
+     json(out,ProsperoPacks.GAMES.stream().filter(g->g.version().equals(instance.version)).toList());return;
+    }
+    if(method.equals("POST")&&op.startsWith("search.")){
+     require(op.matches("search[.][0-9]{1,3}"),400,"Invalid page.");
+     String query=smallBody(in,length);
+     try{json(out,packs.search(query,Integer.parseInt(op.substring(7))));}
+     catch(Exception failed){throw new Refused(502,"Modrinth search unavailable. Please retry.");}
+     return;
+    }
+    if(method.equals("POST")&&op.startsWith("create.")){
+     String id=smallBody(in,length);
+     var map=id.isEmpty()?null:entries.stream().filter(e->worldId(e.path()).equals(id)).findFirst()
+       .orElseThrow(()->new Refused(404,"Choose an available map."));
+     String name=packs.create(op.substring(7),map);
+     changed=true;json(out,Map.of("name",name));return;
+    }
+
     if(method.equals("GET")&&op.equals("list")){
      var rows=entries.stream().map(e->Map.of("id",worldId(e.path()),"name",e.name(),"info",e.info(),
        "backups",e.backups().stream().map(p->Map.of("id",worldId(p),"date",ProsperoWorlds.stamp(p))).toList())).toList();
@@ -279,6 +307,22 @@ final class ProsperoWeb implements AutoCloseable {
     require(parts.length==2,400,"Choose a world.");
     var entry=entries.stream().filter(e->worldId(e.path()).equals(parts[0])).findFirst()
       .orElseThrow(()->new Refused(404,"Refresh the world list."));
+    if(method.equals("GET")&&parts[1].equals("packs")){json(out,packs.list(entry));return;}
+    if(method.equals("PUT")&&parts[1].equals("upload")){
+     require(length>0&&length<=ProsperoPacks.LIMIT,413,"Choose a ZIP up to 256 MiB.");
+     String name=URLDecoder.decode(headers.getOrDefault("x-pack-name",""),StandardCharsets.UTF_8);
+     temp=Files.createTempFile(game.getParent(),".upload-",".zip");
+     receive(socket,in,temp,length);packs.install(entry,temp,name);
+     changed=true;json(out,Map.of());return;
+    }
+    if(method.equals("POST")&&Set.of("enable","disable","install").contains(parts[1])){
+     String id=smallBody(in,length);
+     if(parts[1].equals("install")){
+      temp=Files.createTempFile(game.getParent(),".download-",".zip");
+      packs.download(entry,id,temp);
+     }else packs.toggle(entry,id,parts[1].equals("enable"));
+     changed=true;json(out,Map.of());return;
+    }
     if(method.equals("GET")&&parts[1].equals("zip")){
      temp=Files.createTempFile(game.getParent(),".world-",".zip");
      worlds.exportZip(entry,temp,()->closed);

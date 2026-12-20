@@ -10,6 +10,10 @@ MCVR is an independent fork by Shadow1363. Changes through 2026-12-17 include na
 - [PS5 Java 25](https://github.com/mateo-cogeanu/ps5-java25-homebrew) by mateo-cogeanu and contributors provides the runtime. Thanks to BlackBearReloaded for the PS5 native app boilerplate, the PS5 payload SDK team, and the OpenJDK, Mesa/RADV, SDL, LWJGL, OpenAL Soft, libwebp and STB contributors. [Runtime notices](notices/PS5-Java.md)
 - [Fabric](https://fabricmc.net/) provides the mod loader. Mod and pack thumbnails belong to their authors. Minecraft belongs to Mojang. Players supply their own account and download game files separately.
 
+## Bundled minigames
+
+- [Lava Rises](https://github.com/Shadow1363/LavaRises/tree/0afcc5c2b207269afb97c428f44ec5877a029969) from Shadow1363's repository, with the original breathofshadows.com attribution, functions, pack metadata and [GPL v3 license](minigames/lava/LICENSE). The source is in `minigames/lava`. MCVR provides the world creator and browser integration.
+
 ## Mods downloaded by the VR preset
 
 Thanks to the developers of [Vitrail](https://modrinth.com/mod/vitrail-shaders), [Fabric API](https://modrinth.com/mod/fabric-api), [Sodium](https://modrinth.com/mod/sodium), [Sodium Extra](https://modrinth.com/mod/sodium-extra) and [ImmediatelyFast](https://modrinth.com/mod/immediatelyfast). The launcher obtains these mods from Modrinth. Each project retains its own license.

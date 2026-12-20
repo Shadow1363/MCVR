@@ -37,7 +37,37 @@ final class ProsperoWorlds {
   return result;
  }
  // Locate the modified UTF string in Data. Preserve every other byte, including mod tags.
- private static final class Metadata{
+ static final class Metadata{
+  int dataEnd=-1,packEnd=-1;
+  final Map<String,int[]> ranges=new HashMap<>();
+  final List<String> enabled=new ArrayList<>(),disabled=new ArrayList<>();
+  void selection(Path folder,String id,boolean active)throws IOException{
+   if(dataEnd<0)throw new Problem("No world data found.");
+   if(!ranges.containsKey("Enabled"))enabled.add("vanilla");
+   enabled.removeIf(id::equals);disabled.removeIf(id::equals);
+   (active?enabled:disabled).add(id);
+   var bytes=new ByteArrayOutputStream();
+   var out=new DataOutputStream(bytes);
+   int at=0;
+   for(var range:ranges.values().stream().sorted(Comparator.comparingInt(a->a[0])).toList()){
+    out.write(data,at,range[0]-at);at=range[1];
+   }
+   int insert=packEnd<0?dataEnd:packEnd;
+   out.write(data,at,insert-at);
+   if(packEnd<0){out.writeByte(10);out.writeUTF("DataPacks");}
+   ProsperoPacks.strings(out,"Enabled",enabled);
+   ProsperoPacks.strings(out,"Disabled",disabled);
+   if(packEnd<0)out.writeByte(0);
+   out.write(data,insert,data.length-insert);
+   Path tmp=Files.createTempDirectory(folder,".pack-");
+   Path file=tmp.resolve("level.dat");
+   try{
+    try(var gzip=new GZIPOutputStream(Files.newOutputStream(file))){bytes.writeTo(gzip);}
+    var check=new Metadata(tmp);
+    if(!check.enabled.equals(enabled)||!check.disabled.equals(disabled))throw new Problem("Could not verify pack selection.");
+    Files.move(file,folder.resolve("level.dat"),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+   }finally{Files.deleteIfExists(file);Files.deleteIfExists(tmp);}
+  }
   static final int LIMIT=16<<20;
   final byte[] data;
   final DataInputStream in;
@@ -68,7 +98,19 @@ final class ProsperoWorlds {
     case 9->{int type=in.readUnsignedByte();for(int i=count();i>0;i--)read(type,depth+1,0);}
     case 10->{
      for(int t;(t=in.readUnsignedByte())!=0;){
+      int tagStart=data.length-in.available()-1;
       String k=in.readUTF();
+      if(scope==2&&k.equals("DataPacks")){
+       if(packEnd>=0||t!=10)throw new IOException();
+       read(t,depth+1,4);continue;
+      }
+      if(scope==4&&(k.equals("Enabled")||k.equals("Disabled"))){
+       if(t!=9||ranges.containsKey(k))throw new IOException();
+       int type=in.readUnsignedByte(),n=count();
+       if((n>0&&type!=8)||n>65536)throw new IOException();
+       for(int i=0;i<n;i++)(k.equals("Enabled")?enabled:disabled).add(in.readUTF());
+       ranges.put(k,new int[]{tagStart,data.length-in.available()});continue;
+      }
       if(scope==2&&t==8&&k.equals("LevelName")){
        if(name!=null)throw new IOException();
        start=data.length-in.available();name=in.readUTF();end=data.length-in.available();
@@ -78,6 +120,8 @@ final class ProsperoWorlds {
       else if(scope==3&&t==8&&k.equals("Name"))version=in.readUTF();
       else read(t,depth+1,t==10&&scope==1&&k.equals("Data")?2:t==10&&scope==2&&k.equals("Version")?3:0);
      }
+     if(scope==2)dataEnd=data.length-in.available()-1;
+     if(scope==4)packEnd=data.length-in.available()-1;
     }
     default->throw new IOException();
    }
@@ -98,7 +142,7 @@ final class ProsperoWorlds {
  private static void check(BooleanSupplier cancel)throws IOException{
   if(cancel.getAsBoolean())throw new Problem("Cancelled. No changes saved.");
  }
- private static long walk(Path source,Path dest,BooleanSupplier cancel)throws IOException{
+ static long walk(Path source,Path dest,BooleanSupplier cancel)throws IOException{
   long[] bytes={0};
   byte[] buffer=new byte[131072];
   Files.walkFileTree(source,new SimpleFileVisitor<>(){
@@ -130,6 +174,10 @@ final class ProsperoWorlds {
  }
  enum Action {RENAME,DUPLICATE,BACKUP,RESTORE}
  Path apply(Entry entry,Action action,String label,Path backup,BooleanSupplier cancel)throws IOException{
+  return apply(entry,action,label,backup,cancel,null);
+ }
+ interface AfterBackup {void run()throws IOException;}
+ Path apply(Entry entry,Action action,String label,Path backup,BooleanSupplier cancel,AfterBackup after)throws IOException{
   Path world=entry.path();
   if(!saves.equals(world.getParent())||!world.equals(world.normalize()))throw new IOException();
   boolean restore=action==Action.RESTORE;
@@ -161,14 +209,15 @@ final class ProsperoWorlds {
      for(int i=2;names.contains(next);i++)next=base+" "+i;
      meta.rename(stage,next);
     }
-    check(cancel);Files.move(stage,target,StandardCopyOption.ATOMIC_MOVE);return snapshot?world:target;
+    check(cancel);Files.move(stage,target,StandardCopyOption.ATOMIC_MOVE);if(snapshot&&after!=null){check(cancel);after.run();}
+    return snapshot?world:target;
    }finally{
     cleanup(stage);
    }
   }catch(OverlappingFileLockException busy){throw new Problem("Close this world first.");}
  }
  private static final long MAX_WORLD=16L<<30;
- private static void validEntry(String name)throws Problem{
+ static void validEntry(String name)throws Problem{
   if(name.isEmpty()||name.length()>1024||name.contains("\\")||name.contains(":")||
      name.chars().anyMatch(Character::isISOControl)||name.split("/",-1).length>64)
    throw new Problem("Unsupported world ZIP path.");
@@ -267,7 +316,7 @@ final class ProsperoWorlds {
    }
   }catch(OverlappingFileLockException busy){throw new Problem("Close this world first.");}
  }
- private static void cleanup(Path stage)throws IOException{
+ static void cleanup(Path stage)throws IOException{
   if(Files.exists(stage))try(var files=Files.walk(stage)){
    for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
   }

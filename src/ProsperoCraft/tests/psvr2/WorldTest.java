@@ -79,6 +79,31 @@ public class WorldTest {
     }else try{manager.importZip(archive,()->false);throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}
     assert manager.list().size()==count;
    }
+   var packs=new ProsperoPacks(game,"26.3",()->false,new ProsperoDownloads());
+   assert packs.create("lava",null).equals("Lava Rises");
+   var lava=manager.list().stream().filter(e->e.name().equals("Lava Rises")).findFirst().orElseThrow();
+   var metadata=new ProsperoWorlds.Metadata(lava.path());
+   assert metadata.enabled.equals(List.of("vanilla","file/lava.zip"));
+   assert metadata.version.equals("26.3");
+   var pack=packs.list(lava).getFirst();
+   assert pack.enabled()&&packs.list(entry).isEmpty();
+   packs.toggle(lava,pack.id(),false);
+   assert !packs.list(lava).getFirst().enabled();
+   metadata=new ProsperoWorlds.Metadata(lava.path());
+   assert metadata.disabled.equals(List.of("file/lava.zip"))&&metadata.enabled.equals(List.of("vanilla"));
+   packs.toggle(lava,pack.id(),true);
+   assert packs.list(lava).getFirst().enabled();
+   var saved=manager.list().stream().filter(e->e.path().equals(lava.path())).findFirst().orElseThrow();
+   assert saved.backups().size()==2;
+   assert new ProsperoWorlds.Metadata(saved.backups().getFirst()).disabled.contains("file/lava.zip");
+   assert packs.create("lava",entry).equals("Lava Rises 2");
+   assert Files.readString(block).equals("after")&&packs.list(entry).isEmpty();
+   try{packs.install(entry,archive,"bad.zip");throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}
+   Path sample=Files.copy(lava.path().resolve("datapacks/lava.zip"),root.resolve("test.zip"));
+   packs.install(entry,sample,"test.zip");
+   assert packs.list(entry).getFirst().enabled()&&packs.list(lava).size()==1;
+   assert new ProsperoWorlds.Metadata(world).name.equals("Beta");
+   System.out.println("PASS fresh and custom-map presets, isolated packs, backup and selection");
    System.out.println("World Manager checks passed");
   }finally{try(var files=Files.walk(root)){for(var p:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
  }

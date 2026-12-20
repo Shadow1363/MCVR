@@ -4,6 +4,8 @@
 
 ## Next up • Data packs and minigames
 
+[Test 69 guide and console checks](DATA-PACKS.md) · Awaiting PS5 validation.
+
 Browse Modrinth for the instance version, upload a custom ZIP and manage packs independently for each world. Back up saves automatically before changes. Start with a Lava Rises lobby and support custom maps for future games.
 
 [Launcher plan and acceptance tests](LAUNCHER-PLAN.md) · [Interactive menu preview](launcher-preview.html) (download and open in a browser)

@@ -640,11 +640,16 @@ public final class ProsperoLauncher {
    scan.setDaemon(true);scan.start();
   });
  }
- private void worldInput(int b){
+ private void worldInput(int b)throws Exception{
   if(busy){if((b&0x2000)!=0){worldCancel=true;message="Cancelling...";}return;}
   if((b&0x2000)!=0){
    if(row>=22)row=worldSelected-worldFirst;
    else{sizeEpoch++;page=5;row=9;message="";worlds=List.of();}
+   return;
+  }
+  if((b&0x1000)!=0){
+   sizeEpoch++;
+   openWeb(worlds.isEmpty()?"new":ProsperoWeb.worldId(worlds.get(worldSelected).path()));
    return;
   }
   if(worlds.isEmpty())return;
@@ -827,12 +832,15 @@ public final class ProsperoLauncher {
   }else{draftName=ProsperoLibrary.clean(keyboard);customName=true;}page=keyboardReturn;}
   if((buttons&0x2000)!=0){keyboard=originalText;page=keyboardReturn;}
  }
- private void openWeb()throws Exception {
+ private boolean webFromWorlds;
+ private void openWeb()throws Exception {openWeb("");}
+ private void openWeb(String focus)throws Exception {
+  webFromWorlds=!focus.isEmpty();
   if(busy||webMutating)throw new java.io.IOException("Wait for the current operation before opening local management");
   stopWeb();page=15;webAddress=0;webError="Starting";
   try{final String selectedInstance=detail.id;web=new ProsperoWeb(library,new ProsperoWeb.Owner(){
    public String selectedInstance(){return selectedInstance;}
-   public Object snapshot(){synchronized(ProsperoLauncher.this){return Map.of("instances",library.instances().stream().map(i->Map.of("id",i.id,"name",i.name,"version",i.version,"loader",i.loader,"profile",i.loaderLabel(),"icon",i.icon)).toList(),"theme",ProsperoTheme.web(library.settings().theme));}}
+   public Object snapshot(){synchronized(ProsperoLauncher.this){return Map.of("worldFocus",focus,"worldInstance",selectedInstance,"instances",library.instances().stream().map(i->Map.of("id",i.id,"name",i.name,"version",i.version,"loader",i.loader,"profile",i.loaderLabel(),"icon",i.icon)).toList(),"theme",ProsperoTheme.web(library.settings().theme));}}
    public void begin()throws Exception{synchronized(ProsperoLauncher.this){if(page!=15||busy||launch||webMutating)throw new ProsperoWeb.Refused(409,"Instance content is locked by the launcher or game");webMutating=true;cached=null;}}
    public void end(boolean changed){synchronized(ProsperoLauncher.this){webMutating=false;if(changed){localContent=List.of();message="Browser content updated. Reopen Installed to refresh.";}cached=null;}}
   },Integer.getInteger("ps5.launcher.web.port",8092));}catch(java.io.IOException unavailable){webError="Unavailable: port binding failed. Close and reopen to retry.";}
@@ -1612,7 +1620,7 @@ public final class ProsperoLauncher {
     }
    }
    if(page==15){
-    if((buttons&0x2000)!=0){stopWeb();page=5;row=8;}
+    if((buttons&0x2000)!=0){stopWeb();page=5;row=8;if(webFromWorlds){webFromWorlds=false;row=9;worldTask(null,null);}}
     else if(!webMutating&&web!=null){var status=web.status();if(!status.addresses().isEmpty()&&(buttons&0xa0)!=0)webAddress=Math.floorMod(webAddress+((buttons&0x20)!=0?1:-1),status.addresses().size());}
     if(buttons!=0)cached=null;return state();
    }
@@ -1714,7 +1722,7 @@ public final class ProsperoLauncher {
   if(page==14&&pendingUninstall!=null){f[82]="Uninstall this file?";f[85]=pendingUninstall.filename();f[96]=contentIcons.getOrDefault(pendingUninstall.project(),"");f[70]="Only this file is removed. Worlds and settings are kept. Mods that depend on it may stop working.";}
   if(page==13){f[109]=java.util.stream.IntStream.range(0,23).mapToObj(i->i==0?"Restore default controller bindings":ProsperoInput.ACTIONS[i+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[i+7])).max(Comparator.comparingInt(String::length)).orElse("");f[82]="Controller keybinds";int first=visibleListFirst(23);f[107]=first>0?(first-1==0?"Restore default controller bindings":ProsperoInput.ACTIONS[first+6]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+6])):"";f[108]=first+7<23?ProsperoInput.ACTIONS[first+14]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+14]):"";f[83]="23";f[84]=""+first;for(int n=0;n<7&&first+n<23;n++){int index=first+n;f[85+n]=index==0?"Restore default controller bindings":ProsperoInput.ACTIONS[index+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[index+7]);}f[70]="USB keyboard/mouse use Minecraft Controls. Controller menu controls stay available.";}
   if(page==19){
-   f[7]=busy?"CIRCLE  Cancel":"D-PAD  Navigate     X  Select     CIRCLE  Back";
+   f[7]=busy?"CIRCLE  Cancel":"X  Select     TRIANGLE  Data packs and minigames (web)     CIRCLE  Back";
    f[93]=""+Math.min(7,worlds.size()-worldFirst);f[84]=""+(worldSelected-worldFirst);
    for(int i=0;i<7&&worldFirst+i<worlds.size();i++){
     var item=worlds.get(worldFirst+i);

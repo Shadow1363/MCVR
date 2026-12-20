@@ -41,6 +41,18 @@ final class ProsperoWebPage {
 .world-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .world-actions a{color:var(--accent);font-weight:650;padding:10px 8px 10px 0}
 .world-actions select{width:auto;max-width:100%}
+#packs{width:min(700px,94vw);max-height:88vh;color:var(--text);background:var(--panel);overflow-wrap:anywhere;margin:auto}
+#packs::backdrop{background:#020612c9}
+#pack-controls{border:0;padding:0;min-width:0}
+#pack-controls h3{margin:24px 0 10px}
+#pack-message,#packs a{color:var(--accent)}
+#pack-file,#pack-query{min-width:0;flex:1 1 210px}
+.pack-row,#pack-results article{padding:14px 0;border-bottom:1px solid #345074}
+.pack-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.pack-row span{flex:1;min-width:110px}
+.game-card{background:linear-gradient(120deg,#133665,#0b1b36);border-radius:14px;color:#eef6ff}
+#list .game-card{padding:20px;margin-bottom:14px}
+.game-card select{min-width:0}
 </style><main><header><img src="/icon/32" alt=""><span class="brand">MCVR</span><span class="badge">LOCAL MANAGER</span></header>
 <a id="mcvr-support" target="_blank" rel="noopener noreferrer" style="display:block;background:#1457bf;color:white;padding:14px 18px;border-radius:14px;font-weight:600">Report a bug or share a working mod ↗</a>
 <p id="status" role="status" aria-live="polite">Checking your PS5 connection…</p><button hidden id="retry">Retry connection</button>
@@ -86,6 +98,22 @@ final class ProsperoWebPage {
 <div class="section-head"><h2 id="list-title">Installed files</h2><button id="refresh-list">↻ Refresh list</button></div><div id="list" class="panel"></div>
 <details id="file-help"><summary>Compatibility &amp; upload details</summary><p>Mods need Fabric and matching dependencies. Shaders need matching Iris (OpenGL) or Vitrail (Vulkan). Schematics need the selected mod and its default folder. Uploading a file does not establish compatibility or install dependencies.</p><p>Modrinth-managed files keep their launcher metadata and must be uninstalled in the launcher. User uploads remain separate. Existing filenames are never replaced: remove the old user file explicitly, or rename your upload.</p></details></section>
 <details><summary>Connection &amp; privacy</summary><p>This service is available only while the browser management screen or the Servers tab is open on your PS5. Leaving it revokes browser access. Sessions expire after 15 minutes. HTTP does not encrypt codes or files; use a trusted local network.</p><p>Instance icons: Prism Launcher and MultiMC contributors, CC-BY-SA-4.0. ProsperoCraft artwork belongs to the project. Original notices and attribution are included with the application.</p></details></section></main>
+<dialog id="packs" class="panel" aria-labelledby="pack-title">
+ <div class="section-head"><div class="eyebrow">World settings</div><button id="pack-close">Done</button></div>
+ <h2 id="pack-title">Data packs</h2>
+ <p class="subtle" id="pack-note"></p>
+ <div id="pack-message" role="status"></div>
+ <fieldset id="pack-controls">
+  <h3>Installed in this world</h3><div id="installed-packs"></div>
+  <h3>Custom data pack</h3>
+  <p class="subtle">Use a trusted ZIP with pack.mcmeta and data/ at the top level. Up to 256 MiB. Check compatibility before uploading.</p>
+  <div class="world-actions"><input id="pack-file" aria-label="Custom data pack ZIP" type="file" accept=".zip"><button id="pack-upload">Upload ZIP</button></div>
+  <h3 id="browse-title">Browse Modrinth</h3>
+  <form id="pack-search" class="world-actions"><input id="pack-query" maxlength="80" type="search" placeholder="Search data packs" aria-label="Search data packs"><button class="primary">Search</button></form>
+  <div id="pack-results"></div>
+  <div class="world-actions"><button id="pack-prev" hidden>Previous</button><button id="pack-next" hidden>Next</button></div>
+ </fieldset>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);let instance='',snapshot,upload=null,working=false,selectedKind='mods',listGeneration=0;
@@ -97,9 +125,9 @@ $('file-help').hidden=kind==='worlds';
 for(let button of document.querySelectorAll('[data-kind]'))button.setAttribute('aria-pressed',String(button.dataset.kind===kind||(kind==='worldedit'&&button.dataset.kind==='litematica')));$('category-title').textContent=categories[kind].title;$('files').accept=categories[kind].accept;$('files').value='';queueRows=[];$('upload').textContent='↑ Upload files';$('queue').replaceChildren();$('schematic-choice').hidden=!['litematica','worldedit'].includes(kind);$('destination').textContent=categories[kind].hint;list()}
 for(let button of document.querySelectorAll('[data-kind]'))button.onclick=()=>chooseKind(button.dataset.kind);$('schematic-mod').onchange=()=>chooseKind($('schematic-mod').value);
 function status(text){$('status').textContent=text}
-async function api(path,method='GET',headers={},body){let r=await fetch(path,{method,body,headers:{'X-Prospero-Request':'1',...headers},credentials:'same-origin',cache:'no-store'});let data=await r.json();if(!r.ok){if(r.status===401){$('pair').hidden=false;$('manager').hidden=true}throw Error(data.error||'Request failed')}return data}
+async function api(path,method='GET',headers={},body){let r=await fetch(path,{method,body,headers:{'X-Prospero-Request':'1',...headers},credentials:'same-origin',cache:'no-store'});let data=await r.json();if(!r.ok){if(r.status===401){$('packs').close();$('pair').hidden=false;$('manager').hidden=true}throw Error(data.error||'Request failed')}return data}
 function theme(tokens){for(let [k,v] of Object.entries(tokens))document.documentElement.style.setProperty('--'+k,v)}
-let refreshing=false,pendingNavigation=false;
+let refreshing=false,pendingNavigation=false,focusHandled=false,focusPack=null;
 async function refresh(){
  if(working||refreshing){pendingNavigation=true;return}
  refreshing=true;
@@ -117,7 +145,109 @@ $('manager').addEventListener('click',event=>{
  if(working){status('Wait for the current transfer to finish.');return}
  history.pushState(null,'',link.href);refresh();
 });
-window.addEventListener('popstate',()=>{if(working)pendingNavigation=true;else refresh()});
+window.addEventListener('popstate',()=>{if(working)pendingNavigation=true;else{packDialog.close();refresh()}});
+function element(tag,text,cls){
+ let e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e
+}
+function actionButton(title,fn){
+ let b=element('button',title);b.type='button';b.onclick=fn;return b
+}
+function finishWork(){
+ working=false;
+ if(pendingNavigation){pendingNavigation=false;$('packs').close();refresh()}
+}
+async function renderGames(files,base,generation){
+ const games=await api(base+'games');
+ if(generation!==listGeneration)return;
+ for(let g of games){
+  let panel=element('article','','game-card'),controls=element('div','','world-actions');
+  let map=document.createElement('select');map.setAttribute('aria-label','Starting map');
+  map.add(new Option('New random world',''));
+  for(let w of files)map.add(new Option('Copy of '+w.name,w.id));
+  const message=element('p',g.instructions,'subtle');
+  let create=actionButton('Create world',async()=>{
+   if(working||refreshing||!panel.isConnected)return;
+   working=true;map.disabled=true;create.disabled=true;message.textContent='Preparing a separate save…';
+   try{
+    let result=await api(base+'create.'+g.id,'POST',{},map.value);
+    status('Created '+result.name+'. Open it in Singleplayer.');await list();
+   }catch(e){message.textContent=e.message}
+   finally{map.disabled=false;create.disabled=false;finishWork()}
+  });
+  create.className='primary';controls.append(map,create);
+  panel.append(element('div','Minigames · '+g.version,'eyebrow'),element('h3',g.title),message,controls);
+  $('list').prepend(panel)
+ }
+}
+let packWorld,packUrl,packBase,packPage,packQuery,packDirty;
+const packDialog=$('packs');
+function packMessage(text){$('pack-message').textContent=text}
+async function packTask(fn){
+ if(working)return;
+ working=true;$('pack-controls').disabled=true;$('pack-close').disabled=true;
+ try{await fn()}catch(e){packMessage(e.message);packDialog.scrollTop=0}
+ finally{$('pack-controls').disabled=false;$('pack-close').disabled=false;finishWork()}
+}
+async function installedPacks(){
+ let packs=await api(packUrl+'packs');
+ let list=$('installed-packs');list.replaceChildren();
+ if(!packs.length)list.textContent='No local data packs yet.';
+ for(let pack of packs){
+  let row=element('div','','pack-row');
+  row.append(element('span',pack.name),element('small',pack.enabled?'Enabled':'Disabled'),
+   actionButton(pack.enabled?'Disable':'Enable',()=>changePack(pack.enabled?'disable':'enable',pack.id,pack.name)));
+  list.append(row)
+ }
+}
+function changePack(op,id,title){
+ if(working||!confirm('Back up '+packWorld.name+' and '+op+' '+title+'?'))return;
+ packTask(async()=>{
+  packDialog.scrollTop=0;packMessage('Preparing the pack and backing up the world…');
+  if(op==='upload')await api(packUrl+'upload','PUT',{'X-Pack-Name':encodeURIComponent(id.name)},id);
+  else await api(packUrl+op,'POST',{},id);
+  packDirty=true;$('pack-file').value='';
+  await installedPacks();packMessage('Backup saved. Changes apply when you next open the world.')
+ })
+}
+async function searchPacks(page){
+ const result=$('pack-results');
+ $('pack-prev').hidden=$('pack-next').hidden=true;
+ result.textContent='Searching Modrinth…';
+ try{
+  let data=await api(packBase+'search.'+page,'POST',{},packQuery);
+  packPage=page;result.replaceChildren();
+  if(!data.hits.length)result.textContent='No matching packs for this Minecraft version.';
+  for(let hit of data.hits){
+   let item=element('article'),link=element('a',hit.title);
+   link.href='https://modrinth.com/datapack/'+hit.id;link.target='_blank';link.rel='noopener noreferrer';
+   item.append(link,element('p',hit.description,'subtle'),actionButton('Install',()=>changePack('install',hit.id,hit.title)));
+   result.append(item)
+  }
+  $('pack-prev').hidden=page===0;$('pack-next').hidden=(page+1)*12>=data.total
+ }catch(e){result.textContent=e.message}
+}
+function openPacks(world,base){
+ if(working||refreshing)return;
+ packWorld=world;packUrl=base+world.id+'.';packBase=base;packDirty=false;
+ packQuery=$('pack-query').value=$('pack-file').value='';
+ $('pack-title').textContent=world.name+' · Data packs';
+ $('pack-note').textContent='MCVR backs up this save before each change. Restore a copy from Worlds if needed.';
+ $('browse-title').textContent='Modrinth · Minecraft '+snapshot.instances.find(i=>i.id===instance).version;
+ $('installed-packs').replaceChildren();$('pack-results').replaceChildren();packMessage('');
+ packDialog.showModal();packDialog.scrollTop=0;
+ packTask(async()=>{await installedPacks();await searchPacks(0)})
+}
+$('pack-upload').onclick=()=>{
+ const f=$('pack-file').files[0];
+ if(!f||!f.name.endsWith('.zip')||f.size>268435456){packMessage('Choose a .zip up to 256 MiB.');packDialog.scrollTop=0;return}
+ changePack('upload',f,f.name)
+};
+$('pack-search').onsubmit=e=>{e.preventDefault();packQuery=$('pack-query').value.trim();packTask(()=>searchPacks(0))};
+$('pack-prev').onclick=()=>packTask(()=>searchPacks(packPage-1));
+$('pack-next').onclick=()=>packTask(()=>searchPacks(packPage+1));
+$('pack-close').onclick=()=>packDialog.close();
+packDialog.oncancel=e=>{if(working)e.preventDefault()};
+packDialog.onclose=()=>{if(packDirty&&selectedKind==='worlds'&&instance&&!refreshing)list()};
 function renderWorld(world,base){
  const row=document.createElement('article'),title=document.createElement('h3'),info=document.createElement('p'),actions=document.createElement('div');
  title.textContent=world.name;
@@ -126,7 +256,7 @@ function renderWorld(world,base){
  const url=base+world.id+'.';
  const download=document.createElement('a');
  download.href=url+'zip';download.textContent='Download ZIP';download.download='';
- actions.append(download);
+ actions.append(download,actionButton('Data packs',()=>openPacks(world,base)));
  function action(label,op,value){
   let button=document.createElement('button');button.textContent=label;
   button.onclick=async()=>{
@@ -153,12 +283,24 @@ function renderWorld(world,base){
  }
  row.append(title,info,actions);$('list').append(row);
 }
-async function loadPage(){try{snapshot=await api('/api');theme(snapshot.theme);$('pair').hidden=true;$('manager').hidden=false;let serverMode=snapshot.mode==='server'||location.pathname==='/s';$('server').hidden=!serverMode;$('all-link').hidden=serverMode;if(serverMode){$('home-heading').hidden=true;$('detail').hidden=true;$('instances').replaceChildren();if(snapshot.mode==='server'&&location.pathname!=='/s')history.replaceState(null,'','/s');try{await loadServer();status('Connected to your PS5')}catch(e){status(e.message)}return}listGeneration++;$('list').replaceChildren();instance=location.pathname.startsWith('/instance/')?location.pathname.split('/')[2]:'';$('instances').replaceChildren();$('detail').hidden=!instance;$('home-heading').hidden=!!instance;
+async function loadPage(){try{snapshot=await api('/api');theme(snapshot.theme);$('pair').hidden=true;$('manager').hidden=false;let serverMode=snapshot.mode==='server'||location.pathname==='/s';$('server').hidden=!serverMode;$('all-link').hidden=serverMode;if(serverMode){$('home-heading').hidden=true;$('detail').hidden=true;$('instances').replaceChildren();if(snapshot.mode==='server'&&location.pathname!=='/s')history.replaceState(null,'','/s');try{await loadServer();status('Connected to your PS5')}catch(e){status(e.message)}return}if(!focusHandled&&snapshot.worldFocus){
+ focusHandled=true;
+ const path='/instance/'+snapshot.worldInstance;
+ if(location.pathname==='/')history.replaceState(null,'',path);
+ if(location.pathname===path){selectedKind='worlds';focusPack=snapshot.worldFocus}
+}
+listGeneration++;$('list').replaceChildren();instance=location.pathname.startsWith('/instance/')?location.pathname.split('/')[2]:'';$('instances').replaceChildren();$('detail').hidden=!instance;$('home-heading').hidden=!!instance;
 if(!instance){for(let i of snapshot.instances){let card=document.createElement('a');card.className='instance-card';card.href='/instance/'+i.id;let icon=document.createElement('img');icon.src='/icon/'+(i.icon||0);icon.alt='';let name=document.createElement('strong');name.textContent=i.name;let meta=document.createElement('small');meta.textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));let arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');card.append(icon,name,meta,arrow);$('instances').append(card)}if(!snapshot.instances.length)$('instances').textContent='No instances yet. Create one in the launcher.'}
 else{let i=snapshot.instances.find(i=>i.id===instance);if(!i){$('detail').hidden=true;throw Error('Instance unavailable. Return to All instances.')} $('name').textContent=i.name;$('version').textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));$('instance-icon').src='/icon/'+(i.icon||0);document.querySelector('[data-kind="mods"]').hidden=i.loader!=='fabric';chooseKind(i.loader!=='fabric'&&selectedKind==='mods'?'resources':selectedKind)}status('Connected to your PS5')}catch(e){status(e.message||'Disconnected. Reopen the management screen on your PS5.')}}
 async function list(){let kind=selectedKind,requestedInstance=instance,generation=++listGeneration;$('list').textContent='Loading installed files…';$('destination').textContent=categories[kind].hint;try{let files=await api('/content/'+requestedInstance+'/'+kind+'/list');if(generation!==listGeneration)return;$('list').replaceChildren();$('file-count').textContent=files.length+' installed';if(kind==='worlds'){
- if(!files.length)$('list').textContent='No worlds yet. Upload a Java save or create one in Minecraft.';
- for(let world of files)renderWorld(world,'/content/'+requestedInstance+'/worlds/');
+ if(!files.length)$('list').textContent='No worlds yet. Create a minigame or upload a Java save.';
+ const base='/content/'+requestedInstance+'/worlds/';
+ for(let world of files)renderWorld(world,base);
+ try{await renderGames(files,base,generation)}catch(e){status(e.message)}
+ if(generation===listGeneration&&focusPack){
+  const selected=files.find(w=>w.id===focusPack);focusPack=null;
+  if(selected)openPacks(selected,base)
+ }
  return
 }
 if(!files.length){let empty=document.createElement('p');empty.className='empty';empty.textContent='Nothing here yet. Upload your first file above.';$('list').append(empty)};for(let f of files){let row=document.createElement('div');row.className='file';let text=document.createElement('span');text.className='filename';text.textContent=f.name;let size=document.createElement('small');size.textContent=(f.size/1048576).toFixed(2)+' MiB';text.append(size);let remove=document.createElement('button');remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+f.name);remove.onclick=async()=>{if(working||refreshing||kind!==selectedKind||requestedInstance!==instance||!confirm('Permanently remove '+f.name+'?'))return;try{await api('/content/'+instance+'/'+kind+'/'+encodeURIComponent(f.name),'DELETE',{'X-Confirm-Delete':'yes'});status('Removed '+f.name);await list()}catch(e){status(e.message)}};row.append(text,remove);$('list').append(row)}}catch(e){if(generation===listGeneration)$('list').textContent=e.message}}
