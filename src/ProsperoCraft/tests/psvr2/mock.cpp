@@ -1,5 +1,4 @@
 #define MCVR_LSFG 1
-#define MCVR_MIC_ROUTE 1
 #include "../../client/psvr2/bridge.hpp"
 extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
  return flow==75 && size==3 && bytes[0]==42 && bytes[2]==84 ? 0 : -3;
@@ -7,26 +6,6 @@ extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
 #include <cassert>
 #include <cstring>
 
-static int micPass=0,livePorts=0;
-static bool guestPadReady=false;
-extern "C" JNIEXPORT jint JNICALL Java_ClientStartup25_testRoute(JNIEnv*,jclass){
- return prospero_vr::__wrap_sceAudioInOpen(5,1,0,0,16000,1);
-}
-extern "C" int __real_sceAudioInOpen(int user,unsigned type,unsigned index,unsigned grain,unsigned rate,unsigned format){
- if(!grain)return user;
- assert(type==1&&index==0&&grain==256&&rate==16000&&format==1);
- if(user==5){assert(!livePorts);micPass++;}
- if(user==6 && micPass==1)return -100;
- ++livePorts;return user;
-}
-extern "C" int sceAudioInInput(int port,void *out){
- assert(livePorts==2);
- for(int i=0;i<256;i++)static_cast<short*>(out)[i]=port==5?-101:202;
- return 256;
-}
-extern "C" int sceAudioInGetSilentState(int port){return micPass==3&&port==6;}
-extern "C" int sceAudioInGetRerouteCount(int){return 1;}
-extern "C" int sceAudioInClose(int){assert(livePorts>0);--livePorts;if(micPass==3&&!livePorts)guestPadReady=true;return 0;}
 static int starts, closes, repeats, warm, outputs;
 extern "C" int mcvr_lsfg_start(int flow,const unsigned char*,int size,unsigned eye,unsigned count){
  outputs=count;
@@ -52,7 +31,7 @@ extern "C" int scePadReadState(int h,void *p){
  bytes[76]=1;bytes[52]=1;bytes[60]=h;bytes[61]=1;bytes[62]=42;bytes[64]=3;
  return 0;
 }
-extern "C" int scePadGetHandle(int user,int port,int){if(!port)return user==6&&!guestPadReady?-1:user;assert(user==5);return port==4?4:-1;}
+extern "C" int scePadGetHandle(int user,int port,int){if(!port)return user;assert(user==5);return port==4?4:-1;}
 extern "C" int scePadOpen(int,int port,int,const void*){return port;}
 extern "C" int scePadClose(int h){assert(h==3);return 0;}
 extern "C" int client_wsi_cursor(bool show,float x,float y,int){assert(show && x==.5f && y==.25f);return 0;}

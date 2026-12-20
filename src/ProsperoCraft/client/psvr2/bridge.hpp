@@ -5,14 +5,6 @@
 #include "effects.hpp"
 #include "early.hpp"
 #include "flat.hpp"
-#include "dual_mic.hpp"
-extern "C" {
-int sceAudioInOpen(int,unsigned,unsigned,unsigned,unsigned,unsigned);
-int sceAudioInInput(int,void*);
-int sceAudioInGetSilentState(int);
-int sceAudioInGetRerouteCount(int);
-int sceAudioInClose(int);
-}
 extern "C" void pc_vr_note(const char*,int);
 
 extern "C" void pc_vr_begin();
@@ -28,32 +20,7 @@ extern "C" int mcvr_lsfg_probe(int,const unsigned char*,int);
 #endif
 extern "C" int scePadReadState(int,void*);
 extern "C" int sceUserServiceGetLoginUserIdList(void*);
-#include <atomic>
 namespace prospero_vr {
-// One selected system input per launch. Only redirect the primary user's
-// OpenAL capture. The two-user diagnostic always calls the original API.
-static std::atomic<int> alternateInput{-1};
-static int otherUser(int first){
-    int guest=-1,list[4]={-1,-1,-1,-1};
-    if(sceUserServiceGetLoginUserIdList(list)<0)return -9;
-    for(int user:list){
-        if(user<0 || user==first || user==guest)continue;
-        if(guest>=0)return -10;
-        guest=user;
-    }
-    return guest;
-}
-#ifdef MCVR_MIC_ROUTE
-extern "C" int __real_sceAudioInOpen(int,unsigned,unsigned,unsigned,unsigned,unsigned);
-extern "C" int __wrap_sceAudioInOpen(int user,unsigned type,unsigned index,unsigned grain,unsigned rate,unsigned format){
-    int selected=alternateInput.load();
-    if(selected>=0){
-        if(otherUser(user)!=selected)return -1;
-        user=selected;
-    }
-    return __real_sceAudioInOpen(user,type,index,grain,rate,format);
-}
-#endif
 // Match platform-input.c seat assignment. Reuse the open handles and sample
 // cached state only, leaving all queued pad events for SDL.
 struct CouchPads {
@@ -185,46 +152,6 @@ struct Interpolation {
 // ClientStartup25 serializes calls. The provider owns the mappings through close.
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                              jobject a, jobject b, jobject c) {
-    if(op==50){
-        if(!values || env->GetArrayLength(values)!=1)return -4;
-        float seat=0;
-        env->GetFloatArrayRegion(values,0,1,&seat);
-        if(seat==1){alternateInput.store(-1);return 0;}
-        if(seat!=2)return -4;
-        int first=-1;
-        if(sceUserServiceGetInitialUser(&first)<0 || first<0)return -8;
-        int guest=otherUser(first);
-        if(guest<0)return guest;
-        alternateInput.store(guest);
-        return 0;
-    }
-    if(op>=47 && op<=49){
-#ifdef MCVR_MIC_ROUTE
-        static DualMic test{{__real_sceAudioInOpen,sceAudioInInput,sceAudioInGetSilentState,
-#else
-        static DualMic test{{sceAudioInOpen,sceAudioInInput,sceAudioInGetSilentState,
-#endif
-                             sceAudioInGetRerouteCount,sceAudioInClose}};
-        if(op==47){
-            // SDL opens guest pads only after Minecraft starts. AudioIn takes
-            // logged-in users directly. Never guess between multiple guests.
-            if(!values || env->GetArrayLength(values)<1)return -4;
-            int first=-1;
-            if(sceUserServiceGetInitialUser(&first)<0 || first<0)return -8;
-            int second=otherUser(first);
-            if(second<0)return second;
-            int result=test.start(first,second);
-            float stage=float(test.stage);
-            env->SetFloatArrayRegion(values,0,1,&stage);
-            return result;
-        }
-        if(op==49)return test.stop();
-        if(!values || env->GetArrayLength(values)!=4)return -4;
-        float levels[4]={};
-        int rc=test.levels(levels);
-        if(!rc)env->SetFloatArrayRegion(values,0,4,levels);
-        return rc;
-    }
     if(op==45) {
         if(!values || env->GetArrayLength(values)!=40) return -1;
         static CouchPads couch;

@@ -4,7 +4,7 @@ import java.util.*;
 /** Controller model. Native UI is independent; downloads and authentication use workers. */
 public final class ProsperoLauncher {
  static final int FIELD_COUNT=131;
- private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=15,SETTINGS_VISIBLE=6;
+ private static final int SETTINGS_CONTROLS=6,SETTINGS_ROWS=13,SETTINGS_VISIBLE=6;
  private static final int MEMORY_PICKER=13,MOD_VERSION_PICKER=17;
  private String versionProject,versionTitle;
  private List<ProsperoModrinth.Release> releases=List.of();
@@ -350,61 +350,6 @@ public final class ProsperoLauncher {
    else{confirmingCleanup=true;row=0;message="";}
   }
  }
- private boolean secondMic,routedP2;
- private String micStatus="With both players ready, press X to test both inputs. No recordings.";
- private void micTest(){
-  message="";micStatus="Opening both inputs...";
-  runTask("MIC TEST",attempt->{
-   float[] stage=new float[1];
-   int result=ClientStartup25.psvr2(47,stage,null,null,null);
-   String step=switch((int)stage[0]){
-    case 1->"P1 open";case 2->"P2 open";case 3->"P1 route";case 4->"P2 route";default->"PS5 users";};
-   System.err.println("MCVR_MIC stage="+(result==0?"both ready":step)+" result=0x"+Integer.toHexString(result));
-   if(result!=0){
-    String status=result==-6?"Restart MCVR before testing again.":stage[0]!=0?step+" failed (0x"+Integer.toHexString(result)+").":switch(result){
-     case -1->"Sign in P2 as a separate PS5 user and retry.";
-     case -10->"Keep only P1 and P2 signed in for this test.";
-     default->"PS5 user check failed ("+result+").";};
-    synchronized(this){if(!cancelled(attempt)){micStatus=status;message=status;cached=null;}}
-    return;
-   }
-   float[] sample=new float[4];
-   int[][] peaks=new int[2][2],muted=new int[2][2];
-   int[] blocks=new int[2];
-   try{
-    for(int phase=0;phase<2&&result==0;phase++){
-     String prompt=phase==0?"P1 speak into DualSense. P2 stay quiet.":"P2 speak into headset. P1 stay quiet.";
-     long start=System.nanoTime();
-     for(int count=0;count<600;count++){
-      if(cancelled(attempt))return;
-      long elapsed=(System.nanoTime()-start)/1000000;
-      if(elapsed>=5000)break;
-      result=ClientStartup25.psvr2(48,sample,null,null,null);
-      if(result!=0)break;
-      if(elapsed>750){
-       blocks[phase]++;
-       for(int i=0;i<2;i++){
-        if(sample[i+2]>0)muted[phase][i]++;
-        peaks[phase][i]=Math.max(peaks[phase][i],(int)sample[i]);
-       }
-      }
-      if(count%6==0)synchronized(this){
-       if(cancelled(attempt))return;
-       micStatus=prompt+"   "+(5-elapsed/1000)+"s     P1 "+(sample[2]>0?"muted":(int)sample[0])+"   P2 "+(sample[3]>0?"muted":(int)sample[1]);
-       cached=null;
-      }
-     }
-    }
-   }finally{
-    if(ClientStartup25.psvr2(49,null,null,null,null)!=0)result=-6;
-    System.err.println("MCVR_MIC result="+result+" levels="+Arrays.deepToString(peaks)+" muted="+Arrays.deepToString(muted)+" blocks="+Arrays.toString(blocks));
-    synchronized(this){
-     micStatus=result==-6?"Device close failed. Restart MCVR.":cancelled(attempt)?"Test cancelled.":result!=0?"Input changed or unavailable. Retry.":"P1 spoke "+Arrays.toString(peaks[0])+"    P2 spoke "+Arrays.toString(peaks[1])+"    X to retry";
-     cached=null;
-    }
-   }
-  });
- }
  private void settingsInput(int direction,boolean confirm)throws Exception {
   var settings=library.settings();
   switch(row){
@@ -418,14 +363,6 @@ public final class ProsperoLauncher {
    case 7->{if(confirm)dropdown(8,settings.theme);return;}
    case 8->{if(confirm)dropdown(5,settings.background-1);return;}
    case 9->settings.vibration=!settings.vibration;
-   case 13->{if(confirm&&!busy)micTest();return;}
-   case 14->{
-    if(!busy){
-     secondMic=!secondMic;
-     message="Voice uses "+(secondMic?"P2":"P1")+" input for this launch. Choose DualSense in PS5 Sound settings.";
-    }
-    return;
-   }
    case 12->{
     if(confirm&&!busy){
      losslessStatus=checkLossless(Path.of("/app0"));
@@ -834,13 +771,7 @@ public final class ProsperoLauncher {
     catch (java.io.IOException failure) { System.err.println("Controlify screen guide preset could not be saved."); }
    }
   }
-  if(secondMic || routedP2){
-   int route=ClientStartup25.psvr2(50,new float[]{secondMic?2:1},null,null,null);
-   if(route!=0){message="P2 mic requires exactly two signed-in PS5 users. Check Settings.";return;}
-   ProsperoMicrophone.enable(false);routedP2=secondMic;
-   System.err.println("MCVR_MIC selected=P"+(secondMic?2:1));
-  }
-  microphone.prepare(); // System mute and input-device selection remain authoritative.
+  microphone.prepare(); // Automatic system input; physical controller/system mute remains authoritative.
   installer.verify(installed);receipt=installed;loader=installer.loader(installed);if("fabric".equals(instance.loader)){var f=fabric.read(instance.version);loader=fabric.loader(f,loader);fabricLoaderVersion=f.loader;}detail=instance;offlineLaunch=offline;localLaunchName=localProfileSelected()?library.settings().localPlayer:"";launchPrepared=true;launch=!awaitingTutorial;message="Starting "+instance.name;
  }
  static boolean supported(String version){return "26.2".equals(version)||"26.3".equals(version)||snapshot(version)||Prospero121.supported(version,"vanilla");}
@@ -1655,10 +1586,6 @@ public final class ProsperoLauncher {
   cached=null;return state();
  }
  private String[] tickModel(int buttons){
-  if(busy&&task.equals("MIC TEST")){
-   if((buttons&0x2000)!=0){cancel();micStatus="Stopping test...";cached=null;}
-   return state();
-  }
   if(!guestLogin.isEmpty()){
    if((buttons>>>28)==0&&(buttons&0x2000)!=0){
     cancel();finishGuestLogin();message="Guest sign-in cancelled.";
@@ -1867,7 +1794,7 @@ public final class ProsperoLauncher {
    settingsFirst=Math.min(settingsFirst,row);
    if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
    f[85]=heap==null?ProsperoHeap.LABELS.get(1):ProsperoHeap.LABELS.get(heap.selected);
-   f[87]=losslessStatus;f[88]=micStatus;f[89]=secondMic?"P2 input":"P1 input";
+   f[87]=losslessStatus;
    f[86]=heap==null?"Restart MCVR after changing the preset.":heap.detail();
    f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);
    f[107]=library.settings().serverBeta?"ON":"OFF";

@@ -45,7 +45,6 @@ def build(vr):
     replaced.append(x)
     if vr:
      args.extend(w/'lsfg30'/(src.name+'.o') for src in sorted(Path('lsfg/ps5sx2').glob('*.cpp')))
-     args.append('--wrap=sceAudioInOpen')
      args.append(w/'lsfg30/probe.cpp.o')
      args.extend([w/'main-vr.o',w/'psvr2.c.o',w/'gvr_stats.c.o',w/'log.c.o'])
      continue

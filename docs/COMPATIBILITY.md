@@ -117,3 +117,11 @@ Test 65 confirmed that remote players heard P1 with headphones connected to the 
 Couchcraft mcvr.20 selects Simple Voice Chat's raw monitor path during the in-game mic test. The mod retains control of speaker volume and temporarily reserves the shared mic for the local test. Stop testing before talking to other players. Normal gameplay keeps the same activation, mute and network behavior. The console still has one voice connection at P1's position.
 
 Start with low headphone volume. In the Couch instance, open Simple Voice Chat settings and use the test button for five seconds. Repeat after P2 joins. Check MCVR_MIC localPlayback and volume to confirm the mod calls speaker playback. This does not establish that samples reached the headphones. maxReadGapMs measures the longest gap between application reads, including pauses when switching modes. Compare a steady gameplay interval to one containing the reported cutouts.
+
+## Test 67 • Shared voice release candidate
+
+Test 66 logs showed three P2 joins with the primary voice connection retained. P1's mic test worked on console. The logs also showed a separate Vitrail pack reload loop and missing shader directory errors.
+
+Test 67 keeps one P1 microphone and one mix from P1's position. It removes experimental guest input selection and the dual mic diagnostic. Guest render passes no longer set the voice listener. Guest views show a listen-only join badge and omit the local mic HUD. Simple Voice Chat remains optional.
+
+On PS5, start with shaders off. Have a remote player speak while P1 stands still. Turn P2 around and walk away, then leave and rejoin. Check that the remote voice stays at the same volume and direction, only P1 can operate the mic test, and P1 can still transmit. A guest speaking near P1's physical mic can still be heard.

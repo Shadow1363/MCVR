@@ -15,7 +15,8 @@ import net.minecraft.util.ARGB;
  * for players in a menu, their controller cursor.
  */
 public final class CouchHud {
-	private static final long BADGE_MILLIS = 4000L;
+	private static final boolean VOICE = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("voicechat");
+    private static final long BADGE_MILLIS = 4000L;
 	private static final int INK = 0xFF111111;
 
 	/** 11x16 arrow. '#' is outline, '+' is fill. */
@@ -101,7 +102,8 @@ public final class CouchHud {
 		float fade = age < BADGE_MILLIS - 600L ? 1.0F : (BADGE_MILLIS - age) / 600.0F;
 		int alpha = Math.round(fade * 255.0F);
 		String label = "P" + (context.slot + 1) + "  " + context.name + (context.pad != null ? "  ·  " + context.pad.name() : "");
-		int textWidth = minecraft.font.width(label);
+		if (VOICE && !context.primary) label = "P" + (context.slot + 1) + "  " + context.name + "  ·  Listen only";
+        int textWidth = minecraft.font.width(label);
 		graphics.fill(4, 5, 4 + textWidth + 10, 5 + 15, ARGB.color(alpha, context.color()));
 		graphics.text(minecraft.font, label, 9, 9, ARGB.color(alpha, context.slot == 0 ? INK : 0xFFFFFFFF), false);
 	}

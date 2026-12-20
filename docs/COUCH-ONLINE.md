@@ -12,6 +12,12 @@ All players share the TV and Minecraft process. Each online player needs their o
 
 If the server sends a required pack that cannot be shared, or asks a guest to transfer servers, the affected guest can disconnect. Have P1 load the destination and pack first. After changing host connections, enable the guest accounts again. Spectator item use can still fail. Open the inventory with Triangle and select the item with Cross.
 
+## Shared voice chat • Test 67
+
+With Simple Voice Chat installed, P1 controls the microphone, push-to-talk, settings and local mic test. P2–P4 hear the same voices as P1 through the shared PS5 output. Distance and direction follow P1. Guests have no separate microphone, voice connection or listening position. Anyone close to P1’s microphone may still be audible.
+
+Choose P1’s controller mic in PS5 Sound settings. For the setup tested with Test 66, connect headphones to the TV and use System Default in Simple Voice Chat. Stop the local mic test before talking online. Use TV speakers or another shared output when both players need to hear.
+
 ## Controls and troubleshooting · rejoining, packs and controller chat
 
 - After a guest disconnect, press **Options** on that controller to retry with the same account while P1 stays connected. Each attempt checks the launcher sessions, the Java profile and multiplayer permissions. Re-enable guests after changing host servers or when the sign-in expires.

@@ -2,7 +2,6 @@ import java.nio.ByteBuffer;
 
 public class ClientStartup25 {
     static native void verify();
-    static native int testRoute();
     static native int effectState();
     static native void request();
     public static synchronized native int psvr2(int op,float[] data,ByteBuffer a,ByteBuffer b,ByteBuffer c);
@@ -13,17 +12,6 @@ public class ClientStartup25 {
     static int call(int op) { return psvr2(op, data, null, null, null); }
     public static void main(String[] args) throws InterruptedException {
         System.load(args[0]);
-        assert psvr2(50,new float[]{2},null,null,null)==0 && testRoute()==6;
-        assert psvr2(50,new float[]{3},null,null,null)==-4;
-        assert psvr2(50,new float[]{1},null,null,null)==0 && testRoute()==5;
-        float[] levels=new float[4];
-        assert call(47)==-100 && data[0]==2;
-        assert call(47)==0 && call(47)==-7;
-        assert psvr2(48,levels,null,null,null)==0 && levels[0]==101 && levels[1]==202;
-        assert call(49)==0 && call(49)==0 && psvr2(48,levels,null,null,null)==-4;
-        assert call(47)==0 && psvr2(48,levels,null,null,null)==0 && levels[1]==0 && levels[3]==1;
-        assert call(49)==0;
-        System.out.println("PASS dual input levels, mute, partial failure and cleanup");
         float[] pads=new float[40];
         assert call(45)==-1;
         assert psvr2(45,pads,null,null,null)==3;

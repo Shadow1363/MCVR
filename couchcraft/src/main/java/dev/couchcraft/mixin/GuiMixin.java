@@ -35,7 +35,19 @@ public abstract class GuiMixin {
 	 */
 	@WrapMethod(method = "setScreen")
 	private void couchcraft$openInOwnersViewport(final @Nullable Screen screen, final Operation<Void> original) {
-		if (Couch.isSplit() && VirtualWindow.active() == null) {
+		if (screen != null && Couch.isSplit() && Couch.primary().gui != (Object)this
+                && screen.getClass().getName().startsWith("de.maxhenkel.voicechat.gui.")) {
+            for (var guest : Couch.contexts()) {
+                if (guest.gui != (Object)this || guest.primary) continue;
+                try (var scope = Couch.enter(guest)) {
+                    var player = guest.player();
+                    if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Listen only. P1 controls voice chat."));
+                }
+                break;
+            }
+            return;
+        }
+        if (Couch.isSplit() && VirtualWindow.active() == null) {
 			for (PlayerContext context : Couch.contexts()) {
 				if (context.gui == (Object)this) {
 					try (Couch.Scope ignored = Couch.enter(context)) {
