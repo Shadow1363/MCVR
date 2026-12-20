@@ -2900,7 +2900,7 @@ index 0000000..2dbcc7f
 + }
 +}
 diff --git a/client/launcher/java/ProsperoWeb.java b/client/launcher/java/ProsperoWeb.java
-index ac706b8..0019ba1 100644
+index ac706b8..e2bc95d 100644
 --- a/client/launcher/java/ProsperoWeb.java
 +++ b/client/launcher/java/ProsperoWeb.java
 @@ -100,7 +100,7 @@ final class ProsperoWeb implements AutoCloseable {
@@ -2912,8 +2912,107 @@ index ac706b8..0019ba1 100644
     if(method.equals("GET")&&path.equals("/i")){
      String id=owner.selectedInstance();require(id.matches("[a-f0-9-]{36}")&&library.instances().stream().anyMatch(i->i.id.equals(id)),404,"Selected instance unavailable");
      respond(out,302,"text/plain","Opening your instance","Location: /instance/"+id+"\r\n");return;
+@@ -133,7 +133,9 @@ final class ProsperoWeb implements AutoCloseable {
+    }
+    String[] route=path.split("/");require(route.length==5&&route[1].equals("content"),404,"Page unavailable");
+    var instance=library.instances().stream().filter(i->i.id.equals(route[2])).findFirst().orElseThrow(()->new Refused(404,"Instance unavailable"));
+-   String kind=route[3];require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
++   String kind=route[3];
++   if(kind.equals("worlds")){worlds(socket,in,out,instance,method,route[4],length);return;}
++   require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
+    boolean mutate=!method.equals("GET");boolean entered=false,changed=false;
+    try{
+     if(mutate){owner.begin();entered=true;}
+@@ -150,11 +152,7 @@ final class ProsperoWeb implements AutoCloseable {
+      Path staging=Files.createTempFile(folder,".prospero-upload-",".part");
+      try{
+       // Capacity query is unsupported on the console; ENOSPC/quota write errors are authoritative.
+-      byte[] buffer=new byte[65536];long left=length,until=clock.getAsLong()+uploadMillis(length);socket.setSoTimeout(UPLOAD_IDLE_MS);
+-      try(var file=sink.open(staging)){
+-       while(left>0){require(!closed&&clock.getAsLong()<until,408,"Upload timed out");int count=in.read(buffer,0,(int)Math.min(buffer.length,left));if(count<0)throw new Refused(400,"Upload interrupted");require(!closed&&clock.getAsLong()<until,408,"Upload timed out");file.write(buffer,0,count);left-=count;}
+-      }
+-      require(!closed,409,"Service stopped; upload cancelled");require(clock.getAsLong()<until,408,"Upload timed out");inspect(staging,kind);noLink(target);require(!closed,409,"Service stopped; upload cancelled");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists");
++      receive(socket,in,staging,length);inspect(staging,kind);noLink(target);require(!closed,409,"Service stopped; upload cancelled");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists");
+       // No replacement flag: a racing existing filename is never overwritten.
+       Files.move(staging,target);changed=true;
+      }finally{Files.deleteIfExists(staging);}
+@@ -242,4 +240,74 @@ final class ProsperoWeb implements AutoCloseable {
+  }
+  @Override public void close(){closed=true;pairing="";session="";expires=0;status=new Status("Stopped",List.of(),0);hosts=List.of();try{server.close();}catch(IOException ignored){}Socket socket=active;if(socket!=null)try{socket.close();}catch(IOException ignored){} }
+  boolean stopped()throws InterruptedException{thread.join(6000);return !thread.isAlive();}
++ void receive(Socket socket,InputStream in,Path staging,long length)throws IOException{
++      byte[] buffer=new byte[65536];long left=length,until=clock.getAsLong()+uploadMillis(length);socket.setSoTimeout(UPLOAD_IDLE_MS);
++      try(var file=sink.open(staging)){
++       while(left>0){require(!closed&&clock.getAsLong()<until,408,"Upload timed out");int count=in.read(buffer,0,(int)Math.min(buffer.length,left));if(count<0)throw new Refused(400,"Upload interrupted");require(!closed&&clock.getAsLong()<until,408,"Upload timed out");file.write(buffer,0,count);left-=count;}
++      }
++      require(!closed,409,"Service stopped; upload cancelled");require(clock.getAsLong()<until,408,"Upload timed out");
++ }
++ static String worldId(Path path){
++  return UUID.nameUUIDFromBytes(path.getFileName().toString().getBytes(StandardCharsets.UTF_8)).toString();
++ }
++ void worlds(Socket socket,InputStream in,OutputStream out,ProsperoLibrary.Instance instance,
++             String method,String op,long length)throws Exception{
++  var game=library.game(instance);
++  var worlds=new ProsperoWorlds(game);
++  boolean changed=false;
++  Path temp=null;
++  try{
++   owner.begin();
++   String filename;
++   try{
++    ProsperoDownloads.noLinks(game);
++    if(method.equals("PUT")&&op.equals("import")){
++     require(length>0,400,"Choose a world ZIP.");
++     temp=Files.createTempFile(game.getParent(),".world-",".zip");
++     receive(socket,in,temp,length);
++     worlds.importZip(temp,()->closed);
++     changed=true;
++     respond(out,200,"application/json","{}","");return;
++    }
++    var entries=worlds.list();
++    if(method.equals("GET")&&op.equals("list")){
++     var rows=entries.stream().map(e->Map.of("id",worldId(e.path()),"name",e.name(),"info",e.info(),
++       "backups",e.backups().stream().map(p->Map.of("id",worldId(p),"date",ProsperoWorlds.stamp(p))).toList())).toList();
++     respond(out,200,"application/json",new Gson().toJson(rows),"");return;
++    }
++    String[] parts=op.split("[.]",-1);
++    require(parts.length==2,400,"Choose a world.");
++    var entry=entries.stream().filter(e->worldId(e.path()).equals(parts[0])).findFirst()
++      .orElseThrow(()->new Refused(404,"Refresh the world list."));
++    if(method.equals("GET")&&parts[1].equals("zip")){
++     temp=Files.createTempFile(game.getParent(),".world-",".zip");
++     worlds.exportZip(entry,temp,()->closed);
++     filename=entry.name().replaceAll("[^a-zA-Z0-9_-]","_");
++     filename="MCVR-"+filename.substring(0,Math.min(80,filename.length()))+".zip";
++    }else{
++     require(method.equals("POST")&&length<=1024,400,"Invalid world action.");
++     byte[] body=in.readNBytes((int)length);
++     require(body.length==length,400,"Incomplete request.");
++     String label=StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(body)).toString();
++     var action=switch(parts[1]){
++      case "rename"->ProsperoWorlds.Action.RENAME;
++      case "duplicate"->ProsperoWorlds.Action.DUPLICATE;
++      case "backup"->ProsperoWorlds.Action.BACKUP;
++      case "restore"->ProsperoWorlds.Action.RESTORE;
++      default->throw new Refused(400,"Unknown world action.");
++     };
++     Path backup=action==ProsperoWorlds.Action.RESTORE?entry.backups().stream()
++       .filter(p->worldId(p).equals(label)).findFirst().orElseThrow(()->new Refused(404,"Backup unavailable.")):null;
++     worlds.apply(entry,action,label,backup,()->closed);
++     changed=true;
++     respond(out,200,"application/json","{}","");return;
++    }
++   }finally{owner.end(changed);}
++   String head="HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: "+Files.size(temp)
++     +"\r\nContent-Disposition: attachment; filename=\""+filename+"\"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";
++   try{out.write(head.getBytes(StandardCharsets.US_ASCII));Files.copy(temp,out);out.flush();}
++   catch(IOException disconnected){socket.close();}
++  }catch(ProsperoWorlds.Problem bad){throw new Refused(409,bad.getMessage());}
++  finally{if(temp!=null)Files.deleteIfExists(temp);}
++ }
+ }
 diff --git a/client/launcher/java/ProsperoWebPage.java b/client/launcher/java/ProsperoWebPage.java
-index acf31f7..2f4c26d 100644
+index acf31f7..b5963d0 100644
 --- a/client/launcher/java/ProsperoWebPage.java
 +++ b/client/launcher/java/ProsperoWebPage.java
 @@ -1,10 +1,11 @@
@@ -2930,39 +3029,148 @@ index acf31f7..2f4c26d 100644
  
  #instances:empty{display:none}
  .server-heading{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:30px 0 6px}
-@@ -34,9 +35,10 @@ final class ProsperoWebPage {
+@@ -34,9 +35,16 @@ final class ProsperoWebPage {
  .server-detail .server-tools h3{margin:18px 0 8px}
  .server-detail .console-input input{min-width:0}
  @media(max-width:680px){.server-layout{grid-template-columns:minmax(0,1fr);gap:14px}.server-heading{margin-top:20px}.server-intro{margin-bottom:18px}.server-list{max-height:156px}.server-detail .address{font-size:18px}.server-detail .address-row{flex-wrap:wrap}}
 -</style><main><header><img src="/icon/0" alt=""><span class="brand">ProsperoCraft</span><span class="badge">LOCAL MANAGER</span></header>
+-<p id="status" role="status" aria-live="polite">Connect to your PS5 to get started.</p>
+-<section id="pair" class="panel pair-panel"><div class="eyebrow">Browser management</div><h1>Connect to ProsperoCraft</h1><p class="subtle">Enter the pairing code on your PS5. Keep the matching management screen open on your PS5.</p><form id="pairForm"><label>Pairing code <input id="code" type="text" autocomplete="one-time-code" autocapitalize="characters" maxlength="7" required spellcheck="false" placeholder="A2E-34E"></label><button class="primary">Connect to PS5</button></form><small class="subtle">Use a trusted local network. Local HTTP is not encrypted.</small></section>
++#list article{overflow-wrap:anywhere;padding:16px 0}
++#list article+article{border-top:1px solid #345074}
++#list h3{margin:0}
++.world-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
++.world-actions a{color:var(--accent);font-weight:650;padding:10px 8px 10px 0}
++.world-actions select{width:auto;max-width:100%}
 +</style><main><header><img src="/icon/32" alt=""><span class="brand">MCVR</span><span class="badge">LOCAL MANAGER</span></header>
 +<a id="mcvr-support" target="_blank" rel="noopener noreferrer" style="display:block;background:#1457bf;color:white;padding:14px 18px;border-radius:14px;font-weight:600">Report a bug or share a working mod ↗</a>
- <p id="status" role="status" aria-live="polite">Connect to your PS5 to get started.</p>
--<section id="pair" class="panel pair-panel"><div class="eyebrow">Browser management</div><h1>Connect to ProsperoCraft</h1><p class="subtle">Enter the pairing code on your PS5. Keep the matching management screen open on your PS5.</p><form id="pairForm"><label>Pairing code <input id="code" type="text" autocomplete="one-time-code" autocapitalize="characters" maxlength="7" required spellcheck="false" placeholder="A2E-34E"></label><button class="primary">Connect to PS5</button></form><small class="subtle">Use a trusted local network. Local HTTP is not encrypted.</small></section>
-+<section id="pair" class="panel pair-panel"><div class="eyebrow">Browser management</div><h1>Connect to MCVR</h1><p class="subtle">Enter the pairing code on your PS5. Keep the matching management screen open on your PS5.</p><form id="pairForm"><label>Pairing code <input id="code" type="text" autocomplete="one-time-code" autocapitalize="characters" maxlength="7" required spellcheck="false" placeholder="A2E-34E"></label><button class="primary">Connect to PS5</button></form><small class="subtle">Use a trusted local network. Local HTTP is not encrypted.</small></section>
++<p id="status" role="status" aria-live="polite">Checking your PS5 connection…</p><button hidden id="retry">Retry connection</button>
++<section id="pair" hidden class="panel pair-panel"><div class="eyebrow">Browser management</div><h1>Connect to MCVR</h1><p class="subtle">Enter the pairing code on your PS5. Keep the matching management screen open on your PS5.</p><form id="pairForm"><label>Pairing code <input id="code" type="text" autocomplete="one-time-code" autocapitalize="characters" maxlength="7" required spellcheck="false" placeholder="A2E-34E"></label><button class="primary">Connect to PS5</button></form><small class="subtle">Use a trusted local network. Local HTTP is not encrypted.</small></section>
  <section id="manager" hidden><nav><a id="all-link" href="/">← All instances</a><span class="spacer"></span><button id="refresh">↻ Refresh</button><button id="revoke">Disconnect</button></nav><div id="home-heading"><div class="eyebrow" style="margin-top:32px">Your worlds. Your setup.</div><h1>Instances</h1><p class="subtle">Choose an instance. Add something new.</p></div><div id="instances" class="grid"></div>
  <section id="server" hidden aria-labelledby="server-heading">
  <div class="server-heading"><h1 id="server-heading">Servers</h1><span class="badge">Early beta</span></div>
-@@ -81,6 +83,7 @@ final class ProsperoWebPage {
+@@ -71,29 +79,92 @@ final class ProsperoWebPage {
+ </details>
+ </article></div></section>
+ <section id="detail" hidden><div class="instance-heading"><img id="instance-icon" alt=""><div><div class="eyebrow">Your instance</div><h1 id="name"></h1><p id="version" class="subtle"></p></div></div>
+-<div class="categories" role="group" aria-label="Content categories"><button class="category" data-kind="mods" aria-pressed="true"><span class="symbol" aria-hidden="true">◈</span><span>Mods<small>Add new possibilities</small></span></button><button class="category" data-kind="resources" aria-pressed="false"><span class="symbol" aria-hidden="true">▧</span><span>Resource packs<small>A different look</small></span></button><button class="category" data-kind="shaders" aria-pressed="false"><span class="symbol" aria-hidden="true">☀</span><span>Shaders<small>Light up your world</small></span></button><button class="category" data-kind="litematica" aria-pressed="false"><span class="symbol" aria-hidden="true">▱</span><span>Schematics<small>Your next build</small></span></button></div>
++<div class="categories" role="group" aria-label="Content categories"><button class="category" data-kind="worlds" aria-pressed="false"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg><span>Worlds<small>Transfer and manage saves</small></span></button><button class="category" data-kind="mods" aria-pressed="true"><span class="symbol" aria-hidden="true">◈</span><span>Mods<small>Add new possibilities</small></span></button><button class="category" data-kind="resources" aria-pressed="false"><span class="symbol" aria-hidden="true">▧</span><span>Resource packs<small>A different look</small></span></button><button class="category" data-kind="shaders" aria-pressed="false"><span class="symbol" aria-hidden="true">☀</span><span>Shaders<small>Light up your world</small></span></button><button class="category" data-kind="litematica" aria-pressed="false"><span class="symbol" aria-hidden="true">▱</span><span>Schematics<small>Your next build</small></span></button></div>
+ <section class="panel"><div class="section-head"><div><div class="eyebrow">Add to this instance</div><h2 id="category-title">Mods</h2></div><span id="file-count" class="badge">0 installed</span></div>
+ <label id="schematic-choice" hidden>Schematic mod <select id="schematic-mod"><option value="litematica">Litematica · .litematic</option><option value="worldedit">WorldEdit · .schem / .schematic</option></select></label>
+ <p id="destination" class="subtle"></p><div id="drop" class="upload-box"><p class="drop-hint">Drop files here</p><label for="files">or choose files to upload</label><input id="files" type="file" multiple><small>Up to @@UPLOAD_LABEL@@ per file. Existing files are kept.</small></div><div class="upload-actions"><button id="upload" class="primary">↑ Upload files</button><button id="cancel" hidden>Cancel upload</button></div><div id="queue" class="queue" aria-live="polite"></div></section>
+-<div class="section-head"><h2>Installed files</h2><button id="refresh-list">↻ Refresh list</button></div><div id="list" class="panel"></div>
+-<details><summary>Compatibility &amp; upload details</summary><p>Mods need Fabric and matching dependencies. Shaders need matching Iris (OpenGL) or Vitrail (Vulkan). Schematics need the selected mod and its default folder. Uploading a file does not establish compatibility or install dependencies.</p><p>Modrinth-managed files keep their launcher metadata and must be uninstalled in the launcher. User uploads remain separate. Existing filenames are never replaced: remove the old user file explicitly, or rename your upload.</p></details></section>
++<div class="section-head"><h2 id="list-title">Installed files</h2><button id="refresh-list">↻ Refresh list</button></div><div id="list" class="panel"></div>
++<details id="file-help"><summary>Compatibility &amp; upload details</summary><p>Mods need Fabric and matching dependencies. Shaders need matching Iris (OpenGL) or Vitrail (Vulkan). Schematics need the selected mod and its default folder. Uploading a file does not establish compatibility or install dependencies.</p><p>Modrinth-managed files keep their launcher metadata and must be uninstalled in the launcher. User uploads remain separate. Existing filenames are never replaced: remove the old user file explicitly, or rename your upload.</p></details></section>
+ <details><summary>Connection &amp; privacy</summary><p>This service is available only while the browser management screen or the Servers tab is open on your PS5. Leaving it revokes browser access. Sessions expire after 15 minutes. HTTP does not encrypt codes or files; use a trusted local network.</p><p>Instance icons: Prism Launcher and MultiMC contributors, CC-BY-SA-4.0. ProsperoCraft artwork belongs to the project. Original notices and attribution are included with the application.</p></details></section></main>
  <script>
  'use strict';
  const $=id=>document.getElementById(id);let instance='',snapshot,upload=null,working=false,selectedKind='mods',listGeneration=0;
+-const categories={mods:{title:'Mods',accept:'.jar',hint:'Fabric mod JARs. Choose versions and dependencies that match your instance.'},resources:{title:'Resource packs',accept:'.zip',hint:'Resource-pack ZIPs. Select your uploaded pack in Minecraft.'},shaders:{title:'Shaders',accept:'.zip',hint:'Shader-pack ZIPs. Requires matching Iris (OpenGL) or Vitrail (Vulkan).'},litematica:{title:'Schematics',accept:'.litematic',hint:'Litematica files → schematics/. Requires a compatible Litematica installation.'},worldedit:{title:'Schematics',accept:'.schem,.schematic',hint:'WorldEdit files → config/worldedit/schematics/. Requires compatible WorldEdit and world permissions.'}};
+-function chooseKind(kind){if(working)return;selectedKind=kind;for(let button of document.querySelectorAll('[data-kind]'))button.setAttribute('aria-pressed',String(button.dataset.kind===kind||(kind==='worldedit'&&button.dataset.kind==='litematica')));$('category-title').textContent=categories[kind].title;$('files').accept=categories[kind].accept;$('files').value='';queueRows=[];$('upload').textContent='↑ Upload files';$('queue').replaceChildren();$('schematic-choice').hidden=!['litematica','worldedit'].includes(kind);$('destination').textContent=categories[kind].hint;list()}
 +$('mcvr-support').href='http://'+location.hostname+':8765/support';
- const categories={mods:{title:'Mods',accept:'.jar',hint:'Fabric mod JARs. Choose versions and dependencies that match your instance.'},resources:{title:'Resource packs',accept:'.zip',hint:'Resource-pack ZIPs. Select your uploaded pack in Minecraft.'},shaders:{title:'Shaders',accept:'.zip',hint:'Shader-pack ZIPs. Requires matching Iris (OpenGL) or Vitrail (Vulkan).'},litematica:{title:'Schematics',accept:'.litematic',hint:'Litematica files → schematics/. Requires a compatible Litematica installation.'},worldedit:{title:'Schematics',accept:'.schem,.schematic',hint:'WorldEdit files → config/worldedit/schematics/. Requires compatible WorldEdit and world permissions.'}};
- function chooseKind(kind){if(working)return;selectedKind=kind;for(let button of document.querySelectorAll('[data-kind]'))button.setAttribute('aria-pressed',String(button.dataset.kind===kind||(kind==='worldedit'&&button.dataset.kind==='litematica')));$('category-title').textContent=categories[kind].title;$('files').accept=categories[kind].accept;$('files').value='';queueRows=[];$('upload').textContent='↑ Upload files';$('queue').replaceChildren();$('schematic-choice').hidden=!['litematica','worldedit'].includes(kind);$('destination').textContent=categories[kind].hint;list()}
++const categories={worlds:{title:'Worlds',accept:'.zip',hint:'Upload one Minecraft Java world per ZIP with level.dat at the top or inside one folder. Each import creates a new save. Keep this screen open while transferring.'},mods:{title:'Mods',accept:'.jar',hint:'Fabric mod JARs. Choose versions and dependencies that match your instance.'},resources:{title:'Resource packs',accept:'.zip',hint:'Resource-pack ZIPs. Select your uploaded pack in Minecraft.'},shaders:{title:'Shaders',accept:'.zip',hint:'Shader-pack ZIPs. Requires matching Iris (OpenGL) or Vitrail (Vulkan).'},litematica:{title:'Schematics',accept:'.litematic',hint:'Litematica files → schematics/. Requires a compatible Litematica installation.'},worldedit:{title:'Schematics',accept:'.schem,.schematic',hint:'WorldEdit files → config/worldedit/schematics/. Requires compatible WorldEdit and world permissions.'}};
++function chooseKind(kind){if(working)return;selectedKind=kind;
++$('list-title').textContent=kind==='worlds'?'Saved worlds':'Installed files';
++$('file-help').hidden=kind==='worlds';
++for(let button of document.querySelectorAll('[data-kind]'))button.setAttribute('aria-pressed',String(button.dataset.kind===kind||(kind==='worldedit'&&button.dataset.kind==='litematica')));$('category-title').textContent=categories[kind].title;$('files').accept=categories[kind].accept;$('files').value='';queueRows=[];$('upload').textContent='↑ Upload files';$('queue').replaceChildren();$('schematic-choice').hidden=!['litematica','worldedit'].includes(kind);$('destination').textContent=categories[kind].hint;list()}
  for(let button of document.querySelectorAll('[data-kind]'))button.onclick=()=>chooseKind(button.dataset.kind);$('schematic-mod').onchange=()=>chooseKind($('schematic-mod').value);
-@@ -88,8 +91,8 @@ function status(text){$('status').textContent=text}
+ function status(text){$('status').textContent=text}
  async function api(path,method='GET',headers={},body){let r=await fetch(path,{method,body,headers:{'X-Prospero-Request':'1',...headers},credentials:'same-origin',cache:'no-store'});let data=await r.json();if(!r.ok){if(r.status===401){$('pair').hidden=false;$('manager').hidden=true}throw Error(data.error||'Request failed')}return data}
  function theme(tokens){for(let [k,v] of Object.entries(tokens))document.documentElement.style.setProperty('--'+k,v)}
- async function refresh(){try{snapshot=await api('/api');theme(snapshot.theme);$('pair').hidden=true;$('manager').hidden=false;let serverMode=snapshot.mode==='server'||location.pathname==='/s';$('server').hidden=!serverMode;$('all-link').hidden=serverMode;if(serverMode){$('home-heading').hidden=true;$('detail').hidden=true;$('instances').replaceChildren();if(snapshot.mode==='server'&&location.pathname!=='/s')history.replaceState(null,'','/s');try{await loadServer();status('Connected to your PS5')}catch(e){status(e.message)}return}instance=location.pathname.startsWith('/instance/')?location.pathname.split('/')[2]:'';$('instances').replaceChildren();$('detail').hidden=!instance;$('home-heading').hidden=!!instance;
+-async function refresh(){try{snapshot=await api('/api');theme(snapshot.theme);$('pair').hidden=true;$('manager').hidden=false;let serverMode=snapshot.mode==='server'||location.pathname==='/s';$('server').hidden=!serverMode;$('all-link').hidden=serverMode;if(serverMode){$('home-heading').hidden=true;$('detail').hidden=true;$('instances').replaceChildren();if(snapshot.mode==='server'&&location.pathname!=='/s')history.replaceState(null,'','/s');try{await loadServer();status('Connected to your PS5')}catch(e){status(e.message)}return}instance=location.pathname.startsWith('/instance/')?location.pathname.split('/')[2]:'';$('instances').replaceChildren();$('detail').hidden=!instance;$('home-heading').hidden=!!instance;
 -if(!instance){for(let i of snapshot.instances){let card=document.createElement('a');card.className='instance-card';card.href='/instance/'+i.id;let icon=document.createElement('img');icon.src='/icon/'+(i.icon||0);icon.alt='';let name=document.createElement('strong');name.textContent=i.name;let meta=document.createElement('small');meta.textContent=i.version+' · '+(i.loader==='fabric'?'Fabric':'Vanilla');let arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');card.append(icon,name,meta,arrow);$('instances').append(card)}if(!snapshot.instances.length)$('instances').textContent='No instances yet. Create one in the launcher.'}
 -else{let i=snapshot.instances.find(i=>i.id===instance);if(!i){$('detail').hidden=true;throw Error('Instance unavailable. Return to All instances.')} $('name').textContent=i.name;$('version').textContent=i.version+' · '+(i.loader==='fabric'?'Fabric':'Vanilla');$('instance-icon').src='/icon/'+(i.icon||0);document.querySelector('[data-kind="mods"]').hidden=i.loader!=='fabric';chooseKind(i.loader==='fabric'?selectedKind:'resources')}status('Connected to your PS5')}catch(e){status(e.message||'Disconnected. Reopen the management screen on your PS5.')}}
+-async function list(){let kind=selectedKind,requestedInstance=instance,generation=++listGeneration;$('list').textContent='Loading installed files…';$('destination').textContent=categories[kind].hint;try{let files=await api('/content/'+requestedInstance+'/'+kind+'/list');if(generation!==listGeneration)return;$('list').replaceChildren();$('file-count').textContent=files.length+' installed';if(!files.length){let empty=document.createElement('p');empty.className='empty';empty.textContent='Nothing here yet. Upload your first file above.';$('list').append(empty)};for(let f of files){let row=document.createElement('div');row.className='file';let text=document.createElement('span');text.className='filename';text.textContent=f.name;let size=document.createElement('small');size.textContent=(f.size/1048576).toFixed(2)+' MiB';text.append(size);let remove=document.createElement('button');remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+f.name);remove.onclick=async()=>{if(working||kind!==selectedKind||requestedInstance!==instance||!confirm('Permanently remove '+f.name+'?'))return;try{await api('/content/'+instance+'/'+kind+'/'+encodeURIComponent(f.name),'DELETE',{'X-Confirm-Delete':'yes'});status('Removed '+f.name);await list()}catch(e){status(e.message)}};row.append(text,remove);$('list').append(row)}}catch(e){if(generation===listGeneration)$('list').textContent=e.message}}
++let refreshing=false,pendingNavigation=false;
++async function refresh(){
++ if(working||refreshing){pendingNavigation=true;return}
++ refreshing=true;
++ try{await loadPage()}finally{
++  refreshing=false;
++  $('retry').hidden=!$('pair').hidden||!$('manager').hidden;
++  if(pendingNavigation){pendingNavigation=false;refresh()}
++ }
++}
++$('retry').onclick=refresh;
++$('manager').addEventListener('click',event=>{
++ let link=event.target.closest('a.instance-card,#all-link');
++ if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
++ event.preventDefault();
++ if(working){status('Wait for the current transfer to finish.');return}
++ history.pushState(null,'',link.href);refresh();
++});
++window.addEventListener('popstate',()=>{if(working)pendingNavigation=true;else refresh()});
++function renderWorld(world,base){
++ const row=document.createElement('article'),title=document.createElement('h3'),info=document.createElement('p'),actions=document.createElement('div');
++ title.textContent=world.name;
++ info.className='subtle';info.textContent=world.info;
++ actions.className='world-actions';
++ const url=base+world.id+'.';
++ const download=document.createElement('a');
++ download.href=url+'zip';download.textContent='Download ZIP';download.download='';
++ actions.append(download);
++ function action(label,op,value){
++  let button=document.createElement('button');button.textContent=label;
++  button.onclick=async()=>{
++   if(working||refreshing||!row.isConnected)return;
++   let body=value?value():'';
++   if(body===null)return;
++   working=true;row.setAttribute('aria-busy','true');button.disabled=true;
++   info.textContent='Saving changes…';
++   try{
++    await api(url+op,'POST',{},body);status(label+' complete.');await list();
++   }catch(e){status(e.message);info.textContent=e.message}
++   finally{working=false;button.disabled=false;row.removeAttribute('aria-busy');if(pendingNavigation){pendingNavigation=false;refresh()}}
++  };
++  actions.append(button);
++ }
++ action('Rename','rename',()=>prompt('World name',world.name));
++ action('Duplicate','duplicate');
++ action('Back up','backup');
++ if(world.backups.length){
++  let select=document.createElement('select');select.setAttribute('aria-label','Backups for '+world.name);
++  world.backups.forEach((b,i)=>select.add(new Option(b.date+(i===0?' · latest':''),b.id)));
++  actions.append(select);
++  action('Restore copy','restore',()=>confirm('Restore a separate copy of '+world.name+'? The current save will be kept.')?select.value:null);
++ }
++ row.append(title,info,actions);$('list').append(row);
++}
++async function loadPage(){try{snapshot=await api('/api');theme(snapshot.theme);$('pair').hidden=true;$('manager').hidden=false;let serverMode=snapshot.mode==='server'||location.pathname==='/s';$('server').hidden=!serverMode;$('all-link').hidden=serverMode;if(serverMode){$('home-heading').hidden=true;$('detail').hidden=true;$('instances').replaceChildren();if(snapshot.mode==='server'&&location.pathname!=='/s')history.replaceState(null,'','/s');try{await loadServer();status('Connected to your PS5')}catch(e){status(e.message)}return}listGeneration++;$('list').replaceChildren();instance=location.pathname.startsWith('/instance/')?location.pathname.split('/')[2]:'';$('instances').replaceChildren();$('detail').hidden=!instance;$('home-heading').hidden=!!instance;
 +if(!instance){for(let i of snapshot.instances){let card=document.createElement('a');card.className='instance-card';card.href='/instance/'+i.id;let icon=document.createElement('img');icon.src='/icon/'+(i.icon||0);icon.alt='';let name=document.createElement('strong');name.textContent=i.name;let meta=document.createElement('small');meta.textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));let arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');card.append(icon,name,meta,arrow);$('instances').append(card)}if(!snapshot.instances.length)$('instances').textContent='No instances yet. Create one in the launcher.'}
-+else{let i=snapshot.instances.find(i=>i.id===instance);if(!i){$('detail').hidden=true;throw Error('Instance unavailable. Return to All instances.')} $('name').textContent=i.name;$('version').textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));$('instance-icon').src='/icon/'+(i.icon||0);document.querySelector('[data-kind="mods"]').hidden=i.loader!=='fabric';chooseKind(i.loader==='fabric'?selectedKind:'resources')}status('Connected to your PS5')}catch(e){status(e.message||'Disconnected. Reopen the management screen on your PS5.')}}
- async function list(){let kind=selectedKind,requestedInstance=instance,generation=++listGeneration;$('list').textContent='Loading installed files…';$('destination').textContent=categories[kind].hint;try{let files=await api('/content/'+requestedInstance+'/'+kind+'/list');if(generation!==listGeneration)return;$('list').replaceChildren();$('file-count').textContent=files.length+' installed';if(!files.length){let empty=document.createElement('p');empty.className='empty';empty.textContent='Nothing here yet. Upload your first file above.';$('list').append(empty)};for(let f of files){let row=document.createElement('div');row.className='file';let text=document.createElement('span');text.className='filename';text.textContent=f.name;let size=document.createElement('small');size.textContent=(f.size/1048576).toFixed(2)+' MiB';text.append(size);let remove=document.createElement('button');remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+f.name);remove.onclick=async()=>{if(working||kind!==selectedKind||requestedInstance!==instance||!confirm('Permanently remove '+f.name+'?'))return;try{await api('/content/'+instance+'/'+kind+'/'+encodeURIComponent(f.name),'DELETE',{'X-Confirm-Delete':'yes'});status('Removed '+f.name);await list()}catch(e){status(e.message)}};row.append(text,remove);$('list').append(row)}}catch(e){if(generation===listGeneration)$('list').textContent=e.message}}
++else{let i=snapshot.instances.find(i=>i.id===instance);if(!i){$('detail').hidden=true;throw Error('Instance unavailable. Return to All instances.')} $('name').textContent=i.name;$('version').textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));$('instance-icon').src='/icon/'+(i.icon||0);document.querySelector('[data-kind="mods"]').hidden=i.loader!=='fabric';chooseKind(i.loader!=='fabric'&&selectedKind==='mods'?'resources':selectedKind)}status('Connected to your PS5')}catch(e){status(e.message||'Disconnected. Reopen the management screen on your PS5.')}}
++async function list(){let kind=selectedKind,requestedInstance=instance,generation=++listGeneration;$('list').textContent='Loading installed files…';$('destination').textContent=categories[kind].hint;try{let files=await api('/content/'+requestedInstance+'/'+kind+'/list');if(generation!==listGeneration)return;$('list').replaceChildren();$('file-count').textContent=files.length+' installed';if(kind==='worlds'){
++ if(!files.length)$('list').textContent='No worlds yet. Upload a Java save or create one in Minecraft.';
++ for(let world of files)renderWorld(world,'/content/'+requestedInstance+'/worlds/');
++ return
++}
++if(!files.length){let empty=document.createElement('p');empty.className='empty';empty.textContent='Nothing here yet. Upload your first file above.';$('list').append(empty)};for(let f of files){let row=document.createElement('div');row.className='file';let text=document.createElement('span');text.className='filename';text.textContent=f.name;let size=document.createElement('small');size.textContent=(f.size/1048576).toFixed(2)+' MiB';text.append(size);let remove=document.createElement('button');remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+f.name);remove.onclick=async()=>{if(working||refreshing||kind!==selectedKind||requestedInstance!==instance||!confirm('Permanently remove '+f.name+'?'))return;try{await api('/content/'+instance+'/'+kind+'/'+encodeURIComponent(f.name),'DELETE',{'X-Confirm-Delete':'yes'});status('Removed '+f.name);await list()}catch(e){status(e.message)}};row.append(text,remove);$('list').append(row)}}catch(e){if(generation===listGeneration)$('list').textContent=e.message}}
  $('code').addEventListener('input',()=>{let field=$('code'),raw=field.value.replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,6);field.value=raw.length>3?raw.slice(0,3)+'-'+raw.slice(3):raw;});
  $('pairForm').onsubmit=async e=>{e.preventDefault();try{await api('/pair','POST',{'X-Pair-Code':$('code').value.trim()});$('code').value='';await refresh()}catch(e){status(e.message)}};
-@@ -152,7 +155,7 @@ if(switched){$('srv-settings-panel').open=false;$('srv-eula').checked=false;vers
+-$('refresh').onclick=refresh;$('refresh-list').onclick=list;$('revoke').onclick=async()=>{try{await api('/revoke','POST');$('manager').hidden=true;$('pair').hidden=false;status('Browser disconnected.')}catch(e){status(e.message)}};
++$('refresh').onclick=refresh;$('refresh-list').onclick=()=>{if(!working)list()};$('revoke').onclick=async()=>{try{await api('/revoke','POST');$('manager').hidden=true;$('pair').hidden=false;status('Browser disconnected.')}catch(e){status(e.message)}};
+ $('cancel').onclick=()=>upload?.abort();
+ let queueRows=[];
+ function fmtSize(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GiB':(b/1048576).toFixed(1)+' MiB'}
+@@ -105,13 +176,14 @@ drop.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffec
+ drop.addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;drop.classList.remove('drag')}});
+ drop.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;drop.classList.remove('drag');if(working||!e.dataTransfer.files.length)return;let transfer=new DataTransfer();for(let f of e.dataTransfer.files)transfer.items.add(f);$('files').files=transfer.files;renderQueue();status(e.dataTransfer.files.length+' file(s) ready. Choose Upload files.')});
+ for(let ev of ['dragover','drop'])window.addEventListener(ev,e=>{if(!drop.contains(e.target))e.preventDefault()});
+-$('upload').onclick=async()=>{if(working)return;if(!queueRows.length)renderQueue();let rows=queueRows,kind=selectedKind;if(!rows.length){status('Choose or drop at least one file.');return}working=true;$('upload').disabled=true;for(let b of document.querySelectorAll('[data-kind],#schematic-mod,#files'))b.disabled=true;$('cancel').hidden=false;let ok=0,cancelled=false,retry=[];
+-for(let q of rows){if(cancelled){q.state.textContent='Skipped';retry.push(q);continue}let f=q.file;q.row.className='queue-row';q.bar.value=0;try{if(f.size>@@UPLOAD_BYTES@@)throw Error('Exceeds @@UPLOAD_LABEL@@');q.state.textContent='Uploading…';await new Promise((resolve,reject)=>{let x=upload=new XMLHttpRequest();x.open('PUT','/content/'+instance+'/'+kind+'/'+encodeURIComponent(f.name));x.setRequestHeader('X-Prospero-Request','1');x.timeout=Math.max(@@UPLOAD_MIN@@,Math.ceil(f.size/@@UPLOAD_RATE@@)*1000+@@UPLOAD_GRACE@@)+60000;x.upload.onprogress=e=>{if(e.lengthComputable){q.bar.value=e.loaded/e.total*100;q.state.textContent=Math.floor(e.loaded/e.total*100)+'% of '+fmtSize(e.total)}};x.onload=()=>{let data;try{data=JSON.parse(x.responseText)}catch(e){reject(Error('Invalid server response'));return}x.status===200?resolve():reject(Error(data.error||'Upload failed'))};x.onerror=()=>reject(Error('Disconnected. Check the PS5 management screen.'));x.ontimeout=()=>reject(Error('Upload timed out'));x.onabort=()=>{cancelled=true;reject(Error('Cancelled. Refresh the list to check this file.'))};x.send(f)});q.bar.value=100;q.state.textContent='Uploaded';q.row.classList.add('done');ok++}catch(e){q.state.textContent=e.message;q.row.classList.add('failed');retry.push(q)}}
++$('upload').onclick=async()=>{if(working||refreshing)return;if(!queueRows.length)renderQueue();let rows=queueRows,kind=selectedKind;if(!rows.length){status('Choose or drop at least one file.');return}working=true;$('upload').disabled=true;for(let b of document.querySelectorAll('[data-kind],#schematic-mod,#files'))b.disabled=true;$('cancel').hidden=false;let ok=0,cancelled=false,retry=[];
++for(let q of rows){if(cancelled){q.state.textContent='Skipped';retry.push(q);continue}let f=q.file;q.row.className='queue-row';q.bar.value=0;try{if(f.size>@@UPLOAD_BYTES@@)throw Error('Exceeds @@UPLOAD_LABEL@@');q.state.textContent='Uploading…';await new Promise((resolve,reject)=>{let x=upload=new XMLHttpRequest();if(kind==='worlds'&&!f.name.toLowerCase().endsWith('.zip'))throw Error('Choose a ZIP file.');
++x.open('PUT','/content/'+instance+'/'+kind+'/'+(kind==='worlds'?'import':encodeURIComponent(f.name)));x.setRequestHeader('X-Prospero-Request','1');x.timeout=Math.max(@@UPLOAD_MIN@@,Math.ceil(f.size/@@UPLOAD_RATE@@)*1000+@@UPLOAD_GRACE@@)+60000;x.upload.onprogress=e=>{if(e.lengthComputable){q.bar.value=e.loaded/e.total*100;q.state.textContent=Math.floor(e.loaded/e.total*100)+'% of '+fmtSize(e.total)}};x.onload=()=>{if(x.status===401){$('pair').hidden=false;$('manager').hidden=true}let data;try{data=JSON.parse(x.responseText)}catch(e){reject(Error('Invalid server response'));return}x.status===200?resolve():reject(Error(data.error||'Upload failed'))};x.onerror=()=>reject(Error('Disconnected. Check the PS5 management screen.'));x.ontimeout=()=>reject(Error('Upload timed out'));x.onabort=()=>{cancelled=true;reject(Error('Cancelled. Refresh the list to check this file.'))};x.send(f)});q.bar.value=100;q.state.textContent='Uploaded';q.row.classList.add('done');ok++}catch(e){q.state.textContent=e.message;q.row.classList.add('failed');retry.push(q)}}
+ queueRows=retry;
+ status((cancelled?'Upload cancelled. ':'')+ok+' uploaded.'+(retry.length?' '+retry.length+' file(s) ready to retry.':''));
+ working=false;upload=null;$('upload').disabled=false;$('upload').textContent=retry.length?'Retry remaining files':'↑ Upload files';
+ for(let b of document.querySelectorAll('[data-kind],#schematic-mod,#files'))b.disabled=false;
+-$('cancel').hidden=true;if(!retry.length)$('files').value='';await list()};
++$('cancel').hidden=true;if(!retry.length)$('files').value='';if(pendingNavigation){pendingNavigation=false;await refresh()}else await list()};
+ let server=null,serverBusy=false;
+ const serverLabels={SELECT:'Server offline',PREPARING:'Preparing server',STARTING:'Starting server',RUNNING:'Online on your network',STOPPING:'Saving world',STOPPED:'Server stopped',FAILED:'Server stopped with an error'};
+ function renderServer(s){
+@@ -152,7 +224,7 @@ if(switched){$('srv-settings-panel').open=false;$('srv-eula').checked=false;vers
  if(switched||document.activeElement!==$('srv-rename-name')&&$('srv-rename-name').dataset.saved!==s.name){
   $('srv-rename-name').value=s.name;$('srv-rename-name').dataset.saved=s.name;
  }
@@ -2971,7 +3179,7 @@ index acf31f7..2f4c26d 100644
  let action={SELECT:'Start server',PREPARING:'Cancel setup',RUNNING:'Save and stop',STOPPED:'Return to launcher',FAILED:'Return to launcher'}[s.state];$('srv-action').hidden=!action;$('srv-action').textContent=action||'';$('srv-action').disabled=serverBusy||s.settingsOnConsole;
  let online=s.state==='RUNNING';$('srv-online').hidden=!online;$('srv-join').hidden=!s.address;$('srv-players').textContent=online?(s.players.length+' / '+s.maxPlayers+' players'+(s.players.length?': '+s.players.join(', '):'')):'';$('srv-uptime').textContent=online?'Up '+duration(s.uptime):'';
  $('srv-console-panel').hidden=!online;if(online&&s.consoleSerial!==consoleSerial){consoleSerial=s.consoleSerial;let box=$('srv-console'),bottom=box.scrollHeight-box.scrollTop-box.clientHeight<40;box.textContent=s.console.join('\\n');if(bottom)box.scrollTop=box.scrollHeight}
-@@ -223,7 +226,7 @@ $('srv-command-form').onsubmit=async e=>{e.preventDefault();let text=$('srv-comm
+@@ -223,7 +295,7 @@ $('srv-command-form').onsubmit=async e=>{e.preventDefault();let text=$('srv-comm
  for(let chip of document.querySelectorAll('[data-command]'))chip.onclick=()=>sendCommand(chip.dataset.command);
  $('srv-copy').onclick=async()=>{let text=$('srv-address').textContent;try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(text);else{let area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();let ok=document.execCommand('copy');area.remove();if(!ok)throw Error()}status('Address copied: '+text)}catch(e){status('Copy failed. Select the address and copy it manually.')}};
  async function loadServer(){let previous=server,next=await api('/server');if(!serverBusy&&server===previous)renderServer(next)}
@@ -2982,10 +3190,10 @@ index acf31f7..2f4c26d 100644
  </script></html>
 diff --git a/client/launcher/java/ProsperoWorlds.java b/client/launcher/java/ProsperoWorlds.java
 new file mode 100644
-index 0000000..d464369
+index 0000000..53424a6
 --- /dev/null
 +++ b/client/launcher/java/ProsperoWorlds.java
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,275 @@
 +import java.io.*;
 +import java.nio.channels.*;
 +import java.nio.file.*;
@@ -3151,11 +3359,114 @@ index 0000000..d464369
 +    }
 +    check(cancel);Files.move(stage,target,StandardCopyOption.ATOMIC_MOVE);return snapshot?world:target;
 +   }finally{
-+    if(Files.exists(stage))try(var files=Files.walk(stage)){
-+     for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
++    cleanup(stage);
++   }
++  }catch(OverlappingFileLockException busy){throw new Problem("Close this world first.");}
++ }
++ private static final long MAX_WORLD=16L<<30;
++ private static void validEntry(String name)throws Problem{
++  if(name.isEmpty()||name.length()>1024||name.contains("\\")||name.contains(":")||
++     name.chars().anyMatch(Character::isISOControl)||name.split("/",-1).length>64)
++   throw new Problem("Unsupported world ZIP path.");
++  for(String part:name.split("/",-1))if(part.isEmpty()||part.equals(".")||part.equals(".."))
++   throw new Problem("Invalid world ZIP path.");
++ }
++ Path importZip(Path archive,BooleanSupplier cancel)throws IOException{
++  ProsperoDownloads.noLinks(saves);
++  Files.createDirectories(saves);
++  Path stage=Files.createTempDirectory(saves.getParent().getParent(),".mcvr-import-");
++  try(var zip=new ZipFile(archive.toFile())){
++   if(zip.size()>100000)throw new Problem("Too many files in this world.");
++   String prefix=null;
++   for(var entries=zip.entries();entries.hasMoreElements();){
++    check(cancel);
++    var e=entries.nextElement();
++    String n=e.getName();
++    validEntry(e.isDirectory()?n.substring(0,n.length()-1):n);
++    if(n.matches("([^/]+/)?level[.]dat")){
++     if(prefix!=null)throw new Problem("Upload one world per ZIP.");
++     prefix=n.substring(0,n.length()-9);
++    }
++   }
++   if(prefix==null)throw new Problem("Missing level.dat at the ZIP root or one folder inside.");
++   long remaining=MAX_WORLD;
++   byte[] buffer=new byte[131072];
++   for(var entries=zip.entries();entries.hasMoreElements();){
++    check(cancel);
++    var e=entries.nextElement();
++    String n=e.getName();
++    if(!n.startsWith(prefix)||e.isDirectory()||n.startsWith("__MACOSX/"))continue;
++    n=n.substring(prefix.length());
++    if(n.equals("session.lock"))continue;
++    Path target=stage.resolve(n);
++    if(!target.normalize().startsWith(stage)||e.getSize()<0||e.getSize()>remaining)
++     throw new Problem("Invalid ZIP or expanded world exceeds 16 GiB.");
++    Files.createDirectories(target.getParent());
++    var crc=new CRC32();
++    long written=0;
++    try(var in=zip.getInputStream(e);var out=Files.newOutputStream(target,StandardOpenOption.CREATE_NEW)){
++     for(int count;(count=in.read(buffer))!=-1;){
++      check(cancel);
++      if((written+=count)>e.getSize())throw new Problem("Invalid ZIP entry size.");
++      crc.update(buffer,0,count);out.write(buffer,0,count);
++     }
++    }
++    if(written!=e.getSize()||crc.getValue()!=e.getCrc())throw new Problem("Damaged world ZIP.");
++    remaining-=written;
++   }
++   Metadata meta;
++   try{meta=new Metadata(stage);}catch(IOException bad){throw new Problem("Invalid Minecraft Java level.dat.");}
++   var names=new HashSet<String>();
++   for(var item:list())names.add(item.name);
++   if(names.contains(meta.name)){
++    String base=meta.name.substring(0,Math.min(100,meta.name.length()))+" (Imported)",label=base;
++    for(int i=2;names.contains(label);i++)label=base+" "+i;
++    meta.rename(stage,label);
++   }
++   Path target=saves.resolve("MCVR-"+UUID.randomUUID());
++   check(cancel);return Files.move(stage,target,StandardCopyOption.ATOMIC_MOVE);
++  }catch(ZipException|IllegalArgumentException bad){throw new Problem("Invalid world ZIP. Use an unencrypted Java world archive.");}
++  finally{cleanup(stage);}
++ }
++ void exportZip(Entry entry,Path archive,BooleanSupplier cancel)throws IOException{
++  Path world=entry.path(),session=world.resolve("session.lock");
++  if(!saves.equals(world.getParent())||!world.equals(world.normalize()))throw new IOException();
++  ProsperoDownloads.noLinks(session);
++  ProsperoDownloads.noLinks(world.resolve("level.dat"));
++  try(var channel=FileChannel.open(session,StandardOpenOption.CREATE,StandardOpenOption.WRITE);
++      var lock=channel.tryLock()){
++   if(lock==null)throw new Problem("Close this world first.");
++   try(var zip=new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(archive)));
++       var files=Files.walk(world)){
++    zip.setLevel(1);
++    byte[] bytes=new byte[131072];
++    long remaining=MAX_WORLD;
++    int total=0;
++    for(var it=files.iterator();it.hasNext();){
++     check(cancel);
++     Path p=it.next();
++     if(Files.isDirectory(p,LinkOption.NOFOLLOW_LINKS)||p.equals(session))continue;
++     if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS))throw new Problem("Unsupported world file.");
++     if(++total>100000)throw new Problem("Too many files in this world.");
++     String name=world.relativize(p).toString();
++     validEntry(name);
++     zip.putNextEntry(new ZipEntry(name));
++     try(var in=Files.newInputStream(p)){
++      for(int n;(n=in.read(bytes))!=-1;){
++       check(cancel);
++       if((remaining-=n)<0)throw new Problem("World exceeds 16 GiB.");
++       zip.write(bytes,0,n);
++      }
++     }
++     zip.closeEntry();
 +    }
 +   }
 +  }catch(OverlappingFileLockException busy){throw new Problem("Close this world first.");}
++ }
++ private static void cleanup(Path stage)throws IOException{
++  if(Files.exists(stage))try(var files=Files.walk(stage)){
++   for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
++  }
 + }
 +}
 diff --git a/client/launcher/lucide_icons.hpp b/client/launcher/lucide_icons.hpp
@@ -4655,7 +4966,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..a8165fd
+index 0000000..17f5546
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -4688,7 +4999,7 @@ index 0000000..a8165fd
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T67 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T68 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -4704,7 +5015,7 @@ index 0000000..a8165fd
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T67 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T68 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -6095,10 +6406,10 @@ index 0000000..99409db
 +}
 diff --git a/tests/psvr2/WorldTest.java b/tests/psvr2/WorldTest.java
 new file mode 100644
-index 0000000..9a20020
+index 0000000..b916b45
 --- /dev/null
 +++ b/tests/psvr2/WorldTest.java
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,85 @@
 +import java.io.*;
 +import java.nio.channels.FileChannel;
 +import java.nio.file.*;
@@ -6159,6 +6470,27 @@ index 0000000..9a20020
 +   assert Files.readString(block).equals("after");
 +   for(int i=0;i<2;i++)manager.apply(entry,action,null,null,()->false);
 +   assert manager.list().stream().anyMatch(e->e.name().equals("Beta (Copy) 2"));
++   Path archive=root.resolve("world.zip");
++   manager.exportZip(manager.list().stream().filter(e->e.name().equals("Beta")).findFirst().orElseThrow(),archive,()->false);
++   try(var zip=new ZipFile(archive.toFile())){
++    assert zip.getEntry("session.lock")==null;
++    assert zip.getEntry("level.dat")!=null;
++   }
++   Path imported=manager.importZip(archive,()->false);
++   assert Files.readString(imported.resolve("datapacks/data")).equals("after");
++   assert manager.list().stream().anyMatch(e->e.name().equals("Beta (Imported)"));
++   int count=manager.list().size();
++   for(String extra:List.of("wrapped/data","../outside","another/level.dat","wrapped/../bad")){
++    try(var zip=new ZipOutputStream(Files.newOutputStream(archive))){
++     zip.putNextEntry(new ZipEntry("wrapped/level.dat"));
++     Files.copy(world.resolve("level.dat"),zip);
++     zip.putNextEntry(new ZipEntry(extra));zip.write(7);
++    }
++    if(extra.equals("wrapped/data")){
++     assert Files.size(manager.importZip(archive,()->false).resolve("data"))==1;count++;
++    }else try{manager.importZip(archive,()->false);throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}
++    assert manager.list().size()==count;
++   }
 +   System.out.println("World Manager checks passed");
 +  }finally{try(var files=Files.walk(root)){for(var p:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
 + }
@@ -6498,7 +6830,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..d69d3bc
+index 0000000..f8a1da0
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -6523,14 +6855,14 @@ index 0000000..d69d3bc
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T67 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T68 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T67 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T68 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T67 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T68 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

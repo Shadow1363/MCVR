@@ -58,6 +58,27 @@ public class WorldTest {
    assert Files.readString(block).equals("after");
    for(int i=0;i<2;i++)manager.apply(entry,action,null,null,()->false);
    assert manager.list().stream().anyMatch(e->e.name().equals("Beta (Copy) 2"));
+   Path archive=root.resolve("world.zip");
+   manager.exportZip(manager.list().stream().filter(e->e.name().equals("Beta")).findFirst().orElseThrow(),archive,()->false);
+   try(var zip=new ZipFile(archive.toFile())){
+    assert zip.getEntry("session.lock")==null;
+    assert zip.getEntry("level.dat")!=null;
+   }
+   Path imported=manager.importZip(archive,()->false);
+   assert Files.readString(imported.resolve("datapacks/data")).equals("after");
+   assert manager.list().stream().anyMatch(e->e.name().equals("Beta (Imported)"));
+   int count=manager.list().size();
+   for(String extra:List.of("wrapped/data","../outside","another/level.dat","wrapped/../bad")){
+    try(var zip=new ZipOutputStream(Files.newOutputStream(archive))){
+     zip.putNextEntry(new ZipEntry("wrapped/level.dat"));
+     Files.copy(world.resolve("level.dat"),zip);
+     zip.putNextEntry(new ZipEntry(extra));zip.write(7);
+    }
+    if(extra.equals("wrapped/data")){
+     assert Files.size(manager.importZip(archive,()->false).resolve("data"))==1;count++;
+    }else try{manager.importZip(archive,()->false);throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}
+    assert manager.list().size()==count;
+   }
    System.out.println("World Manager checks passed");
   }finally{try(var files=Files.walk(root)){for(var p:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
  }

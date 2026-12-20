@@ -133,7 +133,9 @@ final class ProsperoWeb implements AutoCloseable {
    }
    String[] route=path.split("/");require(route.length==5&&route[1].equals("content"),404,"Page unavailable");
    var instance=library.instances().stream().filter(i->i.id.equals(route[2])).findFirst().orElseThrow(()->new Refused(404,"Instance unavailable"));
-   String kind=route[3];require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
+   String kind=route[3];
+   if(kind.equals("worlds")){worlds(socket,in,out,instance,method,route[4],length);return;}
+   require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
    boolean mutate=!method.equals("GET");boolean entered=false,changed=false;
    try{
     if(mutate){owner.begin();entered=true;}
@@ -150,11 +152,7 @@ final class ProsperoWeb implements AutoCloseable {
      Path staging=Files.createTempFile(folder,".prospero-upload-",".part");
      try{
       // Capacity query is unsupported on the console; ENOSPC/quota write errors are authoritative.
-      byte[] buffer=new byte[65536];long left=length,until=clock.getAsLong()+uploadMillis(length);socket.setSoTimeout(UPLOAD_IDLE_MS);
-      try(var file=sink.open(staging)){
-       while(left>0){require(!closed&&clock.getAsLong()<until,408,"Upload timed out");int count=in.read(buffer,0,(int)Math.min(buffer.length,left));if(count<0)throw new Refused(400,"Upload interrupted");require(!closed&&clock.getAsLong()<until,408,"Upload timed out");file.write(buffer,0,count);left-=count;}
-      }
-      require(!closed,409,"Service stopped; upload cancelled");require(clock.getAsLong()<until,408,"Upload timed out");inspect(staging,kind);noLink(target);require(!closed,409,"Service stopped; upload cancelled");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists");
+      receive(socket,in,staging,length);inspect(staging,kind);noLink(target);require(!closed,409,"Service stopped; upload cancelled");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists");
       // No replacement flag: a racing existing filename is never overwritten.
       Files.move(staging,target);changed=true;
      }finally{Files.deleteIfExists(staging);}
@@ -242,4 +240,74 @@ final class ProsperoWeb implements AutoCloseable {
  }
  @Override public void close(){closed=true;pairing="";session="";expires=0;status=new Status("Stopped",List.of(),0);hosts=List.of();try{server.close();}catch(IOException ignored){}Socket socket=active;if(socket!=null)try{socket.close();}catch(IOException ignored){} }
  boolean stopped()throws InterruptedException{thread.join(6000);return !thread.isAlive();}
+ void receive(Socket socket,InputStream in,Path staging,long length)throws IOException{
+      byte[] buffer=new byte[65536];long left=length,until=clock.getAsLong()+uploadMillis(length);socket.setSoTimeout(UPLOAD_IDLE_MS);
+      try(var file=sink.open(staging)){
+       while(left>0){require(!closed&&clock.getAsLong()<until,408,"Upload timed out");int count=in.read(buffer,0,(int)Math.min(buffer.length,left));if(count<0)throw new Refused(400,"Upload interrupted");require(!closed&&clock.getAsLong()<until,408,"Upload timed out");file.write(buffer,0,count);left-=count;}
+      }
+      require(!closed,409,"Service stopped; upload cancelled");require(clock.getAsLong()<until,408,"Upload timed out");
+ }
+ static String worldId(Path path){
+  return UUID.nameUUIDFromBytes(path.getFileName().toString().getBytes(StandardCharsets.UTF_8)).toString();
+ }
+ void worlds(Socket socket,InputStream in,OutputStream out,ProsperoLibrary.Instance instance,
+             String method,String op,long length)throws Exception{
+  var game=library.game(instance);
+  var worlds=new ProsperoWorlds(game);
+  boolean changed=false;
+  Path temp=null;
+  try{
+   owner.begin();
+   String filename;
+   try{
+    ProsperoDownloads.noLinks(game);
+    if(method.equals("PUT")&&op.equals("import")){
+     require(length>0,400,"Choose a world ZIP.");
+     temp=Files.createTempFile(game.getParent(),".world-",".zip");
+     receive(socket,in,temp,length);
+     worlds.importZip(temp,()->closed);
+     changed=true;
+     respond(out,200,"application/json","{}","");return;
+    }
+    var entries=worlds.list();
+    if(method.equals("GET")&&op.equals("list")){
+     var rows=entries.stream().map(e->Map.of("id",worldId(e.path()),"name",e.name(),"info",e.info(),
+       "backups",e.backups().stream().map(p->Map.of("id",worldId(p),"date",ProsperoWorlds.stamp(p))).toList())).toList();
+     respond(out,200,"application/json",new Gson().toJson(rows),"");return;
+    }
+    String[] parts=op.split("[.]",-1);
+    require(parts.length==2,400,"Choose a world.");
+    var entry=entries.stream().filter(e->worldId(e.path()).equals(parts[0])).findFirst()
+      .orElseThrow(()->new Refused(404,"Refresh the world list."));
+    if(method.equals("GET")&&parts[1].equals("zip")){
+     temp=Files.createTempFile(game.getParent(),".world-",".zip");
+     worlds.exportZip(entry,temp,()->closed);
+     filename=entry.name().replaceAll("[^a-zA-Z0-9_-]","_");
+     filename="MCVR-"+filename.substring(0,Math.min(80,filename.length()))+".zip";
+    }else{
+     require(method.equals("POST")&&length<=1024,400,"Invalid world action.");
+     byte[] body=in.readNBytes((int)length);
+     require(body.length==length,400,"Incomplete request.");
+     String label=StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(body)).toString();
+     var action=switch(parts[1]){
+      case "rename"->ProsperoWorlds.Action.RENAME;
+      case "duplicate"->ProsperoWorlds.Action.DUPLICATE;
+      case "backup"->ProsperoWorlds.Action.BACKUP;
+      case "restore"->ProsperoWorlds.Action.RESTORE;
+      default->throw new Refused(400,"Unknown world action.");
+     };
+     Path backup=action==ProsperoWorlds.Action.RESTORE?entry.backups().stream()
+       .filter(p->worldId(p).equals(label)).findFirst().orElseThrow(()->new Refused(404,"Backup unavailable.")):null;
+     worlds.apply(entry,action,label,backup,()->closed);
+     changed=true;
+     respond(out,200,"application/json","{}","");return;
+    }
+   }finally{owner.end(changed);}
+   String head="HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: "+Files.size(temp)
+     +"\r\nContent-Disposition: attachment; filename=\""+filename+"\"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";
+   try{out.write(head.getBytes(StandardCharsets.US_ASCII));Files.copy(temp,out);out.flush();}
+   catch(IOException disconnected){socket.close();}
+  }catch(ProsperoWorlds.Problem bad){throw new Refused(409,bad.getMessage());}
+  finally{if(temp!=null)Files.deleteIfExists(temp);}
+ }
 }

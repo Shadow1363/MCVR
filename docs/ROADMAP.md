@@ -4,7 +4,11 @@
 
 ## Next up • Worlds and browser management
 
-Move worlds between a computer and a PS5 from the paired browser. Keep the current view visible during navigation and refresh.
+**Test 68 · awaiting PS5 testing.** Open **Browser uploads / Reports** and choose an instance → **Worlds**. Rename, duplicate, back up or restore a copy. Choose **Download ZIP** to save a world to your device. Keep the launcher screen open until the download finishes.
+
+Upload one Java save per ZIP with `level.dat` at the root or inside a single folder. The archive and expanded world each have a 16 GiB limit. Leave space for both on the console. Imports create new folders. A matching name gets an **(Imported)** suffix. Check the destination's game version and mods before opening the copy.
+
+For console testing, download a small save, upload it into the same instance and open both copies independently. Check that the browser Back button and instance links keep the pairing form hidden during a valid session. Disconnect should show the form again.
 
 [Launcher plan and acceptance tests](LAUNCHER-PLAN.md) · [Interactive menu preview](launcher-preview.html) (download and open in a browser)
 

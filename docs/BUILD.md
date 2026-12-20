@@ -29,7 +29,7 @@ bash support/check.sh
 python3 build-display/link.py > build-display/link2.log 2>&1
 python3 build-display/package.py
 python3 build-display/test_cursor.py
-(cd PSVR2-test-67 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-68 && shasum -a 256 -c SHA256SUMS)
 ```
 
 After hardware testing, copy sce_sys/param.json and sce_sys/icon0.png from the approved ZIP to the repository’s sce_sys directory. Update the tag and test folder in store/prepare.py and follow the [catalog checks](../store/README.md).
