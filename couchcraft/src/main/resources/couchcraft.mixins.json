@@ -3,6 +3,7 @@
 	"package": "dev.couchcraft.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"WorldBorderRendererMixin",
 		"VoiceManagerMixin",
         "VoiceListenerMixin",
         "VoiceHudMixin",

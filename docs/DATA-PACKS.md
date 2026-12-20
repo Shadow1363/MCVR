@@ -1,4 +1,4 @@
-# Data packs and minigames · Test 69
+# Data packs and minigames · Test 70
 
 This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers only.
 
@@ -7,7 +7,7 @@ This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers 
 1. Open **Instance Settings → Browser uploads / Reports**, pair and choose **Worlds**. You can also press **Triangle** in the launcher’s Worlds screen. The shortcut goes directly to the highlighted save’s data packs. Press **Done** to see minigames.
 2. Under **Lava Rises**, leave **New random world** selected or choose a map to copy. Use **Create world**. A new save named Lava Rises appears. Repeat for a fresh round.
 3. Close management and open the new world in Singleplayer. Join with the usual couch controllers or open to LAN for other devices. Creating the world does not start an online server.
-4. Wait for friends in the setup phase. Use `/trigger setup` for options. When ready, use `/trigger setup set 20` to start. The pack normally requires at least two players. Anyone in the lobby can use the trigger. Agree on a starter before playing.
+4. Wait for friends in the setup phase. Use `/trigger setup` for options. In Couch Co-op, **P1 holds D-pad Right for 0.6 seconds** while playing in the lobby. Release once the countdown appears. All local views show **3 → 2 → 1**. P1 can press **Circle** during the countdown to cancel without dropping an item. Options still pauses and D-pad Up still switches perspective. The command equivalent is `/trigger setup set 20`. The pack normally requires at least two players. Anyone in the lobby can use the trigger. Agree on a starter before playing.
 
 For custom arenas, upload a Java world ZIP on the Worlds page first. Open and save it once in 26.3 if needed, then choose it in the map selector. MCVR copies the save, including inventory, scoreboard, player progress and existing packs. Start with a clean template. Avoid maps with conflicting functions or pre-existing game state.
 
@@ -21,7 +21,7 @@ MCVR backs up the closed world before installing, enabling or disabling. Leave s
 
 ### Console checks
 
-- Create a fresh Lava Rises world, join with two players, confirm the lobby waits and start the match.
+- Reopen an existing Lava Rises lobby. Join with P2 near the border, select a profile, cancel a countdown and then start another one. Check that the forcefield renders in both views and P1 keeps the selected item.
 - Create a second match from a clean imported map and check that the original is unchanged.
 - Install a recipe pack in one of two worlds. Check the recipe in both, disable and re-enable it, then restore a backup.
 - Verify that unrelated packs remain enabled. Test offline custom upload and an incompatible archive.

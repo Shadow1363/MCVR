@@ -159,22 +159,34 @@ public final class PlayerContext {
 		return context;
 	}
 
+	private static final ThreadLocal<Boolean> GUEST_RENDERER = new ThreadLocal<>();
+
+	public static boolean buildingGuestRenderer() {
+		return Boolean.TRUE.equals(GUEST_RENDERER.get());
+	}
+
 	/** Builds a guest's private engines. Must run on the render thread, inside a virtual window of the guest's size. */
 	static PlayerContext guest(final Minecraft minecraft, final int slot, final String name, final UUID profileId) {
 		GameRenderer gameRenderer = new GameRenderer(
 			minecraft, new FirstPersonHandsAndItemsRenderer(minecraft), minecraft.getModelManager(), minecraft.getItemModelResolver()
 		);
-		LevelRenderer levelRenderer = new LevelRenderer(
-			minecraft.getEntityRenderDispatcher(),
-			minecraft.getBlockEntityRenderDispatcher(),
-			minecraft.getModelManager(),
-			minecraft.getTextureManager(),
-			minecraft.getAtlasManager(),
-			minecraft.getShaderManager(),
-			gameRenderer,
-			minecraft.getWindow().getWidth(),
-			minecraft.getWindow().getHeight()
-		);
+		LevelRenderer levelRenderer;
+		GUEST_RENDERER.set(true);
+		try {
+			levelRenderer = new LevelRenderer(
+				minecraft.getEntityRenderDispatcher(),
+				minecraft.getBlockEntityRenderDispatcher(),
+				minecraft.getModelManager(),
+				minecraft.getTextureManager(),
+				minecraft.getAtlasManager(),
+				minecraft.getShaderManager(),
+				gameRenderer,
+				minecraft.getWindow().getWidth(),
+				minecraft.getWindow().getHeight()
+			);
+		} finally {
+			GUEST_RENDERER.remove();
+		}
 		LevelExtractor levelExtractor = new LevelExtractor(minecraft, gameRenderer.gameRenderState().levelRenderState, levelRenderer);
 		ParticleEngine particleEngine = new ParticleEngine(null, ((ParticleEngineAccessor)minecraft.particleEngine).couchcraft$resources());
 		Hud hud = new Hud(minecraft);

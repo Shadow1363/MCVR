@@ -2810,7 +2810,7 @@ index c04bc76..b70f685 100644
       if(roots.stream().noneMatch(s->s.project.equals(project)))roots.add(new Selection(project,project,Kind.MOD));rootPins.put(project,latest);changed=true;
 diff --git a/client/launcher/java/ProsperoPacks.java b/client/launcher/java/ProsperoPacks.java
 new file mode 100644
-index 0000000..b874c80
+index 0000000..66310fc
 --- /dev/null
 +++ b/client/launcher/java/ProsperoPacks.java
 @@ -0,0 +1,218 @@
@@ -2827,7 +2827,7 @@ index 0000000..b874c80
 + static final int PAGE=12;
 + record Preset(String id,String title,String version,String resource,String instructions){}
 + static final List<Preset> GAMES=List.of(new Preset("lava","Lava Rises","26.3","/lava.zip",
-+  "Open the new save, invite everyone, then use /trigger setup to configure the match. Start with /trigger setup set 20 once two players are ready."));
++  "Open the new save, invite everyone, then use /trigger setup to configure the match. Once two players are ready, P1 can hold D-pad Right for 0.6 seconds in Couch Co-op. Circle cancels the countdown. Or use /trigger setup set 20."));
 + record Pack(String id,String name,boolean enabled){}
 + private final Path game;
 + private final String version;
@@ -5449,7 +5449,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..d4a7a8a
+index 0000000..6830d39
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -5482,7 +5482,7 @@ index 0000000..d4a7a8a
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T69 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T70 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -5498,7 +5498,7 @@ index 0000000..d4a7a8a
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T69 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T70 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -7338,7 +7338,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..daefc80
+index 0000000..6a91c7b
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -7363,14 +7363,14 @@ index 0000000..daefc80
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T69 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T70 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T69 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T70 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T69 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T70 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

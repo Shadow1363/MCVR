@@ -223,6 +223,10 @@ public final class Gamepad {
 		return false;
 	}
 
+	void consume(int button) {
+		consumed[button] = down[button];
+	}
+
 	/** Ignores every currently held button until it is released, so the press that claimed a pad does nothing else. */
 	public void consumeAll() {
 		for (int button = 0; button < BUTTON_COUNT; button++) {

@@ -97,11 +97,83 @@ public final class PadController {
 		}
 	}
 
+	private final LavaCountdown lava = new LavaCountdown();
+	private @Nullable LocalPlayer lavaHost;
+	private @Nullable Gamepad lavaPad;
+
+	private java.util.concurrent.@Nullable CompletableFuture<Boolean> lobby;
+
+	private static void displayCountdown(String number) {
+		for (var seat : Couch.contexts()) {
+			var hud = seat.gui.hud;
+			if (number.isEmpty()) {
+				hud.clearTitles();
+				hud.resetTitleTimes();
+			} else {
+				hud.setTimes(0, 22, 0);
+				hud.setSubtitle(net.minecraft.network.chat.Component.literal("Lava Rises  ·  P1 Circle to cancel"));
+				hud.setTitle(net.minecraft.network.chat.Component.literal(number));
+			}
+		}
+	}
+
+	private void resetLava() {
+		if (lava.counting()) displayCountdown("");
+		lobby = null;
+		lava.reset();
+		lavaHost = null;
+		lavaPad = null;
+	}
+
+	// Only the integrated server owns the lobby scoreboard. Never wait on it from the render thread.
+	private void lavaInput(Minecraft minecraft, Gamepad pad, LocalPlayer player) {
+		if (!context.primary) return;
+		var server = minecraft.getSingleplayerServer();
+		if (server == null) return;
+		if (!lava.counting() && pad.pressed(Gamepad.DPAD_RIGHT)) {
+			lavaHost = player;
+			lavaPad = pad;
+			lobby = server.submit(() -> {
+				if (server.getFunctions().get(net.minecraft.resources.Identifier.parse("lavarising:start")).isEmpty()) return false;
+				var board = server.getScoreboard();
+				var objective = board.getObjective("internal");
+				if (objective == null) return false;
+				var period = board.getPlayerScoreInfo(net.minecraft.world.scores.ScoreHolder.forNameOnly("period"), objective);
+				return period != null && period.value() == -1;
+			});
+		}
+		if (lobby == null) return;
+		if (!lava.counting() && (!pad.held(Gamepad.DPAD_RIGHT) || lobby.isCompletedExceptionally())) {
+			resetLava();
+			return;
+		}
+		var event = lava.frame(pad, Util.getNanos(), lobby.getNow(false));
+		switch (event) {
+			case THREE, TWO, ONE -> displayCountdown(event == LavaCountdown.Event.THREE ? "3" :
+				event == LavaCountdown.Event.TWO ? "2" : "1");
+			case CANCEL, START -> {
+				displayCountdown("");
+				if (event == LavaCountdown.Event.START) {
+					// The pack's normal trigger still enforces the lobby, player-count and team rules.
+					player.connection.sendCommand("trigger setup set 20");
+					ConsolePads.note("Lava lobby start requested");
+				} else {
+					for (var seat : Couch.contexts()) seat.gui.hud.setTitle(net.minecraft.network.chat.Component.literal("Cancelled"));
+					ConsolePads.note("Lava lobby countdown cancelled");
+				}
+				resetLava();
+			}
+			default -> {}
+		}
+	}
+
 	public void frame(final Minecraft minecraft) {
 		long now = Util.getNanos();
 		float dt = Math.clamp((now - this.lastFrameNanos) / 1.0E9F, 0.0F, 0.1F);
 		this.lastFrameNanos = now;
 		Gamepad pad = this.context.pad;
+		if (lobby != null && (pad != lavaPad || minecraft.player != lavaHost || minecraft.gui.screen() != null
+				|| minecraft.getSingleplayerServer() == null)) resetLava();
 		if (pad == null || minecraft.player == null) crouch = false;
 		if (pad == null) {
 			this.keyboard.reset();
@@ -154,6 +226,7 @@ public final class PadController {
 	// ---------------------------------------------------------------- in the world
 
 	private void worldFrame(final Minecraft minecraft, final Gamepad pad, final LocalPlayer player, final float dt) {
+		lavaInput(minecraft, pad, player);
 		Options options = minecraft.options;
 		if (pad.pressed(Gamepad.DPAD_LEFT)) {
 			minecraft.gui.openChatScreen(net.minecraft.client.gui.components.ChatComponent.ChatMethod.MESSAGE);

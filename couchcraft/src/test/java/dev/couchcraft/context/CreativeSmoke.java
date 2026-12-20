@@ -17,6 +17,11 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Bootstrap.bootStrap();
             var loader = CreativeSmoke.class.getClassLoader();
             Class.forName("net.minecraft.client.Minecraft",false,loader);
+            var border = Class.forName("net.minecraft.client.renderer.WorldBorderRenderer", false, loader);
+            if (java.util.Arrays.stream(border.getDeclaredMethods()).noneMatch(m -> m.getName().contains("shareForcefield")))
+                throw new AssertionError("Missing guest border redirect");
+            if (PlayerContext.buildingGuestRenderer()) throw new AssertionError("Guest construction leaked");
+            System.out.println("PASS shared forcefield texture mixin");
             var screen = Class.forName("net.minecraft.client.gui.screens.ConnectScreen",false,loader);
             if (!dev.couchcraft.mixin.access.ConnectScreenAccessor.class.isAssignableFrom(screen))
                 throw new AssertionError("Missing transfer connection accessor");

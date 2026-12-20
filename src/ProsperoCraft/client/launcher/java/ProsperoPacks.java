@@ -11,7 +11,7 @@ final class ProsperoPacks {
  static final int PAGE=12;
  record Preset(String id,String title,String version,String resource,String instructions){}
  static final List<Preset> GAMES=List.of(new Preset("lava","Lava Rises","26.3","/lava.zip",
-  "Open the new save, invite everyone, then use /trigger setup to configure the match. Start with /trigger setup set 20 once two players are ready."));
+  "Open the new save, invite everyone, then use /trigger setup to configure the match. Once two players are ready, P1 can hold D-pad Right for 0.6 seconds in Couch Co-op. Circle cancels the countdown. Or use /trigger setup set 20."));
  record Pack(String id,String name,boolean enabled){}
  private final Path game;
  private final String version;
