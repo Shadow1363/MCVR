@@ -286,15 +286,23 @@ final class ProsperoModrinth {
  private static final List<Hit> COUCH_APPROVED=List.of(
    GRAPHICS.getFirst(),
    new Hit("uXXizFIs","FerriteCore","TV tested",0),
-   new Hit("mOgUt4GM","Mod Menu","TV tested",0));
+   new Hit("mOgUt4GM","Mod Menu","TV tested",0),
+   GRAPHICS.get(1),GRAPHICS.get(2),
+   new Hit("P7dR8mSH","Fabric API","Required libraries",0),
+   new Hit("eXts2L7r","Placeholder API","Mod Menu dependency",0),
+   new Hit(VITRAIL,"Vitrail","Beta shaders",0));
  static Results approved(String query){return approved(query,false);}
  static Results approved(String query,boolean couch){
-  var list=couch?COUCH_APPROVED:List.of(GRAPHICS.get(0),GRAPHICS.get(1),GRAPHICS.get(2),COUCH_APPROVED.get(1),COUCH_APPROVED.get(2));
+  var list=COUCH_APPROVED;
   var hits=list.stream().filter(h->h.title.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
   return new Results(hits,hits.size());
  }
  void installVR(Path game,String version,String loader,ProsperoDependencies.Versions checker,
      ProsperoInstall.Progress progress,BooleanSupplier cancel,boolean explicit)throws Exception {
+  installPreset(game,version,loader,checker,progress,cancel,explicit,false);
+ }
+ void installPreset(Path game,String version,String loader,ProsperoDependencies.Versions checker,
+     ProsperoInstall.Progress progress,BooleanSupplier cancel,boolean explicit,boolean starter)throws Exception {
   if(!"26.3".equals(version)||!"fabric".equals(loader)||checker==null)throw new IOException("VR preset needs Fabric 26.3");
   if(!checker.accepts(checker.fabric,List.of(">=0.20.1")))
    throw new IOException("VR preset needs Fabric Loader 0.20.1 or later.");
@@ -302,6 +310,8 @@ final class ProsperoModrinth {
   roots.add(new Selection("P7dR8mSH","Fabric API",Kind.MOD));
   for(Hit h:GRAPHICS)roots.add(new Selection(h.id,h.title,Kind.MOD));
   roots.add(new Selection(VITRAIL,"Vitrail",Kind.MOD));
+  if(starter)for(var hit:COUCH_APPROVED)
+   if(!VR_IDS.containsKey(hit.id))roots.add(new Selection(hit.id,hit.title,Kind.MOD));
   new ProsperoModrinth(download,true,explicit,couch,hybrid).installSelected(game,version,loader,progress,cancel,f->{},checker,roots,VR_PINS,false);
   if(explicit){
    var remaining=new ArrayList<>(queue(game));

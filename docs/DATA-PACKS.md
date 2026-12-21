@@ -1,6 +1,16 @@
-# Data packs and minigames · Test 74
+# Data packs and minigames · Test 75
 
 This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers only.
+
+### Match settings
+
+New Lava Rises and Infection worlds use immediate respawn. Players who can rejoin spend 60 game ticks (normally three seconds) in spectator mode before returning to survival. Lava Rises eliminations during the main event stay in spectator mode. In Infection the pack assigns the new role before the countdown. The countdown may run longer if the server falls behind.
+
+**Save World** defaults to **On**. Toggle it on the Minecraft confirmation screen or press Square in the launcher's Minigames panel before creating the world. With **Off**, Minecraft still writes a temporary save during play. At victory, the pack announces the result and Couch Co-op returns to Minigames after five seconds. The launcher keeps the original map when you create a copy. Only the newly created temporary match is eligible for deletion. Early exits and crashes leave the save in Singleplayer. Finishing that match later can still remove it. Existing worlds keep their installed pack versions.
+
+### First install
+
+New Fabric Couch Co-op and Fabric PSVR2 instances download Sodium, Sodium Extra, ImmediatelyFast, Fabric API, Vitrail, FerriteCore, Mod Menu, Placeholder API and required dependencies from Modrinth. First setup requires a connection. A shader pack remains optional. On an already configured instance, use **Mods → Approved** to select any missing projects. Previously configured instances keep their current mod choices.
 
 ### Play from Minecraft
 

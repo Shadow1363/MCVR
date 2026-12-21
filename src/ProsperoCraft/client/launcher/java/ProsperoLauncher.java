@@ -532,10 +532,10 @@ public final class ProsperoLauncher {
   });
  }
  // System-loader bridge for the Fabric client. Accept only registered preset IDs.
- public static synchronized String createCouchGame(String id)throws Exception{
+ public static synchronized String createCouchGame(String id,boolean keep)throws Exception{
   var instance=current.detail;
   if(instance==null||!instance.couch)throw new IllegalStateException("Couch instance required");
-  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id);
+  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id,keep);
  }
  static void prepareCouch()throws java.io.IOException{
   if(!current.detail.couch)return;
@@ -616,6 +616,7 @@ public final class ProsperoLauncher {
  private volatile int sizeEpoch;
  private enum WorldPane { SAVES, GAMES, BROWSE, INSTALLED }
  private WorldPane worldPane=WorldPane.SAVES;
+ private boolean keepGame=true;
  private int packCursor,packPage,packTotal,mapChoice;
  private boolean packConfirm;
  private String packQuery="";
@@ -632,7 +633,7 @@ public final class ProsperoLauncher {
   packCursor=Math.clamp(index,0,Math.max(0,panelCount()-1));row=packCursor%7;
  }
  private void openGames(){
-  sizeEpoch++;worldPane=WorldPane.GAMES;mapChoice=0;
+  sizeEpoch++;worldPane=WorldPane.GAMES;mapChoice=0;keepGame=true;
   games=ProsperoPacks.GAMES.stream().filter(g->g.version().equals(detail.version)).toList();
   selectPanel(0);message=games.isEmpty()?"Choose a Minecraft 26.3 instance to play minigames.":"";
  }
@@ -666,13 +667,14 @@ public final class ProsperoLauncher {
   var pane=worldPane;
   int index=packCursor;
   boolean creating=pane==WorldPane.GAMES;
+  boolean keep=keepGame;
   var target=creating?(mapChoice==0?null:worlds.get(mapChoice-1)):worlds.get(worldSelected);
   packConfirm=false;worldCancel=false;sizeEpoch++;
   message=creating?"Preparing a new minigame world...":"Checking pack and backing up "+target.name()+"...";
   runTask("WORLDS",attempt->{
    var packs=packManager(attempt);
    String created=null;
-   if(creating)created=packs.create(games.get(index).id(),target);
+   if(creating)created=packs.create(games.get(index).id(),target,keep);
    else if(pane==WorldPane.BROWSE){
     Path game=library.game(detail);
     ProsperoDownloads.noLinks(game);
@@ -718,6 +720,7 @@ public final class ProsperoLauncher {
   if(step!=0){selectPanel(packCursor+step);return;}
   int delta=(b&(0x80|0x400))!=0?-1:(b&(0x20|0x800))!=0?1:0;
   if(worldPane==WorldPane.GAMES){
+   if((b&0x8000)!=0)keepGame=!keepGame;
    mapChoice=Math.floorMod(mapChoice+delta,worlds.size()+1);
    return;
   }
@@ -735,13 +738,13 @@ public final class ProsperoLauncher {
   f[82]=worldPane.name();f[83]=creating?"Minigames":installed?"Installed data packs":"Modrinth data packs";
   f[85]=creating?detail.name:worlds.get(worldSelected).name();
   f[86]=creating?(mapChoice==0?"New random world":"Copy of "+worlds.get(mapChoice-1).name()):"Minecraft "+detail.version;
-  f[87]=creating?"Original saves are kept.":installed?"Only this save is affected.":"Only matching data packs are listed.";
+  f[87]=creating?(keepGame?"Keep this world after the match.":"Delete the new copy after the match. Originals are kept."):installed?"Only this save is affected.":"Only matching data packs are listed.";
   f[88]=creating?"Create world":installed?"Toggle pack":"Install pack";
   f[89]=creating?"P1 holds D-pad Right to start.":"Automatic backup before changes.";
   f[90]=packConfirm?"CONFIRM":"";
-  f[91]=creating?"":installed?"Browse Modrinth":"Installed";
+  f[91]=creating?(keepGame?"Save world: ON":"Save world: OFF"):installed?"Browse Modrinth":"Installed";
   f[92]=creating?"Copy a clean map or generate terrain.":installed?"Changes apply on next load":(packQuery.isEmpty()?"Popular":packQuery)+"   /   Page "+(packPage+1)+" of "+Math.max(1,(packTotal+ProsperoPacks.PAGE-1)/ProsperoPacks.PAGE);
-  f[7]=busy?"CIRCLE  Cancel":packConfirm?"X  Confirm     CIRCLE  Cancel":creating?"D-PAD  Choose game     LEFT / RIGHT  Map     X  Create     CIRCLE  Back":"X  Select     TRIANGLE  Search     SQUARE  "+f[91]+"     L1 / R1  Pages     CIRCLE  Back";
+  f[7]=busy?"CIRCLE  Cancel":packConfirm?"X  Confirm     CIRCLE  Cancel":creating?"UP / DOWN  Game    LEFT / RIGHT  Map    SQUARE  Save    X  Create    CIRCLE  Back":"X  Select     TRIANGLE  Search     SQUARE  "+f[91]+"     L1 / R1  Pages     CIRCLE  Back";
   int first=packCursor/7*7;
   f[84]=""+(packCursor-first);f[93]=""+Math.min(7,panelCount()-first);
   for(int i=first;i<Math.min(first+7,panelCount());i++){
@@ -909,7 +912,10 @@ public final class ProsperoLauncher {
    ProsperoInstall.Progress progress=(text,done,size)->{
     synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}
    };
-   if(instance.psvr2)modrinth.installVR(library.game(instance),instance.version,instance.loader,checker,progress,()->cancelled(attempt),false);
+   if(instance.couch||instance.psvr2){
+    var client=instance.couch?modrinth.forCouch(instance.hybrid):modrinth.forVR();
+    client.installPreset(library.game(instance),instance.version,instance.loader,checker,progress,()->cancelled(attempt),false,true);
+   }
    else modrinth.installDefaults(library.game(instance),instance.version,instance.loader,checker,progress,()->cancelled(attempt));
   }
   ProsperoInstall.active(()->cancelled(attempt));library.defaultContentInstalled(instance);
@@ -1446,7 +1452,7 @@ public final class ProsperoLauncher {
   var queued=contentQueue.stream().filter(q->q.kind()==contentKind&&q.project().equals(modProject)).findFirst();
   var labels=new ArrayList<String>();modActions.clear();
   boolean approved=hasApproved()&&ProsperoModrinth.approved("",detail.couch).hits().stream().anyMatch(h->h.id().equals(modProject));
-  modHeading=modName+(approved?(detail.couch?"  ·  TV tested":"  ·  Approved"):"");
+  modHeading=modName+(approved?("  ·  Approved"):"");
   if(modFile==null||queued.isPresent()){
    modActions.add(ModAction.QUEUE);labels.add(queued.isPresent()?"Remove from queue "+queued.get().label():"Add to queue");
   }
@@ -1743,7 +1749,7 @@ public final class ProsperoLauncher {
      return tickModel(switch(target){
       case 22->0x4000;case 23->worldPane==WorldPane.GAMES?0x80:0x8000;
       case 24->worldPane==WorldPane.GAMES?0x20:0x1000;
-      case 25->0x80;case 26->0x20;case 27->0x2000;default->0;
+      case 25->worldPane==WorldPane.GAMES?0x8000:0x80;case 26->0x20;case 27->0x2000;default->0;
      });
     }
     if(worlds.isEmpty()&&target!=26)return state();
@@ -1946,7 +1952,7 @@ public final class ProsperoLauncher {
    f[92]=installedQuery.isEmpty()?"Search installed…":installedQuery;
    f[124]=contentKind!=ProsperoModrinth.Kind.MOD?"":installedFilter==0?"All mods":installedFilter==1?"Enabled":"Disabled";
   }
-  f[70]=approvedView?(detail.couch?"Couch-tested mods. Optional preset adds Vitrail, Fabric API, Sodium, Extra and ImmediatelyFast.":detail.psvr2?"Apply VR preset checks compatible updates, including Fabric API and experimental Vitrail.":"Tested on Fabric 26.3. TV entries tested in Couch Co-op."):contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
+  f[70]=approvedView?(detail.couch?"New installs include the approved set. Shader preset updates graphics only.":detail.psvr2?"Apply VR preset checks compatible updates, including Fabric API and experimental Vitrail.":"Tested on Fabric 26.3. TV entries tested in Couch Co-op."):contentInstalled?"":contentKind==ProsperoModrinth.Kind.MOD?"Fabric mods for "+detail.version+". Required dependencies included.":contentKind==ProsperoModrinth.Kind.SHADER&&!canUseMods()?"Shaders require a compatible modded instance.":contentKind==ProsperoModrinth.Kind.SHADER?(ProsperoGraphics.zink(detail.version,detail.loader)?"Iris: use a Fabric instance, install matching Iris from Mods, then choose your pack in-game.":"Vitrail: install the mod from Mods, then choose your pack in-game."):"Downloaded packs are available in Minecraft Resource Packs.";}
 
   f[80]=localProfileSelected()?"":avatar;f[81]=localProfileSelected()?library.settings().localPlayer:session==null?"Sign in":session.name;f[94]=library.settings().showControls?"ON":"OFF";f[95]=page==12?(hasApproved()?(approvedView?"Browse":"Approved"):contentKind==ProsperoModrinth.Kind.SHADER?"SHADOWS: "+shadowScale+"%":""):launchPrepared?"READY":"WAIT";
   f[77]=""+feedbackSerial;f[78]=feedbackCue;f[79]=library.settings().vibration?"ON":"OFF";

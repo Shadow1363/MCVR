@@ -23,10 +23,17 @@ public final class MinigamesScreen extends Screen {
     private Game choice;
     private CompletableFuture<String> pending;
     private boolean failed;
+    private boolean keep = true;
+    private String outcome;
 
     public MinigamesScreen(Screen parent) {
         super(Component.literal("Minigames"));
         this.parent = parent;
+    }
+
+    public MinigamesScreen(Screen parent, String outcome) {
+        this(parent);
+        this.outcome = outcome;
     }
 
     private void button(String label, int y, Runnable action) {
@@ -39,11 +46,15 @@ public final class MinigamesScreen extends Screen {
         int y = height / 2 - 22;
         if (choice == null) {
             for (var game : Game.values()) {
-                button(game.label, y, () -> { choice = game; failed = false; rebuildWidgets(); });
+                button(game.label, y, () -> { choice = game; failed = false; outcome = null; keep = true; rebuildWidgets(); });
                 y += 24;
             }
         } else {
-            button("Create world and play", y + 12, this::start);
+            button("Save World: " + (keep ? "ON" : "OFF"), y, () -> {
+                keep = !keep;
+                rebuildWidgets();
+            });
+            button("Create world and play", y + 24, this::start);
         }
         button("Back", height / 2 + 58, this::onClose);
     }
@@ -51,10 +62,11 @@ public final class MinigamesScreen extends Screen {
     private void start() {
         if (pending != null || choice == null) return;
         String id = choice.id;
+        boolean save = keep;
         pending = CompletableFuture.supplyAsync(() -> {
             try {
                 return (String) Class.forName("ProsperoLauncher", false, ClassLoader.getSystemClassLoader())
-                    .getMethod("createCouchGame", String.class).invoke(null, id);
+                    .getMethod("createCouchGame", String.class, boolean.class).invoke(null, id, save);
             } catch (ReflectiveOperationException e) {
                 throw new CompletionException(e);
             }
@@ -92,7 +104,9 @@ public final class MinigamesScreen extends Screen {
         g.centeredText(font, choice == null ? "Minigames" : choice.label, cx, cy - 65, 0xFFFFFFFF);
         g.centeredText(font, choice == null ? "2-4 players  /  New world" : choice.hint, cx, cy - 43, 0xFFADDDFF);
         if (pending != null) g.centeredText(font, "Creating world...", cx, cy, 0xFFFFFFFF);
-        g.centeredText(font, failed ? "Could not create world. Check storage." : "Join with Options. P1 holds D-pad Right to start.",
+        g.centeredText(font, failed ? "Could not create world. Check storage."
+            : choice != null && !keep ? "This world will be deleted after the match."
+            : outcome != null ? outcome : "Join with Options. P1 holds D-pad Right to start.",
             cx, cy + 36, failed ? 0xFFFF8888 : 0xFFFFFFFF);
     }
 }

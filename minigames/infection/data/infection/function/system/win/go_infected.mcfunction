@@ -17,3 +17,7 @@ execute as @a at @s run summon firework_rocket ~ ~1 ~ {FireworksItem:{id:"minecr
 
 # effects
 effect give @a[tag=win] glowing 9999 255 true
+
+# MCVR round controls
+scoreboard players set #mcvr_return internal 1
+tellraw @a {"text":"Match finished! Returning to Minigames in 5 seconds.","color":"aqua"}

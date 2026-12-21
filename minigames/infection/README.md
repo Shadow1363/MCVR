@@ -11,3 +11,5 @@ MORE INFO AVAILABLE @ [PLEXION.DEV](https://l.plexion.dev/infection)
 ## MCVR adaptation · 2026-12-20
 
 Based on [Shadow1363/infection](https://github.com/Shadow1363/infection/tree/df7bb1a6b2066fff2634eb4fac375a3c5f9c9a06) with original Plexion credits and GPLv3 license preserved. MCVR centers the border on a lobby player, adjusts time arguments for Minecraft 26.3 and updates lobby guidance. In Couch Co-op, P1 can hold D-pad Right to send the start trigger after a cancellable countdown.
+
+MCVR round update (2026-12-21) adds immediate respawn, temporary spectator countdowns and a match-end notification for the Couch Co-op menu.

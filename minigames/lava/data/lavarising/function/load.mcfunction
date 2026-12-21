@@ -47,3 +47,8 @@ team modify green color green
 
 # load defaults
 execute unless score defaults internal matches 1.. run function lavarising:defaults
+
+# MCVR round controls
+gamerule immediate_respawn true
+scoreboard objectives add mcvr_wait dummy
+scoreboard players reset #mcvr_return internal

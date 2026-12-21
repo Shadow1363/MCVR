@@ -82,7 +82,7 @@ inline DesktopHit desktop_hit(int page,int x,int y,int first,int count,int slide
   if(first==0&&!count&&box(1150,300,690,76))return {3,26};
   if(count||first!=0)for(int i=0;i<6;i++){
    if(!count&&i==0)continue;
-   if((first==1||first==3)&&(i==3||i==4))continue;
+   if((first==1&&i==4)||(first==3&&(i==3||i==4)))continue;
    if(box(1150,300+i*96,690,76))return {3,22+i};
   }
   return {};

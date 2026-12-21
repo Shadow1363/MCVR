@@ -42,14 +42,45 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
         }
         System.out.println("PASS flooded arena model water=" + water + " contacts=" + contact);
     }
+    private static void matchChecks(ClassLoader loader) throws Exception {
+        var server = Class.forName("net.minecraft.client.server.IntegratedServer", false, loader);
+        if (java.util.Arrays.stream(server.getDeclaredMethods()).noneMatch(m -> m.getName().contains("checkRound")))
+            throw new AssertionError("Missing match return hook");
+        var round = new MatchReturn();
+        if (round.advance(3,true,1) || round.advance(3,true,7000)
+            || round.advance(2,false,8000) || round.advance(3,true,9000)
+            || round.advance(3,true,13999) || !round.advance(3,true,14000)
+            || round.advance(3,true,24000)) throw new AssertionError("Match return timing");
+        var game = java.nio.file.Files.createTempDirectory("mcvr-test-round").toRealPath();
+        try {
+            var storage = net.minecraft.world.level.storage.LevelStorageSource.createDefault(game.resolve("saves"));
+            String id = "MCVR-" + java.util.UUID.randomUUID();
+            var save = java.nio.file.Files.createDirectories(storage.getLevelPath(id));
+            var token = java.util.UUID.randomUUID().toString();
+            var permit = game.resolve(".temporary-" + id);
+            java.nio.file.Files.writeString(save.resolve(".mcvr-round"), token);
+            if (MatchReturn.removeTemporary(storage,save)) throw new AssertionError("Deleted an import");
+            java.nio.file.Files.writeString(permit, java.util.UUID.randomUUID().toString());
+            if (MatchReturn.removeTemporary(storage,save)) throw new AssertionError("Mismatched token");
+            java.nio.file.Files.writeString(permit, token);
+            if (!MatchReturn.removeTemporary(storage,save) || java.nio.file.Files.exists(save)
+                || java.nio.file.Files.exists(permit)) throw new AssertionError("Temporary save not removed");
+            System.out.println("PASS victory return, retained imports and temporary cleanup");
+        } finally {
+            try (var paths=java.nio.file.Files.walk(game)) {
+                for (var path:paths.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.deleteIfExists(path);
+            }
+        }
+    }
     public void onPreLaunch() {
         try {
             SharedConstants.tryDetectVersion();
             Bootstrap.bootStrap();
             var loader = CreativeSmoke.class.getClassLoader();
             Class.forName("net.minecraft.client.Minecraft",false,loader);
+            matchChecks(loader);
             floodedArena(loader);
-            if (Boolean.getBoolean("mcvr.floodTest")) FloodTest.run();
+            if (Boolean.getBoolean("mcvr.floodTest")) FloodSmoke.run();
             var title = Class.forName("net.minecraft.client.gui.screens.TitleScreen", false, loader);
             if (java.util.Arrays.stream(title.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$minigames")))
                 throw new AssertionError("Missing Minigames button");

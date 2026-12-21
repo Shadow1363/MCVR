@@ -31,3 +31,8 @@ team modify infected friendlyFire false
 
 # defaults
 execute unless score defaults internal matches 1.. run function infection:defaults
+
+# MCVR round controls
+gamerule immediate_respawn true
+scoreboard objectives add mcvr_wait dummy
+scoreboard players reset #mcvr_return internal

@@ -7,7 +7,7 @@ execute if score period internal matches 0..2 run function fm:clock
 ## starter period
 execute if score period internal matches 0 if score time_s internal >= starter_period global run function lavarising:system/period/grace
 ## grace period
-execute if score period internal matches 1 if score time_s internal >= grace_period global run function lavarising:system/period/main
+execute if score period internal matches 1 if score time_s internal >= grace_period global unless entity @a[scores={mcvr_wait=1..}] run function lavarising:system/period/main
 
 # time left
 ## starter period (0)

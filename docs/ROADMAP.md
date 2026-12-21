@@ -4,7 +4,7 @@
 
 ## Next up • Data packs and minigames
 
-[Test 74 guide and console checks](DATA-PACKS.md) · Awaiting PS5 validation.
+[Test 75 guide and console checks](DATA-PACKS.md) · Awaiting PS5 validation.
 
 Browse Modrinth for the instance version, upload a custom ZIP and manage packs independently for each world. Back up saves automatically before changes. Switch a single Couch Co-op instance between TV and VR + TV before launch. Start a fresh minigame directly from Minecraft’s title screen. On PS5, choose Minigames for Lava Rises and Infection or Modrinth to manage packs on a save. Both presets generate terrain or copy an existing world. Future presets can download a verified map ZIP.
 

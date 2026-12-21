@@ -57,6 +57,7 @@ execute if score period internal matches 2 if score teams global matches 1.. as 
 execute if score period internal matches 2 if score teams global matches 1.. as @a[team=blue] at @s if score @s player.death matches 1.. run function lavarising:system/death/teams/go_blue
 execute if score period internal matches 2 if score teams global matches 1.. as @a[team=green] at @s if score @s player.death matches 1.. run function lavarising:system/death/teams/go_green
 ## reset
+execute if score period internal matches 0..1 as @a[team=!admin,scores={player.death=1..}] run scoreboard players set @s mcvr_wait 60
 scoreboard players reset @a player.death
 
 # win checks
@@ -72,3 +73,5 @@ execute if score eliminate_on_disconnect global matches 1.. run tellraw @a ["",{
 execute if score eliminate_on_disconnect global matches 1.. run scoreboard players set eliminate_on_disconnect global 0
 ## refer to 'eliminate_on_disconnect' in defaults
 execute if score period internal matches 2 if score eliminate_on_disconnect global matches 1.. if entity @a[scores={player.leave=1..}] run function lavarising:system/death/disconnect
+
+execute as @e[type=minecraft:player,scores={mcvr_wait=1..}] run function lavarising:mcvr_wait

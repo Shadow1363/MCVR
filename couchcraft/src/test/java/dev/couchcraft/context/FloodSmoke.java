@@ -8,7 +8,7 @@ import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelStorageSource;
 
-final class FloodTest {
+final class FloodSmoke {
     static void run() throws Exception {
         var dir = Files.createTempDirectory("mcvr-flood");
         var storage = LevelStorageSource.createDefault(dir);

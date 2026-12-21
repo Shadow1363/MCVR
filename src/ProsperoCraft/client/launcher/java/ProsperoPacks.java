@@ -183,15 +183,16 @@ final class ProsperoPacks {
   }
  }
  private record Created(String name,String folder){}
- String createGameFolder(String id)throws Exception{return createSave(preset(id),null).folder();}
+ String createGameFolder(String id,boolean keep)throws Exception{return createSave(preset(id),null,keep).folder();}
+ String create(String id,ProsperoWorlds.Entry map,boolean keep)throws Exception{return createSave(preset(id),map,keep).name();}
  String create(String id,ProsperoWorlds.Entry map)throws Exception{return create(preset(id),map);}
  private Preset preset(String id)throws Exception{
   var preset=GAMES.stream().filter(g->g.id.equals(id)&&g.version.equals(version)).findFirst()
     .orElseThrow(()->new ProsperoWorlds.Problem("Choose a compatible minigame."));
   return preset;
  }
- String create(Preset preset,ProsperoWorlds.Entry map)throws Exception{return createSave(preset,map).name();}
- private Created createSave(Preset preset,ProsperoWorlds.Entry map)throws Exception{
+ String create(Preset preset,ProsperoWorlds.Entry map)throws Exception{return createSave(preset,map,true).name();}
+ private Created createSave(Preset preset,ProsperoWorlds.Entry map,boolean keep)throws Exception{
   require(preset.version.equals(version)&&version.equals("26.3"),"This preset requires Minecraft 26.3.");
   Path saves=game.resolve("saves");
   ProsperoDownloads.noLinks(saves);Files.createDirectories(saves);
@@ -223,6 +224,7 @@ final class ProsperoPacks {
    }
    for(var other:GAMES)require(!Files.exists(stage.resolve("datapacks/"+other.id+".zip")),
      "This save already has a minigame. Choose a clean map.");
+   Files.deleteIfExists(stage.resolve(".mcvr-round"));
    Path target=stage.resolve("datapacks/"+preset.id+".zip");
    Files.createDirectories(target.getParent());
    require(!Files.exists(target),"This map already contains the preset.");
@@ -233,7 +235,15 @@ final class ProsperoPacks {
    new ProsperoWorlds.Metadata(stage).selection(stage,"file/"+preset.id+".zip",true);
    require(!cancel.getAsBoolean(),"Cancelled.");
    String folder="MCVR-"+UUID.randomUUID();
-   Files.move(stage,saves.resolve(folder),StandardCopyOption.ATOMIC_MOVE);
+   // A copied/imported world alone cannot authorize deletion. Bind a fresh token to this folder outside saves.
+   Path permit=game.resolve(".temporary-"+folder);
+   if(!keep){
+    String token=UUID.randomUUID().toString();
+    Files.writeString(stage.resolve(".mcvr-round"),token,StandardOpenOption.CREATE_NEW);
+    Files.writeString(permit,token,StandardOpenOption.CREATE_NEW);
+   }
+   try{Files.move(stage,saves.resolve(folder),StandardCopyOption.ATOMIC_MOVE);}
+   catch(IOException failure){if(!keep)Files.deleteIfExists(permit);throw failure;}
    return new Created(name,folder);
   }finally{ProsperoWorlds.cleanup(stage);}
  }

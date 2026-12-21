@@ -30,6 +30,7 @@ function infection:time
 # death checks
 execute if score period internal matches 2 as @a at @s if score @s player.death matches 1.. run function infection:system/death/go
 ## reset
+execute if score period internal matches 0..2 as @a[team=!admin,scores={player.death=1..}] run scoreboard players set @s mcvr_wait 60
 scoreboard players reset @a player.death
 
 # win checks
@@ -41,3 +42,5 @@ execute as @a[team=infected] at @s run function infection:system/passive/infecte
 # actionbar
 title @a[team=alive] actionbar ["",{"text":"YOU ARE ","color":"dark_green"},{"text":"ALIVE","bold":true,"color":"green"},{"text":", SURVIVE THE INFECTED","color":"dark_green"}]
 title @a[team=infected] actionbar ["",{"text":"YOU ARE ","color":"dark_green"},{"text":"INFECTED","bold":true,"color":"green"},{"text":", KILL ALL THE SURVIVORS","color":"dark_green"}]
+
+execute as @e[type=minecraft:player,scores={mcvr_wait=1..}] run function infection:mcvr_wait

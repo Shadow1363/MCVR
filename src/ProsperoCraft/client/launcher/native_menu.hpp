@@ -476,6 +476,9 @@ inline void compose_content(Canvas& c) noexcept {
    if(browse){
     action(c,1150,588,690,"Previous page",false);
     action(c,1150,684,690,"Next page",false);
+   }else if(games){
+    action(c,1150,588,690,fields[91].data(),false);
+    title(c,1150,682,"Square toggles saving after the match.",23,680,0xc7f4cf);
    }else{
     title(c,1150,614,games?"Start a new save or copy a clean map.":"Enable or disable packs for this save.",25,680);
     title(c,1150,665,games?"Two or more players. Circle cancels the start.":"Only install packs you trust.",23,680,0xc7f4cf);

@@ -22,7 +22,7 @@ public class LauncherTest {
     assert copy.psvr2&&copy.icon==32&&!copy.defaultContentPending;
     try{library.add("Wrong","26.2",1,"fabric",true);throw new AssertionError();}catch(java.io.IOException expected){}
     var couch=library.add("Together","26.3",32,"fabric",false,true);
-    assert !couch.psvr2&&!couch.defaultContentPending&&couch.loaderLabel().equals("Fabric Couch Co-op");
+    assert !couch.psvr2&&couch.defaultContentPending&&couch.loaderLabel().equals("Fabric Couch Co-op");
     assert library.duplicate(couch,(text,done,size)->{},()->false).couch;
     try{library.add("Wrong","26.2",1,"fabric",false,true);throw new AssertionError();}catch(java.io.IOException expected){}
     try{library.add("Wrong","26.3",1,"fabric",true,true);throw new AssertionError();}catch(java.io.IOException expected){}
@@ -31,7 +31,7 @@ public class LauncherTest {
     assert saved.stream().filter(i->i.psvr2).count()==2;
     assert saved.stream().anyMatch(i->i.name.equals("Sky")&&i.psvr2);
     var hybrid=library.add("Hybrid","26.3",32,"fabric",false,true,true);
-    assert hybrid.hybrid&&hybrid.couch&&!hybrid.psvr2&&!hybrid.defaultContentPending;
+    assert hybrid.hybrid&&hybrid.couch&&!hybrid.psvr2&&hybrid.defaultContentPending;
     assert hybrid.loaderLabel().equals("Fabric Couch Co-op");
     library.changeMode(hybrid,false);
     assert new ProsperoLibrary(root).instances().stream().noneMatch(i->i.hybrid);

@@ -5,17 +5,20 @@ import com.google.gson.*;
 
 public class PresetTest {
  public static void main(String[] args)throws Exception {
-  assert ProsperoModrinth.approved("").total()==5;
+  assert ProsperoModrinth.approved("").total()==8;
   assert ProsperoModrinth.approved("Ferrite",true).hits().getFirst().id().equals("uXXizFIs");
   assert ProsperoModrinth.approved("Mod Menu",true).hits().getFirst().id().equals("mOgUt4GM");
   assert ProsperoModrinth.approved("SODIUM").total()==2;
-  assert ProsperoModrinth.approved("Vitrail").total()==0;
+  assert ProsperoModrinth.approved("Vitrail").total()==1;
   assert ProsperoModrinth.defaultMods("fabric").getFirst().title().equals("Controlify");
   if(args.length==0)return;
   Path cache=Path.of(args[0]),root=Files.createTempDirectory("mcvr-preset").toRealPath();
   Map<String,Path> assets=new HashMap<>();
   Map<String,String> metadata=new HashMap<>();
-  for(String slug:List.of("fabric-api","sodium","sodium-extra","immediatelyfast","vitrail-shaders")){
+  boolean full=Files.exists(cache.resolve("placeholder-api.json"));
+  var slugs=new ArrayList<>(List.of("fabric-api","sodium","sodium-extra","immediatelyfast","vitrail-shaders"));
+  if(full)slugs.addAll(List.of("modmenu","placeholder-api","ferrite-core"));
+  for(String slug:slugs){
    String data=Files.readString(cache.resolve(slug+".json"));
    for(var el:JsonParser.parseString(data).getAsJsonArray()){
     var v=el.getAsJsonObject();
@@ -33,6 +36,17 @@ public class PresetTest {
    return new ByteArrayInputStream(Objects.requireNonNull(metadata.get(key),key).getBytes());
   }));
   try(var checker=new ProsperoDependencies.Versions(cache.resolve("loader.jar"),"0.20.1")){
+   if(full){
+    for(var target:List.of(client.forCouch(false),client.forCouch(true),client.forVR())){
+     var game=Files.createDirectories(Files.createTempDirectory(root,"starter").resolve("game"));
+     target.installPreset(game,"26.3","fabric",checker,(s,n,m)->{},()->false,false,true);
+     var mods=target.installed(game).files;
+     System.out.println("Starter "+mods.stream().map(f->f.filename()).toList());
+     for(var hit:ProsperoModrinth.approved("",true).hits())assert mods.stream().anyMatch(f->f.project().equals(hit.id())):hit;
+     assert mods.stream().noneMatch(f->f.filename().toLowerCase().contains("controlify"));
+    }
+    return;
+   }
    String sodium=ProsperoModrinth.SODIUM;
    var picker=client.releases(sodium,"26.3","fabric",()->false);
    assert picker.size()>8&&picker.stream().anyMatch(v->v.channel().equals("beta"));

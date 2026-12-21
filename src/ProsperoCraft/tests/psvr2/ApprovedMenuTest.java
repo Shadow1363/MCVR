@@ -49,7 +49,7 @@ public class ApprovedMenuTest {
    assert app.tick(0)[95].equals("Apply VR preset");
    app.tick(0x20);app.tick(0x4000);
    var f=waitIdle(app);
-   assert f[103].equals("APPROVED")&&f[83].equals("5"):f[103]+" "+f[2];
+   assert f[103].equals("APPROVED")&&f[83].equals("8"):f[103]+" "+f[2];
    assert f[111].equals("[ ] Sodium")&&f[92].equals("Search approved");
    assert f[107].contains("Fabric PSVR2");
    app.tick(0x20);app.tick(0x4000);
