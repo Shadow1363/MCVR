@@ -49,12 +49,16 @@ public class ApprovedMenuTest {
    assert app.tick(0)[95].equals("Apply VR preset");
    app.tick(0x20);app.tick(0x4000);
    var f=waitIdle(app);
-   assert f[103].equals("APPROVED")&&f[83].equals("8"):f[103]+" "+f[2];
+   assert f[103].equals("APPROVED")&&f[83].equals("10"):f[103]+" "+f[2];
    assert f[111].equals("[ ] Sodium")&&f[92].equals("Search approved");
-   assert f[107].contains("Fabric PSVR2");
+   assert f[107].contains("Fabric MCVR");
    app.tick(0x20);app.tick(0x4000);
    assert waitIdle(app)[103].equals("INSTALLED");
    int click=(1<<28)|(12<<20)|(3<<16)|0x8000;
+   assert app.tick(click|4)[85].equals("Enable for this instance");
+   app.tick(0x4000);waitIdle(app);assert vr.hybrid;
+   assert app.tick(click|4)[85].equals("Disable for this instance");
+   app.tick(0x4000);waitIdle(app);assert vr.psvr2&&!vr.couch;
    app.tick(click|16);
    assert waitIdle(app)[103].equals("APPROVED");
    assert app.tick(click|19)[95].equals("Confirm preset");
@@ -83,8 +87,8 @@ public class ApprovedMenuTest {
    assert app.tick(0x4000)[11].equals("14");
    assert app.tick(0x2000)[111].equals("[D] local.jar");
    assert Files.exists(mods.resolve("local.jar.disabled"));
-   app.tick(click|2);assert app.tick(0)[93].equals("0");
    app.tick(click|2);assert app.tick(0)[93].equals("1");
+   app.tick(click|2);assert app.tick(0)[93].equals("2");
    app.tick(0x2000);
    var open=ProsperoLauncher.class.getDeclaredMethod("openContent",ProsperoModrinth.Kind.class);
    open.setAccessible(true);open.invoke(app,ProsperoModrinth.Kind.MOD);

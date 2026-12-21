@@ -610,7 +610,10 @@ inline void compose_content(Canvas& c) noexcept {
   title(c,70,185+slide,fields[16].data(),64,1770);
   c.rounded(70,330+slide,620,560,28,ink(0x10221c));block(c,245,385+slide,270,number(18));
   title(c,109,721+slide,fields[17].data(),36,540);
-  if(fields[82][0])title(c,109,797+slide,fields[82].data(),26,540,0xc7f4cf);
+  if(fields[82][0]){
+   title(c,109,790+slide,fields[82].data(),26,540,0xc7f4cf);
+   title(c,109,834+slide,fields[83].data(),25,540,0xc7f4cf);
+  }
   if(fields[107][0]){
    c.rounded(760,277+slide,1080,152,22,ink(0x142b24));
    title(c,789,297+slide,fields[107].data(),32,1020);

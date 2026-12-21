@@ -54,7 +54,7 @@ final class ProsperoVR {
   System.setProperty("prosperocraft.psvr2","true");
   return "BUNDLED";
  }
- private static void addMod(Path bundled){
+ static void addMod(Path bundled){
   String path=bundled.toAbsolutePath().normalize().toString();
   String existing=System.getProperty("fabric.addMods","");
   if(!Arrays.asList(existing.split(Pattern.quote(File.pathSeparator))).contains(path))

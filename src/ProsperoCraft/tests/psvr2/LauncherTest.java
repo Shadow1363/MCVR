@@ -15,14 +15,14 @@ public class LauncherTest {
     var flat=library.add("psvr2","26.3",1,"fabric");
     var vr=library.add("Adventure","26.3",32,"fabric",true);
     assert !flat.psvr2&&flat.defaultContentPending;
-    assert vr.psvr2&&vr.defaultContentPending&&vr.loaderLabel().equals("Fabric PSVR2");
+    assert vr.psvr2&&vr.defaultContentPending&&vr.loaderLabel().equals("Fabric MCVR");
     library.defaultContentInstalled(vr);
     library.rename(vr,"Sky");
     var copy=library.duplicate(vr,(text,done,size)->{},()->false);
     assert copy.psvr2&&copy.icon==32&&!copy.defaultContentPending;
     try{library.add("Wrong","26.2",1,"fabric",true);throw new AssertionError();}catch(java.io.IOException expected){}
     var couch=library.add("Together","26.3",32,"fabric",false,true);
-    assert !couch.psvr2&&couch.defaultContentPending&&couch.loaderLabel().equals("Fabric Couch Co-op");
+    assert !couch.psvr2&&couch.defaultContentPending&&couch.loaderLabel().equals("Fabric MCVR");
     assert library.duplicate(couch,(text,done,size)->{},()->false).couch;
     try{library.add("Wrong","26.2",1,"fabric",false,true);throw new AssertionError();}catch(java.io.IOException expected){}
     try{library.add("Wrong","26.3",1,"fabric",true,true);throw new AssertionError();}catch(java.io.IOException expected){}
@@ -32,7 +32,7 @@ public class LauncherTest {
     assert saved.stream().anyMatch(i->i.name.equals("Sky")&&i.psvr2);
     var hybrid=library.add("Hybrid","26.3",32,"fabric",false,true,true);
     assert hybrid.hybrid&&hybrid.couch&&!hybrid.psvr2&&hybrid.defaultContentPending;
-    assert hybrid.loaderLabel().equals("Fabric Couch Co-op");
+    assert hybrid.loaderLabel().equals("Fabric MCVR");
     library.changeMode(hybrid,false);
     assert new ProsperoLibrary(root).instances().stream().noneMatch(i->i.hybrid);
     library.changeMode(hybrid,true);

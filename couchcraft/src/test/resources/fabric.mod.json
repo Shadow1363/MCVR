@@ -1,1 +1,1 @@
-{"schemaVersion":1,"id":"mcvr_check","version":"1.0.0","entrypoints":{"preLaunch":["dev.couchcraft.context.CreativeSmoke"]}}
+{"schemaVersion":1,"id":"mcvr_check","version":"1.0.0","mixins":["mcvr-playit.mixins.json"],"entrypoints":{"preLaunch":["dev.couchcraft.context.CreativeSmoke"]}}

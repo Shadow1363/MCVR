@@ -130,3 +130,17 @@ if (project.hasProperty('couchTestMods')) {
         systemProperty 'fabric.addMods', files(extraMods).asPath
     }
 }
+
+// The launcher loads this separate mod only for instances opted into LAN sharing.
+sourceSets.main.java.srcDir 'src/playit/java'
+tasks.named('jar') {
+    exclude 'gg/playit/**', 'dev/mcvr/lan/**'
+}
+tasks.register('playitJar', Jar) {
+    dependsOn classes
+    archiveFileName = 'mcvr-playit.jar'
+    from(sourceSets.main.output.classesDirs) { include 'gg/playit/**', 'dev/mcvr/lan/**' }
+    from('src/playit/resources')
+}
+tasks.named('assemble') { dependsOn playitJar }
+tasks.named('processTestResources') { from('src/playit/resources') { include 'mcvr-playit.mixins.json' } }

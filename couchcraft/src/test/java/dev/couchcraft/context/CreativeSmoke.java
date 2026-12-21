@@ -78,6 +78,25 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Bootstrap.bootStrap();
             var loader = CreativeSmoke.class.getClassLoader();
             Class.forName("net.minecraft.client.Minecraft",false,loader);
+            var mc = Class.forName("net.minecraft.client.Minecraft",false,loader);
+            if (java.util.Arrays.stream(mc.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$watchLan")))
+                throw new AssertionError("Missing LAN mixin");
+            Class.forName("gg.playit.PlayitAgent",false,loader);
+            var life = new dev.mcvr.lan.LanLifetime();
+            var events = new java.util.ArrayList<Integer>();
+            java.util.function.IntFunction<Runnable> start = port -> {
+                events.add(port);
+                return () -> events.add(-port);
+            };
+            life.update(mc, -1, start);
+            life.update(mc, 1234, start);
+            life.update(mc, 1234, start);
+            life.update(mc, 5678, start);
+            life.update(loader, 5678, start);
+            life.update(null, -1, start);
+            life.close();
+            if (!events.equals(java.util.List.of(1234,-1234,5678,-5678,5678,-5678))) throw new AssertionError(events);
+            System.out.println("PASS LAN lifecycle and mixin");
             matchChecks(loader);
             floodedArena(loader);
             if (Boolean.getBoolean("mcvr.floodTest")) FloodSmoke.run();

@@ -231,17 +231,17 @@ public final class ProsperoLauncher {
  private final ProsperoAuth auth;private final ProsperoLibrary library;private ProsperoInstall installer;
  private ProsperoFabric fabric;private final ProsperoModrinth modrinth=new ProsperoModrinth();
  private ProsperoModrinth.Local pendingUninstall;private int uninstallReturnRow;private int bindingIndex=8;private int shadowScale=100;private boolean contentInstalled,approvedView,confirmPreset;private String activeContentIcon="";private List<ProsperoModrinth.Local> localContent=List.of();private final Map<String,String> contentIcons=new HashMap<>();
- private static final int FABRIC_PSVR2=2,FABRIC_COUCH=3;
+ private static final int FABRIC_MCVR=2,SHARING=21;
  private int previousIcon=1;
- private String draftLoaderLabel(){return draftLoader==FABRIC_COUCH?"Fabric Couch Co-op":draftLoader==FABRIC_PSVR2?"Fabric PSVR2":draftLoader==1?"Fabric":"Vanilla";}
+ private String draftLoaderLabel(){return draftLoader==FABRIC_MCVR?"Fabric MCVR":draftLoader==1?"Fabric":"Vanilla";}
  private void selectLoader(int choice)throws java.io.IOException {
-  if(choice==FABRIC_PSVR2||choice==FABRIC_COUCH){
+  if(choice==FABRIC_MCVR){
    int index=0;
    while(index<versions.size()&&!ProsperoLibrary.VR_VERSION.equals(versions.get(index).id()))index++;
    if(index==versions.size())throw new java.io.IOException("Load Minecraft "+ProsperoLibrary.VR_VERSION+" first");
    versionChoice=index;
-   if(draftLoader<FABRIC_PSVR2){previousIcon=draftIcon;draftIcon=ProsperoLibrary.MCVR_ICON;}
-  }else if(draftLoader>=FABRIC_PSVR2&&draftIcon==ProsperoLibrary.MCVR_ICON)draftIcon=previousIcon;
+   if(draftLoader<FABRIC_MCVR){previousIcon=draftIcon;draftIcon=ProsperoLibrary.MCVR_ICON;}
+  }else if(draftLoader>=FABRIC_MCVR&&draftIcon==ProsperoLibrary.MCVR_ICON)draftIcon=previousIcon;
   draftLoader=choice;
  }
  private int draftLoader=0,contentOffset=0,contentTotal=0;private String contentQuery="";private ProsperoModrinth.Kind contentKind=ProsperoModrinth.Kind.MOD;private List<ProsperoModrinth.Hit> contentHits=List.of();private List<ProsperoModrinth.Selection> contentQueue=List.of();
@@ -540,6 +540,10 @@ public final class ProsperoLauncher {
   return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id,saveMinigames());
  }
  static void prepareCouch()throws java.io.IOException{
+  if(current.detail.mcvr()&&current.detail.playit&&Files.isRegularFile(current.shareKey(),LinkOption.NOFOLLOW_LINKS)){
+   ProsperoVR.addMod(Path.of("/app0/assets/java25/ports/mcvr-playit.jar"));
+   System.setProperty("mcvr.playit.path",current.shareKey().toString());
+  }
   if(!current.detail.couch)return;
   System.setProperty("mcvr.minigames","true");
   if(!current.detail.hybrid)current.publishSeats();
@@ -609,7 +613,7 @@ public final class ProsperoLauncher {
  static boolean selectedResidentJna(){return current.receipt!=null&&(selected121()||current.receipt.classpath.stream().anyMatch(p->p.endsWith("/jna-5.19.1.jar")));}
  static boolean verifySelected()throws Exception{current.installer.verify(current.receipt);return true;}
  public static String[] nativeTick(int buttons){return current.tick(buttons);}
- synchronized void cancel(){generation++;code="";uri="";if(worker!=null&&worker.isAlive()){worker.interrupt();busy=true;task="STOPPING";}else{busy=false;task="";}cached=null;}
+ synchronized void cancel(){generation++;code="";uri="";claimUrl="";if(worker!=null&&worker.isAlive()){worker.interrupt();busy=true;task="STOPPING";}else{busy=false;task="";}cached=null;}
  private static final int WORLD_RESTORE=20;
  private List<ProsperoWorlds.Entry> worlds=List.of();
  private final Map<Path,String> worldSizes=new HashMap<>();
@@ -928,7 +932,7 @@ public final class ProsperoLauncher {
    ProsperoInstall.Progress progress=(text,done,size)->{
     synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}
    };
-   if(instance.couch||instance.psvr2){
+   if(instance.mcvr()){
     var client=instance.couch?modrinth.forCouch(instance.hybrid):modrinth.forVR();
     client.installPreset(library.game(instance),instance.version,instance.loader,checker,progress,()->cancelled(attempt),false,true);
    }
@@ -950,7 +954,7 @@ public final class ProsperoLauncher {
   if(!launchable(instance.version,instance.loader)||!("SDL".equals(installed.window)||(ProsperoGraphics.glfw(instance.version)&&"GLFW".equals(installed.window)))){message="Coming soon for this version. Downloads are kept.";return;}
 
   if("fabric".equals(instance.loader)){var work=library.game(instance);ProsperoDependencies.prepareJavaCompatibility(modrinth.local(work,ProsperoModrinth.Kind.MOD).stream().filter(file->!file.disabled()).map(file->work.resolve("mods").resolve(file.filename())).toList(),work,instance.version);}
-  if (!instance.couch&&!instance.psvr2&&ProsperoControlifyGuidePreset.applies(instance.version, instance.loader)) {
+  if (!instance.mcvr()&&ProsperoControlifyGuidePreset.applies(instance.version, instance.loader)) {
    Path work = library.game(instance);
    if (modrinth.hasControlify(work)) {
     try { ProsperoControlifyGuidePreset.prepare(work); }
@@ -965,7 +969,7 @@ public final class ProsperoLauncher {
  static boolean experimental(String version,String loader){return Prospero121.experimental(version,loader);}
  static boolean developmentTest(String version,String loader){return ProsperoGraphics.zink(version,loader)&&!Prospero121.supported(version,loader);}
  static boolean launchable(String version,String loader){return supported(version,loader)||developmentTest(version,loader);}
- private boolean draftSupported(String version){return draftLoader>=FABRIC_PSVR2?ProsperoLibrary.VR_VERSION.equals(version):launchable(version,draftLoader==1?"fabric":"vanilla");}
+ private boolean draftSupported(String version){return draftLoader>=FABRIC_MCVR?ProsperoLibrary.VR_VERSION.equals(version):launchable(version,draftLoader==1?"fabric":"vanilla");}
  private String fabricLabel(){return "Fabric";}
  static boolean selectedZink(){return current.receipt!=null&&ProsperoGraphics.zink(current.receipt.version,current.detail.loader);}
  static boolean configureSelectedSodiumLwjglTest(){return current.receipt!=null&&ProsperoGraphics.configureSodiumLwjglTest(current.receipt.version,current.detail.loader);}
@@ -1269,13 +1273,15 @@ public final class ProsperoLauncher {
  private List<String> choices(){return switch(dropdownKind){
   case MOD_REQUIREMENTS->requirements;
   case WORLD_RESTORE->worlds.get(worldSelected).backups().stream().map(p->ProsperoWorlds.stamp(p)+"    "+worlds.get(worldSelected).name()).toList();
+  case SHARING->shareOptions();
   case MOD_DETAILS->modLabels;
   case MOD_VERSION_PICKER->releaseLabels;
   case GUEST_PICKER->guestChoices.stream().map(ProsperoGuestAccounts.Action::label).toList();
   case GUEST_REMOVE->List.of("Cancel","Unlink from this console");
-  case 0->versions.stream().map(v->v.id()+(v.type().equals("snapshot")?"  [snapshot]":"")+(draftSupported(v.id())?"":"  [Coming soon]")).toList();case 1,2->List.of(ProsperoLibrary.ICONS);case 3->java.util.stream.IntStream.range(0,ProsperoLibrary.RESOLUTIONS.length).mapToObj(ProsperoLibrary::resolutionLabel).toList();case LOSSLESS_PICKER->List.of("Cancel","Test 50% flow","Test 75% flow","Test 100% flow");case MEMORY_PICKER->ProsperoHeap.LABELS;case 4->List.of("1","2","3","4","5","6");case 6->List.of("Vanilla",fabricLabel(),"Fabric PSVR2","Fabric Couch Co-op","NeoForge  [Coming soon]");case 7->ProsperoInput.LABELS;case 8->List.of(THEMES);case 9->List.of("Quick refresh - launch cache","Full repair - verify every file");case 11->ProsperoDedicatedServer.RELEASES.stream().map(ProsperoDedicatedServer.Release::version).toList();case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].options.stream().map(ProsperoLauncher::serverOptionLabel).toList();default->List.of(BACKGROUNDS);};}
+  case 0->versions.stream().map(v->v.id()+(v.type().equals("snapshot")?"  [snapshot]":"")+(draftSupported(v.id())?"":"  [Coming soon]")).toList();case 1,2->List.of(ProsperoLibrary.ICONS);case 3->java.util.stream.IntStream.range(0,ProsperoLibrary.RESOLUTIONS.length).mapToObj(ProsperoLibrary::resolutionLabel).toList();case LOSSLESS_PICKER->List.of("Cancel","Test 50% flow","Test 75% flow","Test 100% flow");case MEMORY_PICKER->ProsperoHeap.LABELS;case 4->List.of("1","2","3","4","5","6");case 6->List.of("Vanilla",fabricLabel(),"Fabric MCVR","NeoForge  [Coming soon]");case 7->ProsperoInput.LABELS;case 8->List.of(THEMES);case 9->List.of("Quick refresh - launch cache","Full repair - verify every file");case 11->ProsperoDedicatedServer.RELEASES.stream().map(ProsperoDedicatedServer.Release::version).toList();case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].options.stream().map(ProsperoLauncher::serverOptionLabel).toList();default->List.of(BACKGROUNDS);};}
  private void dropdown(int kind,int choice){dropdownKind=kind;dropdownChoice=choice;dropdownReturn=page;dropdownRow=row;listReturnFirst=listFirst;page=10;row=choice;listFirst=Math.max(0,choice-7);top=false;}
  private void pickVersion(String project,String title){
+  if(module(project)!=0){message="Bundled with this MCVR release.";return;}
   if(project.isBlank()){message="Manual mod. Find its project in Browse.";return;}
   stopThumbnails();
   var instance=detail;
@@ -1312,6 +1318,7 @@ public final class ProsperoLauncher {
    page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;
    worldTask(ProsperoWorlds.Action.RESTORE,backup);return;
   }
+  if(dropdownKind==SHARING){int selected=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;chooseSharing(selected);return;}
   if(dropdownKind==MOD_DETAILS){chooseModAction();return;}
   if(dropdownKind==MOD_VERSION_PICKER){
    Path game=library.game(detail);
@@ -1329,7 +1336,7 @@ public final class ProsperoLauncher {
    contentQueue=modrinth.queue(game);page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;return;
   }
   if(dropdownKind==GUEST_PICKER||dropdownKind==GUEST_REMOVE){guestChoice();return;}
-  if(dropdownKind==9){int choice=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;if(choice==0)refreshCache();else install(false);return;}switch(dropdownKind){case LOSSLESS_PICKER->testLossless(row);case MEMORY_PICKER->heap.save(row);case SERVER_SETTING_PICKER->{var setting=SERVER_SETTING_ROWS[dropdownRow];saveServerSetting(setting,setting.options.get(row));}case 11->{draftServerVersion=ProsperoDedicatedServer.RELEASES.get(row).version();row=dropdownRow;listFirst=listReturnFirst;beginServerName("Vanilla "+draftServerVersion);return;}case 0->{if(draftLoader>=FABRIC_PSVR2&&!draftSupported(versions.get(row).id()))throw new java.io.IOException(draftLoaderLabel()+" requires "+ProsperoLibrary.VR_VERSION);versionChoice=row;if(!customName)draftName=defaultName(versions.get(row).id());}case 1->draftIcon=row;case 2->library.icon(detail,row);case 3->{library.settings().resolution=row;library.save();}case 4->{library.settings().workers=row+1;library.save();}case 5->{library.settings().background=row+1;library.save();}case 8->{int before=library.settings().theme;library.settings().theme=row;try{library.save();}catch(Exception failed){library.settings().theme=before;throw failed;}}case 7->{int before=library.settings().controllerKeys[bindingIndex];library.settings().controllerKeys[bindingIndex]=ProsperoInput.CODES.get(row);try{library.save();}catch(Exception failed){library.settings().controllerKeys[bindingIndex]=before;throw failed;}}case 6->{if(row==4)throw new java.io.IOException("NeoForge is coming soon");selectLoader(row);if(!customName&&!versions.isEmpty())draftName=defaultName(versions.get(versionChoice).id());}}page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}
+  if(dropdownKind==9){int choice=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;if(choice==0)refreshCache();else install(false);return;}switch(dropdownKind){case LOSSLESS_PICKER->testLossless(row);case MEMORY_PICKER->heap.save(row);case SERVER_SETTING_PICKER->{var setting=SERVER_SETTING_ROWS[dropdownRow];saveServerSetting(setting,setting.options.get(row));}case 11->{draftServerVersion=ProsperoDedicatedServer.RELEASES.get(row).version();row=dropdownRow;listFirst=listReturnFirst;beginServerName("Vanilla "+draftServerVersion);return;}case 0->{if(draftLoader>=FABRIC_MCVR&&!draftSupported(versions.get(row).id()))throw new java.io.IOException(draftLoaderLabel()+" requires "+ProsperoLibrary.VR_VERSION);versionChoice=row;if(!customName)draftName=defaultName(versions.get(row).id());}case 1->draftIcon=row;case 2->library.icon(detail,row);case 3->{library.settings().resolution=row;library.save();}case 4->{library.settings().workers=row+1;library.save();}case 5->{library.settings().background=row+1;library.save();}case 8->{int before=library.settings().theme;library.settings().theme=row;try{library.save();}catch(Exception failed){library.settings().theme=before;throw failed;}}case 7->{int before=library.settings().controllerKeys[bindingIndex];library.settings().controllerKeys[bindingIndex]=ProsperoInput.CODES.get(row);try{library.save();}catch(Exception failed){library.settings().controllerKeys[bindingIndex]=before;throw failed;}}case 6->{if(row==3)throw new java.io.IOException("NeoForge is coming soon");selectLoader(row);if(!customName&&!versions.isEmpty())draftName=defaultName(versions.get(versionChoice).id());}}page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}
  private boolean canUseMods(){return detail!=null&&"fabric".equals(detail.loader);}
  private void openContent(ProsperoModrinth.Kind kind)throws Exception {
   if(kind==ProsperoModrinth.Kind.MOD&&!canUseMods())return;
@@ -1369,12 +1376,12 @@ public final class ProsperoLauncher {
   message=installedView?"Reading installed files":approved?"Reading approved mods":"Loading Modrinth";
   runTask("MODRINTH",attempt->{
    Path game=library.game(instance);
-   var locals=modrinth.local(game,kind);
-   var result=installedView?null:approved?ProsperoModrinth.approved(query,instance.couch):modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
+   var locals=displayMods(instance,kind);
+   var result=installedView?null:approved?choicesForMods(query,instance):modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
    var icons=new HashMap<String,String>();
    if(installedView)for(var local:locals){
     if(cancelled(attempt))return;
-    if(!local.project().isEmpty()&&!icons.containsKey(local.project()))
+    if(module(local.project())==0&&!local.project().isEmpty()&&!icons.containsKey(local.project()))
      icons.put(local.project(),modrinth.cachedIcon(game,local.project()));
    }
    synchronized(this){
@@ -1453,7 +1460,92 @@ public final class ProsperoLauncher {
   allInstalled=localContent=List.of();contentHits=List.of();page=12;top=false;
   browse();
  }
- private enum ModAction {QUEUE,VERSION,TOGGLE,UNINSTALL,REQUIREMENTS,BACK}
+ private String claimUrl="";
+ private Path shareKey(){return library.root.resolve(".playit-"+detail.id);}
+ private List<String> shareOptions(){
+  if(!Files.isRegularFile(shareKey(),LinkOption.NOFOLLOW_LINKS))return List.of("Cancel","Link playit.gg account on your phone");
+  return List.of("Cancel",detail.playit?"Stop sharing LAN online":"Make Open to LAN public for this instance","Unlink this instance");
+ }
+ private static com.google.gson.JsonElement claimPost(String endpoint,Map<String,String> values)throws Exception{
+  var connection=(javax.net.ssl.HttpsURLConnection)java.net.URI.create("https://api.playit.gg/claim/"+endpoint).toURL().openConnection();
+  try{
+   connection.setInstanceFollowRedirects(false);connection.setUseCaches(false);
+   connection.setConnectTimeout(8000);connection.setReadTimeout(10000);connection.setRequestMethod("POST");
+   connection.setRequestProperty("Content-Type","application/json");
+   connection.setDoOutput(true);
+   try(var out=connection.getOutputStream()){out.write(new com.google.gson.Gson().toJson(values).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+   if(connection.getResponseCode()!=200)throw new java.io.IOException();
+   try(var in=connection.getInputStream()){
+    var json=com.google.gson.JsonParser.parseString(new String(in.readNBytes(16384),java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+    if(!"success".equals(json.get("status").getAsString()))throw new java.io.IOException();
+    return json.get("data");
+   }
+  }finally{connection.disconnect();}
+ }
+ private void chooseSharing(int action)throws Exception{
+  if(action==0||busy)return;
+  var instance=detail;Path path=shareKey();
+  if(action==2){library.shareLan(instance,false);Files.deleteIfExists(path);message="Unlinked locally. Manage the agent on playit.gg.";return;}
+  if(Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)){
+   library.shareLan(instance,!instance.playit);
+   message=instance.playit?"Open to LAN will share this world publicly via playit.gg.":"LAN stays local.";return;
+  }
+  claimUrl="";message="Connecting to playit.gg...";
+  runTask("PLAYIT",attempt->{
+   String alphabet="0123456789abcdefghjkmnpqrstvwxyz";
+   var random=new java.security.SecureRandom();StringBuilder token=new StringBuilder();
+   for(int i=0;i<6;i++)token.append(alphabet.charAt(random.nextInt(alphabet.length())));
+   String code=token.toString();
+   try{
+    for(int n=0;n<100&&!cancelled(attempt);n++){
+     String state=claimPost("setup",Map.of("code",code,"agent_type","self-managed","version","MCVR PS5")).getAsString();
+     if(cancelled(attempt))return;
+     if("UserAccepted".equals(state)){
+      String key=claimPost("exchange",Map.of("code",code)).getAsJsonObject().get("secret_key").getAsString();
+      if(key.isBlank()||key.length()>4096||key.chars().anyMatch(v->v<33||v>126))throw new java.io.IOException();
+      synchronized(this){
+       if(cancelled(attempt)||detail!=instance)return;
+       var permissions=java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+       try(var out=Files.newByteChannel(path,Set.of(StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE),permissions)){
+        var bytes=java.nio.charset.StandardCharsets.UTF_8.encode(key);
+        while(bytes.hasRemaining())out.write(bytes);
+       }
+       message="Linked. Press Triangle to enable public LAN sharing.";
+      }
+      return;
+     }
+     if(!state.startsWith("WaitingForUser"))throw new java.io.IOException();
+     synchronized(this){if(cancelled(attempt))return;claimUrl="https://playit.gg/claim/"+code;message="Waiting for playit.gg approval";cached=null;}
+     Thread.sleep(2500);
+    }
+    throw new java.io.IOException();
+   }catch(Exception e){synchronized(this){if(!cancelled(attempt))message="Link failed or expired. Try Triangle again.";}}
+   finally{synchronized(this){if(!cancelled(attempt)){claimUrl="";cached=null;}}}
+  });
+ }
+ private static int module(String id){return switch(id){case "@couch"->1;case "@vr"->2;default->0;};}
+ private List<ProsperoModrinth.Local> displayMods(ProsperoLibrary.Instance i,ProsperoModrinth.Kind kind)throws Exception{
+  var list=new ArrayList<>(modrinth.local(library.game(i),kind));
+  if(kind==ProsperoModrinth.Kind.MOD&&i.mcvr()){
+   if((i.removed&1)==0)list.add(new ProsperoModrinth.Local("Couchcraft / MCVR","couchcraft-mcvr.jar","@couch",kind,!i.couch));
+   if((i.removed&2)==0)list.add(new ProsperoModrinth.Local("Vivecraft / PS VR2","vivecraft-psvr2.jar","@vr",kind,(i.mode()&2)==0));
+  }
+  return List.copyOf(list);
+ }
+ private ProsperoModrinth.Results choicesForMods(String query,ProsperoLibrary.Instance i){
+  var hits=new ArrayList<>(ProsperoModrinth.approved(query,i.couch).hits());
+  if(i.mcvr())for(var h:List.of(new ProsperoModrinth.Hit("@couch","Couchcraft / MCVR","Local split screen and minigames",0),
+    new ProsperoModrinth.Hit("@vr","Vivecraft / PS VR2","PS VR2 and Sense controls",0))){
+   if(h.title().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))hits.add(h);
+  }
+  return new ProsperoModrinth.Results(hits,hits.size());
+ }
+ private boolean removeMod(ProsperoLibrary.Instance i,ProsperoModrinth.Local item)throws Exception{
+  int bit=module(item.project());
+  if(bit==0)return modrinth.uninstall(library.game(i),item);
+  library.modules(i,i.mode()&~bit,i.removed|bit);return true;
+ }
+ private enum ModAction {RESTORE,QUEUE,VERSION,TOGGLE,UNINSTALL,REQUIREMENTS,BACK}
  private List<String> modLabels=List.of();
  private final List<ModAction> modActions=new ArrayList<>();
  private String modName="",modProject="",modHeading="";
@@ -1469,6 +1561,14 @@ public final class ProsperoLauncher {
   var labels=new ArrayList<String>();modActions.clear();
   boolean approved=hasApproved()&&ProsperoModrinth.approved("",detail.couch).hits().stream().anyMatch(h->h.id().equals(modProject));
   modHeading=modName+(approved?("  ·  Approved"):"");
+  if(module(modProject)!=0){
+   if(modFile==null){modActions.add(ModAction.RESTORE);labels.add("Restore and enable");}
+   else{modActions.add(ModAction.TOGGLE);labels.add(modFile.disabled()?"Enable for this instance":"Disable for this instance");}
+   modActions.add(ModAction.BACK);labels.add("Back to mods");
+   if(modFile!=null){modActions.add(ModAction.UNINSTALL);labels.add("Uninstall from instance…");}
+   modLabels=List.copyOf(labels);message="Bundled with MCVR. Restore in Approved. Other instances keep their settings.";
+   dropdown(MOD_DETAILS,0);return;
+  }
   if(modFile==null||queued.isPresent()){
    modActions.add(ModAction.QUEUE);labels.add(queued.isPresent()?"Remove from queue "+queued.get().label():"Add to queue");
   }
@@ -1504,6 +1604,11 @@ public final class ProsperoLauncher {
   var action=modActions.get(row);
   page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;message="";
   switch(action){
+   case RESTORE->{
+    int bit=module(modProject);
+    library.modules(detail,detail.mode()|bit,detail.removed&~bit);
+    localContent=displayMods(detail,contentKind);message="Restored. Mode is now "+detail.modeLabel();
+   }
    case QUEUE->{
     Path game=library.game(detail);
     modrinth.toggle(game,new ProsperoModrinth.Selection(modProject,modName,contentKind));
@@ -1516,8 +1621,10 @@ public final class ProsperoLauncher {
    case TOGGLE->{
     var instance=detail;var item=modFile;int index=contentOffset+row-4;
     runTask("MOD",attempt->{
-     ProsperoInstall.active(()->cancelled(attempt));modrinth.toggleEnabled(library.game(instance),item);
-     var locals=modrinth.local(library.game(instance),contentKind);
+     ProsperoInstall.active(()->cancelled(attempt));int bit=module(item.project());
+     if(bit==0)modrinth.toggleEnabled(library.game(instance),item);
+     else library.modules(instance,instance.mode()^bit,instance.removed);
+     var locals=displayMods(instance,contentKind);
      synchronized(this){if(!cancelled(attempt)){
       if(contentInstalled)afterInstalledChange(locals,index);else localContent=locals;
       message=item.disabled()?"Mod enabled.":"Mod disabled.";feedback("success");cached=null;
@@ -1598,7 +1705,7 @@ public final class ProsperoLauncher {
     library.defaultContentInstalled(instance);
    }
    synchronized(this){if(!cancelled(attempt)){
-    localContent=modrinth.local(game,contentKind);if(contentInstalled){allInstalled=localContent;filterInstalled(contentOffset);}contentQueue=modrinth.queue(game);
+    localContent=displayMods(instance,contentKind);if(contentInstalled){allInstalled=localContent;filterInstalled(contentOffset);}contentQueue=modrinth.queue(game);
     message=(instance.couch?"Shader":"VR")+" preset installed. Choose a shader pack in Vitrail.";feedback("success");cached=null;
    }}
   });
@@ -1732,7 +1839,7 @@ public final class ProsperoLauncher {
    try(var checker="fabric".equals(instance.loader)?fabric.dependencies(instance.version):null){
     (instance.couch?modrinth.forCouch(instance.hybrid):instance.psvr2?modrinth.forVR():modrinth).downloadAll(library.game(instance),instance.version,instance.loader,(text,done,size)->{synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}},()->cancelled(attempt),file->{String icon=modrinth.icon(library.game(instance),file.project(),"",()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){activeContentIcon=icon;cached=null;}}},checker);
    }finally{
-    synchronized(this){if(!cancelled(attempt)){contentQueue=modrinth.queue(library.game(instance));localContent=modrinth.local(library.game(instance),contentKind);if(contentInstalled){allInstalled=localContent;filterInstalled(contentOffset);}activeContentIcon="";cached=null;}}
+    synchronized(this){if(!cancelled(attempt)){contentQueue=modrinth.queue(library.game(instance));localContent=displayMods(instance,contentKind);if(contentInstalled){allInstalled=localContent;filterInstalled(contentOffset);}activeContentIcon="";cached=null;}}
    }
    synchronized(this){if(!cancelled(attempt)){message="Downloads and required dependencies complete.";feedback("success");cached=null;}}
   });
@@ -1829,7 +1936,7 @@ public final class ProsperoLauncher {
     if((buttons&0x2000)!=0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
     else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
      if((buttons&0x4000)!=0){if(row==0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
-      else{var instance=detail;var item=pendingUninstall;message="Uninstalling "+item.filename();runTask("UNINSTALL",attempt->{boolean cleaned=modrinth.uninstall(library.game(instance),item);var locals=modrinth.local(library.game(instance),contentKind);synchronized(this){if(!cancelled(attempt)){if(contentInstalled)afterInstalledChange(locals,contentOffset+uninstallReturnRow-(uninstallReturnRow>=20?20:4));else{localContent=locals;row=uninstallReturnRow;}page=12;pendingUninstall=null;message="Uninstalled "+item.filename()+(cleaned?".":". Storage cleanup pending.");feedback("success");cached=null;}}});}
+      else{var instance=detail;var item=pendingUninstall;message="Uninstalling "+item.filename();runTask("UNINSTALL",attempt->{boolean cleaned=removeMod(instance,item);var locals=displayMods(instance,contentKind);synchronized(this){if(!cancelled(attempt)){if(contentInstalled)afterInstalledChange(locals,contentOffset+uninstallReturnRow-(uninstallReturnRow>=20?20:4));else{localContent=locals;row=uninstallReturnRow;}page=12;pendingUninstall=null;message="Uninstalled "+item.filename()+(cleaned?".":". Storage cleanup pending.");feedback("success");cached=null;}}});}
      }
     }if(buttons!=0)cached=null;return state();
    }
@@ -1863,10 +1970,18 @@ public final class ProsperoLauncher {
    if((buttons&0x2000)!=0){if(busy){cancel();message="Cancelled. Verified downloads are kept.";}if(page==5&&detail!=null){page=4;top=false;row=1;cached=null;return state();}int keep=(page==4||page==5)&&detail!=null?library.instances().indexOf(detail):0;page=tabPage();top=false;row=0;selected=Math.max(0,keep);cached=null;return state();}
    if(page==0&&(buttons&0x300)!=0){cardPage((buttons&0x200)!=0?1:-1);cached=null;return state();}
    if(top){if((buttons&0xa0)!=0){moveTab((buttons&0x20)!=0?1:-1);return state();}if((buttons&0x4040)!=0){top=false;row=0;}cached=null;return state();}
-   if(page==4&&detail!=null&&detail.couch&&(buttons&0x8000)!=0){
+   if(page==4&&detail!=null&&detail.mcvr()&&!busy&&(buttons&0x1000)!=0){
+    dropdown(SHARING,0);cached=null;return state();
+   }
+   if(page==4&&detail!=null&&detail.mcvr()&&(buttons&0x8000)!=0){
     if(!busy&&!webMutating&&migrationWorker==null){
-     library.changeMode(detail,!detail.hybrid);row=0;
-     message=detail.hybrid?"VR + TV selected. Connect PS VR2 before playing.":"TV selected. Press Options to join locally.";
+     int next=detail.mode();
+     for(int n=0;n<3;n++){
+      next=switch(next){case 1->3;case 3->2;default->1;};
+      if((next&detail.removed)==0)break;
+     }
+     if((next&detail.removed)!=0||next==detail.mode())message="Restore modules in Mods > Approved to switch modes.";
+     else{library.modules(detail,next,detail.removed);row=0;message=detail.modeLabel()+" selected.";}
     }else message="Wait for the current task to finish.";
     cached=null;return state();
    }
@@ -1882,11 +1997,11 @@ public final class ProsperoLauncher {
    }else if((buttons&0x10)!=0){if(row==0)top=true;else row--;}
    if(page!=5&&(buttons&0x40)!=0)row=Math.min(page==1?4:page==2?SETTINGS_ROWS-1:page==3?(ProsperoChannel.tempGameTest()?2:0):page==4?((detail!=null&&detail.couch&&!detail.hybrid)||(ProsperoChannel.offline()&&offlineAccount!=null)?3:2):page==5?6:2,row+1);
    int direction=(buttons&0x80)!=0?-1:(buttons&0x20)!=0?1:0;
-   if(!top&&page==1&&direction!=0&&!busy){if(row==0&&draftLoader<FABRIC_PSVR2&&!versions.isEmpty()){versionChoice=Math.floorMod(versionChoice+direction,versions.size());if(!customName)draftName=defaultName(versions.get(versionChoice).id());}if(row==3)draftIcon=Math.floorMod(draftIcon+direction,ProsperoLibrary.ICONS.length);}
+   if(!top&&page==1&&direction!=0&&!busy){if(row==0&&draftLoader<FABRIC_MCVR&&!versions.isEmpty()){versionChoice=Math.floorMod(versionChoice+direction,versions.size());if(!customName)draftName=defaultName(versions.get(versionChoice).id());}if(row==3)draftIcon=Math.floorMod(draftIcon+direction,ProsperoLibrary.ICONS.length);}
    if(!top&&page==5&&row==1&&direction!=0)library.icon(detail,Math.floorMod(detail.icon+direction,ProsperoLibrary.ICONS.length));
    if(!top&&page==2&&direction!=0&&(buttons&0x4000)==0)settingsInput(direction,false);
    if((buttons&0x4000)!=0){
-    if(!top&&page==1&&!busy){if(row==0){if(versions.isEmpty())catalog();else{dropdown(0,versionChoice);cached=null;return state();}}if(row==1){dropdown(6,draftLoader);cached=null;return state();}if(row==2)beginName(1);if(row==3){dropdown(1,draftIcon);cached=null;return state();}if(row==4){if(versions.isEmpty())throw new java.io.IOException("Choose a version first");detail=library.add(draftName,versions.get(versionChoice).id(),draftIcon,draftLoader==0?"vanilla":"fabric",draftLoader==FABRIC_PSVR2,draftLoader==FABRIC_COUCH,false);selected=library.instances().size()-1;page=4;row=0;install(false);customName=false;draftName=defaultName(versions.get(versionChoice).id());}}
+    if(!top&&page==1&&!busy){if(row==0){if(versions.isEmpty())catalog();else{dropdown(0,versionChoice);cached=null;return state();}}if(row==1){dropdown(6,draftLoader);cached=null;return state();}if(row==2)beginName(1);if(row==3){dropdown(1,draftIcon);cached=null;return state();}if(row==4){if(versions.isEmpty())throw new java.io.IOException("Choose a version first");detail=library.add(draftName,versions.get(versionChoice).id(),draftIcon,draftLoader==0?"vanilla":"fabric",false,draftLoader==FABRIC_MCVR,false);selected=library.instances().size()-1;page=4;row=0;install(false);customName=false;draftName=defaultName(versions.get(versionChoice).id());}}
     else if(page==2)settingsInput(0,true);
     else if(page==3&&!busy){if(row==0)microsoftAccount();else if(ProsperoChannel.tempGameTest()){if(row==1)chooseLocalProfile();else if(row==2)editLocalProfile();}}
     else if(!top&&page==4){if(row==0){play();cached=null;return state();}else if(row==1){page=5;row=0;}else if(row==2&&!busy){dropdown(9,0);cached=null;return state();}else if(row==3&&!busy){if(detail.couch)guestAccounts();else playOffline();}}
@@ -1924,7 +2039,7 @@ public final class ProsperoLauncher {
   f[0]="Instances";f[1]=serverTabVisible()?"ON":"OFF";f[2]=message;f[3]=code;f[4]=uri;f[5]=localProfileSelected()?"Offline profile":session==null?"Not signed in":session.name;f[6]=detail!=null&&!launchable(detail.version,detail.loader)?"COMING SOON":ProsperoChannel.tempGameTest()&&!localProfileSelected()&&(session==null||!session.valid(System.currentTimeMillis()))?"PLAY - Sign in":detail!=null&&detail.ready?(ProsperoChannel.tempGameTest()?"PLAY":"PLAY DEMO"):"DOWNLOAD & PLAY";if(detail!=null&&ProsperoVersions.release121(detail.version)&&developmentTest(detail.version,detail.loader)&&f[6].equals("PLAY"))f[6]=experimental(detail.version,detail.loader)?"EXPERIMENTAL - PLAY":"DEV TEST - PLAY";f[7]=page==0?"L1 / R1 Tabs     L2 / R2 Pages     D-PAD Navigate     X Select":page==10&&(dropdownKind==1||dropdownKind==2)?"D-PAD Choose icon     X Use icon     CIRCLE Cancel":page==10&&dropdownKind==8?"D-PAD / Hover Preview     X Save     CIRCLE Cancel":page==10||page==13?"D-PAD Scroll     X Confirm     CIRCLE Back":page==8?"L2 / R2 Pages     LEFT / RIGHT Pages     CIRCLE Back":page==11||page==7?"LEFT / RIGHT Choose     X Confirm":page==9||page==14?(row==1?"Hold X  Confirm     CIRCLE  Cancel":"X  Select     CIRCLE  Cancel"):busy?"CIRCLE Cancel":"L1 / R1 Pages     X Select     CIRCLE Back     OPTIONS Controls";f[8]=busy?task:localProfileSelected()?"OFFLINE PROFILE":session==null?"MICROSOFT ACCOUNT":"CONNECTED";f[9]=""+selected;f[10]=launch?"LAUNCH":"WAIT";f[11]=""+page;f[12]=""+tab;f[13]=""+library.instances().size();f[14]=""+(selected/8*8);f[15]=""+(top?-1:row);f[16]=detail==null?"":detail.name;f[17]=detail==null?"":detail.version+" / "+detail.loaderLabel();f[18]=""+(detail==null?1:detail.icon);f[19]=detail==null?"":detail.ready?"READY":"NOT DOWNLOADED";f[20]=""+(total==0?0:Math.min(1000,completed*1000/total));f[21]=busy&&"REFRESH".equals(task)?completed+" / "+total+" checks":total>1?String.format(java.util.Locale.ROOT,"%.0f / %.0f MB",completed/1048576.0,total/1048576.0)+transferRate():"";f[22]=draftName;f[23]=versions.isEmpty()?"Select to refresh versions":versions.get(versionChoice).id();f[24]=""+draftIcon;f[25]=ProsperoLibrary.resolutionLabel(library.settings().resolution);f[26]=""+library.settings().workers;f[27]=library.settings().snapshots?"ON":"OFF";f[28]=top?"TOP":"CONTENT";f[29]=keyboard;f[30]=library.settings().reducedMotion?"ON":"OFF";f[31]=""+key;
   var all=library.instances();int start=selected/8*8;
   f[13]=""+(all.size()+1);for(int i=0;i<8&&start+i<=all.size();i++){int at=32+i*4;if(start+i==all.size()){f[at]="";f[at+2]="-1";f[at+3]="ADD";}else{var instance=all.get(start+i);f[at]=instance.name;f[at+1]=instance.version+("fabric".equals(instance.loader)?" / "+instance.loaderLabel():"");f[at+2]=""+instance.icon;f[at+3]=!launchable(instance.version,instance.loader)?"COMING SOON":experimental(instance.version,instance.loader)?"EXPERIMENTAL":ProsperoVersions.release121(instance.version)&&developmentTest(instance.version,instance.loader)?"DEV TEST":"";}}
-  if(page==10){if(dropdownKind==MOD_REQUIREMENTS)f[7]="D-PAD  Read     CIRCLE  Back to mods";if(dropdownKind==MOD_DETAILS)f[7]="X  Select action     CIRCLE  Back";if(dropdownKind==MOD_VERSION_PICKER)f[7]="X  Queue selection     L2 / R2  Jump     CIRCLE  Cancel";List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case MOD_REQUIREMENTS->requirementsTitle;case WORLD_RESTORE->"Restore a new copy";case MOD_DETAILS->modHeading;case MOD_VERSION_PICKER->versionTitle+" / Fabric "+detail.version;case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case LOSSLESS_PICKER->"Offscreen test - trusted DLL only";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
+  if(page==10){if(dropdownKind==MOD_REQUIREMENTS)f[7]="D-PAD  Read     CIRCLE  Back to mods";if(dropdownKind==MOD_DETAILS)f[7]="X  Select action     CIRCLE  Back";if(dropdownKind==MOD_VERSION_PICKER)f[7]="X  Queue selection     L2 / R2  Jump     CIRCLE  Cancel";List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case MOD_REQUIREMENTS->requirementsTitle;case WORLD_RESTORE->"Restore a new copy";case SHARING->"playit.gg / Public LAN";case MOD_DETAILS->modHeading;case MOD_VERSION_PICKER->versionTitle+" / Fabric "+detail.version;case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case LOSSLESS_PICKER->"Offscreen test - trusted DLL only";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
   if(page==14&&pendingUninstall!=null){f[82]="Uninstall this file?";f[85]=pendingUninstall.filename();f[96]=contentIcons.getOrDefault(pendingUninstall.project(),"");f[70]="Only this file is removed. Worlds and settings are kept. Mods that depend on it may stop working.";}
   if(page==13){f[109]=java.util.stream.IntStream.range(0,23).mapToObj(i->i==0?"Restore default controller bindings":ProsperoInput.ACTIONS[i+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[i+7])).max(Comparator.comparingInt(String::length)).orElse("");f[82]="Controller keybinds";int first=visibleListFirst(23);f[107]=first>0?(first-1==0?"Restore default controller bindings":ProsperoInput.ACTIONS[first+6]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+6])):"";f[108]=first+7<23?ProsperoInput.ACTIONS[first+14]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+14]):"";f[83]="23";f[84]=""+first;for(int n=0;n<7&&first+n<23;n++){int index=first+n;f[85+n]=index==0?"Restore default controller bindings":ProsperoInput.ACTIONS[index+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[index+7]);}f[70]="USB keyboard/mouse use Minecraft Controls. Controller menu controls stay available.";}
   if(page==19&&worldPane!=WorldPane.SAVES)panelState(f);
@@ -2065,12 +2180,14 @@ public final class ProsperoLauncher {
    f[7]="LEFT / RIGHT Choose     X Confirm     OPTIONS Controls";
   }
   f[71]=ProsperoChannel.tempGameTest()?"LOCAL":ProsperoChannel.offline()&&offlineAccount!=null&&offlineAccount.valid(System.currentTimeMillis())?"OFFLINE":"";f[72]=ProsperoChannel.tempGameTest()?library.settings().localPlayer:offlineAccount==null?"":offlineAccount.name;
-  if(page==4&&detail!=null&&detail.couch){
-   f[82]=detail.hybrid?"VR + TV    /    SQUARE  Switch to TV":"TV    /    SQUARE  Switch to VR + TV";
-   if(!detail.hybrid)f[71]="COUCH";
+  if(page==4&&detail!=null&&detail.mcvr()){
+   f[82]=detail.modeLabel()+"    /    SQUARE  Switch mode";
+   f[83]="TRIANGLE  playit.gg    "+(detail.playit?"ON":"OFF");
+   if(busy&&"PLAYIT".equals(task)&&!claimUrl.isEmpty()){f[107]=claimUrl;f[108]="Open this private link on your phone. Circle cancels.";}
+   if(detail.couch&&!detail.hybrid)f[71]="COUCH";
   }
   if(!guestLogin.isEmpty()){f[71]="GUEST";f[5]=guestLogin;f[80]="";f[8]="GUEST SIGN-IN";}
-  f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";if(page==1&&draftLoader==FABRIC_COUCH)f[70]="26.3 / TV or VR + TV / Switch with Square before launch";if(page==1&&draftLoader==FABRIC_PSVR2)f[70]="Fabric PSVR2 / Minecraft "+ProsperoLibrary.VR_VERSION+" / Vivecraft included";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;return cached=f;
+  f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";if(page==1&&draftLoader==FABRIC_MCVR)f[70]="26.3 / TV, PS VR2 or VR + TV / Switch with Square before launch";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;return cached=f;
  }
  synchronized String[] arguments(Path ignoredWork,Path ignoredAssets)throws Exception {
   if(!launch||detail==null||receipt==null)throw new IllegalStateException("No installed instance selected");

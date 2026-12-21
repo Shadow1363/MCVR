@@ -99,7 +99,18 @@ public class WorldTest {
    assert !Files.exists(saves.resolve(lava).resolve(".mcvr-round"));
    assert Files.mismatch(saves.resolve(infection).resolve(".mcvr-round"),library.game(couch).resolve(".temporary-"+infection))==-1;
    assert Files.exists(saves.resolve(infection).resolve("datapacks/infection.zip"));
+   assert app.tick(0x8000)[82].startsWith("PS VR2")&&couch.psvr2;
    assert app.tick(0x8000)[82].startsWith("TV ")&&!couch.hybrid;
+   library.modules(couch,0,3);
+   assert new ProsperoLibrary(root).instances().getFirst().mcvr();
+   assert app.tick(0x8000)[82].startsWith("Fabric only");
+   library.modules(couch,1,0);
+   assert app.tick(0x1000)[82].contains("playit.gg");app.tick(0x2000);
+   Path fixture=Files.writeString(root.resolve(".playit-"+couch.id),"test-only");
+   app.tick(0x1000);app.tick(0x40);app.tick(0x4000);
+   assert couch.playit&&new ProsperoLibrary(root).instances().getFirst().playit;
+   app.tick(0x1000);app.tick(0x40);app.tick(0x40);app.tick(0x4000);
+   assert !couch.playit&&!Files.exists(fixture);
    assert Files.exists(saves.resolve(lava).resolve("level.dat"));
    try{ProsperoLauncher.createCouchGame("other");throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}
    assert new ProsperoWorlds(library.game(couch)).list().size()==2;

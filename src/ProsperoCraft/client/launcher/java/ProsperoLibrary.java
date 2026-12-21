@@ -12,7 +12,12 @@ public final class ProsperoLibrary {
  static final int[][] RESOLUTIONS={{1280,720},{1600,900},{1920,1080},{2560,1440},{3840,2160}};
  static String resolutionLabel(int i){return RESOLUTIONS[i][0]+" x "+RESOLUTIONS[i][1];}
  static final class Instance {String id=UUID.randomUUID().toString(),name,version,loader="vanilla";int icon;boolean ready,defaultContentPending,psvr2,couch,hybrid;
- String loaderLabel(){return couch?"Fabric Couch Co-op":psvr2?"Fabric PSVR2":"fabric".equals(loader)?"Fabric":"Vanilla";}
+ boolean unified,playit;
+ int removed;
+ boolean mcvr(){return unified||couch||psvr2;}
+ int mode(){return hybrid?3:couch?1:psvr2?2:0;}
+ String modeLabel(){return switch(mode()){case 1->"TV";case 2->"PS VR2";case 3->"VR + TV";default->"Fabric only";};}
+ String loaderLabel(){return mcvr()?"Fabric MCVR":"fabric".equals(loader)?"Fabric":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}
  static final class Settings {boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,serverBeta=false,showIntro=true,showControls=true;}
@@ -256,7 +261,7 @@ public final class ProsperoLibrary {
    if(state.instances.size()>=256)throw new IOException("This library is full");
    String name;int n=1;var names=state.instances.stream().map(instance->instance.name).toList();
    do{String suffix=n==1?" Copy":" Copy "+n;name=original.name.substring(0,Math.min(original.name.length(),40-suffix.length())).stripTrailing()+suffix;n++;}while(names.contains(name));
-   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
+   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;copy.unified=original.mcvr();copy.removed=original.removed;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
    source=game(original).getParent();
   }
   noLink(root.resolve("instances"));noLink(source);Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
@@ -289,6 +294,19 @@ public final class ProsperoLibrary {
    if(!committed[0]){try{if(moved[0])purge(target);purge(journal);}catch(IOException cleanup){failure.addSuppressed(cleanup);}}
    throw failure;
   }
+ }
+ synchronized void modules(Instance i,int mode,int removed)throws Exception{
+  if(!i.mcvr()||mode<0||mode>3||removed<0||removed>3||(mode&removed)!=0)throw new IOException("Invalid MCVR mode");
+  int before=i.mode(),deleted=i.removed;
+  boolean merged=i.unified;
+  i.unified=true;i.removed=removed;i.couch=(mode&1)!=0;i.hybrid=mode==3;i.psvr2=mode==2;
+  try{save();}catch(Exception failure){
+   i.unified=merged;i.removed=deleted;i.couch=(before&1)!=0;i.hybrid=before==3;i.psvr2=before==2;throw failure;
+  }
+ }
+ synchronized void shareLan(Instance i,boolean enabled)throws Exception{
+  boolean before=i.playit;i.playit=enabled;
+  try{save();}catch(Exception failure){i.playit=before;throw failure;}
  }
  synchronized void changeMode(Instance i,boolean hybrid)throws Exception{
   if(!i.couch||!state.instances.contains(i))throw new IOException("Choose a Couch Co-op instance.");
