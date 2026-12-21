@@ -24,7 +24,7 @@ struct request {
 };
 struct reply { uint32_t magic,version,stage,first,second,user; };
 _Static_assert(sizeof(struct request)==0x1020 && sizeof(struct reply)==24,"launcher protocol");
-static int fail(const char *text){
+static void notice(const char *text){
 #ifdef TILE_TEST
  fprintf(stderr,"%s\n",text);
 #else
@@ -32,6 +32,9 @@ static int fail(const char *text){
  snprintf(note.message,sizeof note.message,"MCVR Home: %s",text);
  sceKernelSendNotificationRequest(0,&note,sizeof note,0);
 #endif
+}
+static int fail(const char *text){
+ notice(text);
  return 1;
 }
 static int transfer(int fd,void *buffer,size_t size,int writing){
@@ -44,6 +47,7 @@ static int transfer(int fd,void *buffer,size_t size,int writing){
  return 1;
 }
 int main(void){
+ notice("Tile started. Contacting the local launcher.");
  char id[37]={0};
  int file=open(INSTANCE_FILE,O_RDONLY);
  if(file<0)return fail("Missing instance. Export this tile again.");

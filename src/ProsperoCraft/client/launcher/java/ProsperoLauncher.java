@@ -147,12 +147,27 @@ public final class ProsperoLauncher {
   if(tileHost().isEmpty()){tileNotice="Choose a profile or sign in under Accounts first.";return;}
   var guests=new TreeMap<Integer,UUID>();
   onlineSeats.forEach((seat,entry)->guests.put(seat,entry.profile));
-  var plan=ProsperoTile.save(library,detail,tileHost(),guests);
-  tileNotice="Saved. Choose Triangle, then Browser / export to download "+plan.title()+".zip.";feedback("success");
+  boolean fresh=action==5;
+  var plan=ProsperoTile.save(library,detail,tileHost(),guests,fresh);
+  String stage="assemble";
   try{
    var files=ProsperoTile.files(ProsperoTile.APP,detail,plan);
-   if(ProsperoTile.install(ProsperoTile.HOME,plan,files))tileNotice="Saved "+plan.title()+". Close MCVR to let PS5 register the tile.";
-  }catch(java.io.IOException denied){System.err.println("MCVR_HOME result=EXPORT_REQUIRED");}
+   stage="install";
+   if(ProsperoTile.install(ProsperoTile.HOME,plan,files)){
+    tileNotice="Verified "+plan.title()+". Close MCVR to register it. Check for a tile startup notification.";
+    System.err.println("MCVR_HOME result=VERIFIED title="+plan.title()+" fresh="+fresh+" files="+files.size());
+    feedback("success");
+   }else{
+    tileNotice=plan.title()+" folder exists. Press Triangle and choose Recreate shortcut for a new ID.";
+    System.err.println("MCVR_HOME result=EXISTS title="+plan.title());
+    feedback("error");
+   }
+  }catch(java.io.IOException|UnsupportedOperationException denied){
+   String reason=denied instanceof java.io.IOException io?ProsperoStorage.code(io):"UNSUPPORTED";
+   tileNotice="Settings only. "+plan.title()+" "+stage+" failed ("+reason+"). Use Browser / export.";
+   System.err.println("MCVR_HOME result=EXPORT_REQUIRED title="+plan.title()+" stage="+stage+" reason="+reason+" type="+denied.getClass().getSimpleName());
+   feedback("error");
+  }
  }
 
  private void guestAccounts()throws Exception{
@@ -1363,7 +1378,7 @@ public final class ProsperoLauncher {
  private List<String> choices(){return switch(dropdownKind){
   case MOD_REQUIREMENTS->requirements;
   case WORLD_RESTORE->worlds.get(worldSelected).backups().stream().map(p->ProsperoWorlds.stamp(p)+"    "+worlds.get(worldSelected).name()).toList();
-  case HOME_TILE->List.of("Back","Save shortcut with "+onlineSeats.size()+" online guest(s)","Test saved launch","Browser / export","Disable direct launch");
+  case HOME_TILE->List.of("Back","Save shortcut with "+onlineSeats.size()+" online guest(s)","Test saved launch","Browser / export","Disable direct launch","Recreate shortcut with a new title ID");
   case SHARING->shareOptions();
   case MOD_DETAILS->modLabels;
   case MOD_VERSION_PICKER->releaseLabels;

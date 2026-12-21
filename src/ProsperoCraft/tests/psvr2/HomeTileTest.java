@@ -32,6 +32,14 @@ public class HomeTileTest {
    assert plan.guests().equals(Map.of(1,guest));
    assert !Files.readString(ProsperoTile.file(root,i.id)).contains("fixture-refresh");
    assert ProsperoTile.save(lib,i,plan.host(),plan.guests()).equals(plan);
+   var legacy=new ProsperoTile.Plan(i.id,"PPSA91001",plan.host(),plan.guests());
+   Files.writeString(ProsperoTile.file(root,i.id),ProsperoTile.JSON.toJson(legacy));
+   choose(app,5);
+   var retry=ProsperoTile.load(root,i.id);
+   assert retry.title().matches("PPSA99[2-8][0-9]{2}")&&retry.guests().equals(legacy.guests());
+   var next=ProsperoTile.save(lib,i,plan.host(),Map.of(),true);
+   assert !next.title().equals(retry.title())&&next.guests().equals(plan.guests());
+   System.out.println("PASS legacy tile recreation and repeated new IDs with saved guest seats");
    try{ProsperoTile.load(root,"../not-an-instance");throw new AssertionError();}catch(IOException expected){}
    choose(app,2);
    app.tick(0);
@@ -51,6 +59,9 @@ public class HomeTileTest {
     assert files.get("eboot.bin").length>0&&files.get("sce_module/libc.prx").length>0;
     assert new String(files.get("mcvr-instance")).equals(i.id);
     var param=JsonParser.parseString(new String(files.get("sce_sys/param.json"))).getAsJsonObject();
+    assert param.get("downloadDataSize").getAsInt()==256;
+    assert param.get("contentId").getAsString().equals("UP9000-"+plan.title()+"_00-PS5FORWARDER0000");
+    for(String key:List.of("attribute","attribute2","attribute3"))assert param.get(key).getAsInt()==0;
     assert param.get("titleId").getAsString().equals(plan.title());
     assert param.getAsJsonObject("localizedParameters").getAsJsonObject("en-US").get("titleName").getAsString().equals(i.name);
     var zip=ProsperoTile.archive(plan.title(),files);
@@ -65,7 +76,13 @@ public class HomeTileTest {
     var home=Files.createDirectory(root.resolve("home"));
 
     assert ProsperoTile.install(home,plan,files);
+    var target=home.resolve(plan.title());
+    for(var item:files.entrySet())assert Arrays.equals(Files.readAllBytes(target.resolve(item.getKey())),item.getValue());
+    assert Files.isExecutable(target.resolve("sce_module/libc.prx"));
     assert !ProsperoTile.install(home,plan,files);
+    var other=ProsperoTile.files(Path.of(args[0]),i,next);
+    assert ProsperoTile.install(home,next,other);
+    assert Files.exists(target.resolve("eboot.bin"));
     System.out.println("PASS tile title, launch args, account isolation, executable and collision protection");
    }
   }finally{try(var files=Files.walk(root)){for(Path f:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(f);}}
