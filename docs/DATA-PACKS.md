@@ -1,4 +1,4 @@
-# Data packs and minigames · Test 75
+# Data packs and minigames · Test 76
 
 This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers only.
 
@@ -6,7 +6,7 @@ This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers 
 
 New Lava Rises and Infection worlds use immediate respawn. Players who can rejoin spend 60 game ticks (normally three seconds) in spectator mode before returning to survival. Lava Rises eliminations during the main event stay in spectator mode. In Infection the pack assigns the new role before the countdown. The countdown may run longer if the server falls behind.
 
-**Save World** defaults to **On**. Toggle it on the Minecraft confirmation screen or press Square in the launcher's Minigames panel before creating the world. With **Off**, Minecraft still writes a temporary save during play. At victory, the pack announces the result and Couch Co-op returns to Minigames after five seconds. The launcher keeps the original map when you create a copy. Only the newly created temporary match is eligible for deletion. Early exits and crashes leave the save in Singleplayer. Finishing that match later can still remove it. Existing worlds keep their installed pack versions.
+**Save Worlds** defaults to **On**. Change it below the Minecraft Minigames list or press Square in the launcher’s Couch Co-op Minigames panel. This setting persists across restarts and applies to all new Couch Co-op matches in the same library, including games created through the browser. Existing saves keep the choice made at creation. With **Off**, Minecraft still writes a temporary save during play. At victory, the pack announces the result and Couch Co-op returns to Minigames after five seconds. The launcher keeps the original map when you create a copy. Only the newly created temporary match is eligible for deletion. Early exits and crashes leave the save in Singleplayer. Finishing that match later can still remove it. Existing worlds keep their installed pack versions.
 
 ### First install
 
@@ -64,6 +64,10 @@ During the rising phase, check the local exceptions log for **[Couchcraft] Lava*
 - Create a second match from a clean imported map and check that the original is unchanged.
 - Install a recipe pack in one of two worlds. Check the recipe in both, disable and re-enable it, then restore a backup.
 - Verify that unrelated packs remain enabled. Test offline custom upload and an incompatible archive.
+
+### Game artwork
+
+An optional square `pack.png` at the root of each bundled game supplies the launcher thumbnail and Minecraft list image. The folder name matches the game ID. Both lists show text alone if the image is absent.
 
 ### Adding more minigames
 

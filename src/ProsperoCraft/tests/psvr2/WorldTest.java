@@ -18,7 +18,7 @@ public class WorldTest {
  }
  static void console(Path root,Path sample)throws Exception{
   var lib=new ProsperoLibrary(root);
-  var instance=lib.add("Test","26.3",32,"fabric",true);
+  var instance=lib.add("Test","26.3",32,"fabric",false,true);
   var game=lib.game(instance);
   var manager=new ProsperoWorlds(game);
   var app=new ProsperoLauncher(null,root,url->{
@@ -37,7 +37,9 @@ public class WorldTest {
   ApprovedMenuTest.set(app,"page",5);ApprovedMenuTest.set(app,"row",9);ApprovedMenuTest.set(app,"detail",instance);
   app.tick(0x4000);ApprovedMenuTest.waitIdle(app);
   assert app.tick(0x8000)[82].equals("GAMES");
+  assert app.tick(0)[96].length()==6144&&app.tick(0)[97].length()==6144;
   assert app.tick(0x8000)[91].endsWith("OFF");
+  app.tick(0x2000);assert app.tick(0x8000)[91].endsWith("OFF");
   assert app.tick(0x8000)[91].endsWith("ON");
   app.tick(0x40);assert app.tick(0x4000)[90].equals("CONFIRM");
   app.tick(0x2000);assert manager.list().isEmpty();
@@ -85,17 +87,21 @@ public class WorldTest {
    ApprovedMenuTest.set(app,"top",false);
    assert app.tick(0)[82].startsWith("TV ");
    Path saves=library.game(couch).resolve("saves");
-   String lava=ProsperoLauncher.createCouchGame("lava",true);
+   String lava=ProsperoLauncher.createCouchGame("lava");
    assert Files.exists(saves.resolve(lava).resolve("datapacks/lava.zip"));
    assert app.tick(0x8000)[82].startsWith("VR + TV")&&couch.hybrid;
    assert new ProsperoLibrary(root).instances().getFirst().hybrid;
-   String infection=ProsperoLauncher.createCouchGame("infection",false);
+   ProsperoLauncher.saveMinigames(false);
+   assert !new ProsperoLibrary(root).keepMatches();
+   String infection=ProsperoLauncher.createCouchGame("infection");
+   ProsperoLauncher.saveMinigames(true);
+   assert new ProsperoLibrary(root).keepMatches();
    assert !Files.exists(saves.resolve(lava).resolve(".mcvr-round"));
    assert Files.mismatch(saves.resolve(infection).resolve(".mcvr-round"),library.game(couch).resolve(".temporary-"+infection))==-1;
    assert Files.exists(saves.resolve(infection).resolve("datapacks/infection.zip"));
    assert app.tick(0x8000)[82].startsWith("TV ")&&!couch.hybrid;
    assert Files.exists(saves.resolve(lava).resolve("level.dat"));
-   try{ProsperoLauncher.createCouchGame("other",false);throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}
+   try{ProsperoLauncher.createCouchGame("other");throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}
    assert new ProsperoWorlds(library.game(couch)).list().size()==2;
    System.out.println("PASS shared TV and VR instance, mode persistence and in-game preset bridge");
   }finally{ApprovedMenuTest.set(app,"current",null);}

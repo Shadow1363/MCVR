@@ -459,8 +459,11 @@ inline void compose_content(Canvas& c) noexcept {
    int y=300+84*i;
    if(row==i&&!(panel&&fields[90][0]))selection(c,76,y,1020,76);
    c.rounded(76,y,1020,76,16,ink(i==number(84)?0x355c48:0x14251e));
-   title(c,100,y+6,fields[32+i].data(),29,970);
-   title(c,100,y+42,fields[42+i].data(),22,970,0xc7f4cf);
+   const auto* icon=fields[i<6?96+i:125].data();
+   const bool picture=games&&std::strlen(icon)==6144;
+   if(picture)content_icon(c,88,y+8,60,icon);
+   title(c,picture?164:100,y+6,fields[32+i].data(),29,picture?906:970);
+   title(c,picture?164:100,y+42,fields[42+i].data(),22,picture?906:970,0xc7f4cf);
   }
   if(panel){
    title(c,1150,180,games?"Starting map":"Destination world",23,690,0xaac8b2);
@@ -477,8 +480,10 @@ inline void compose_content(Canvas& c) noexcept {
     action(c,1150,588,690,"Previous page",false);
     action(c,1150,684,690,"Next page",false);
    }else if(games){
-    action(c,1150,588,690,fields[91].data(),false);
-    title(c,1150,682,"Square toggles saving after the match.",23,680,0xc7f4cf);
+    if(fields[91][0]){
+     action(c,1150,588,690,fields[91].data(),false);
+     title(c,1150,682,"Square changes saving for all Couch minigames.",23,680,0xc7f4cf);
+    }else title(c,1150,614,"Worlds are saved in Singleplayer.",25,680);
    }else{
     title(c,1150,614,games?"Start a new save or copy a clean map.":"Enable or disable packs for this save.",25,680);
     title(c,1150,665,games?"Two or more players. Circle cancels the start.":"Only install packs you trust.",23,680,0xc7f4cf);

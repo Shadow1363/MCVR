@@ -15,7 +15,7 @@ public final class ProsperoLibrary {
  String loaderLabel(){return couch?"Fabric Couch Co-op":psvr2?"Fabric PSVR2":"fabric".equals(loader)?"Fabric":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}
- static final class Settings {int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,serverBeta=false,showIntro=true,showControls=true;}
+ static final class Settings {boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,serverBeta=false,showIntro=true,showControls=true;}
  static record ServerInstance(String id,String name,String version){boolean legacy(){return id.equals(version);}}
  static final class State {int schema=1;ArrayList<Instance> instances=new ArrayList<>();Settings settings=new Settings();ArrayList<Favorite> favorites=new ArrayList<>();ArrayList<ServerInstance> serverInstances=new ArrayList<>();String selectedServer="";}
  final Path root,legacy;private State state;
@@ -97,6 +97,13 @@ public final class ProsperoLibrary {
   try{save();}catch(Exception failure){state.settings.localPlayer=previous;state.settings.localProfile=wasSelected;throw failure;}
  }
  synchronized List<Instance> instances(){return List.copyOf(state.instances);}
+ synchronized boolean keepMatches(){return !state.settings.temporaryMatches;}
+ synchronized void keepMatches(boolean keep)throws Exception{
+  boolean old=state.settings.temporaryMatches;
+  if(old==!keep)return;
+  state.settings.temporaryMatches=!keep;
+  try{save();}catch(Exception failure){state.settings.temporaryMatches=old;throw failure;}
+ }
  synchronized Settings settings(){return state.settings;}
  synchronized List<ServerInstance> serverInstances(){
   var profiles=new ArrayList<>(state.serverInstances);

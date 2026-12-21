@@ -281,7 +281,10 @@ final class ProsperoWeb implements AutoCloseable {
     var entries=worlds.list();
     var packs=new ProsperoPacks(game,instance.version,()->closed,new ProsperoDownloads());
     if(method.equals("GET")&&op.equals("games")){
-     json(out,ProsperoPacks.GAMES.stream().filter(g->g.version().equals(instance.version)).toList());return;
+     json(out,ProsperoPacks.GAMES.stream().filter(g->g.version().equals(instance.version)).map(g->{
+      var item=new Gson().toJsonTree(g).getAsJsonObject();
+      item.addProperty("temporary",instance.couch&&!library.keepMatches());return item;
+     }).toList());return;
     }
     if(method.equals("POST")&&op.startsWith("search.")){
      require(op.matches("search[.][0-9]{1,3}"),400,"Invalid page.");
@@ -294,7 +297,7 @@ final class ProsperoWeb implements AutoCloseable {
      String id=smallBody(in,length);
      var map=id.isEmpty()?null:entries.stream().filter(e->worldId(e.path()).equals(id)).findFirst()
        .orElseThrow(()->new Refused(404,"Choose an available map."));
-     String name=packs.create(op.substring(7),map);
+     String name=packs.create(op.substring(7),map,!instance.couch||library.keepMatches());
      changed=true;json(out,Map.of("name",name));return;
     }
 

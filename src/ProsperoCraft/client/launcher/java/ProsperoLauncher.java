@@ -532,10 +532,12 @@ public final class ProsperoLauncher {
   });
  }
  // System-loader bridge for the Fabric client. Accept only registered preset IDs.
- public static synchronized String createCouchGame(String id,boolean keep)throws Exception{
+ public static synchronized boolean saveMinigames(){return current.library.keepMatches();}
+ public static synchronized void saveMinigames(boolean keep)throws Exception{current.library.keepMatches(keep);}
+ public static synchronized String createCouchGame(String id)throws Exception{
   var instance=current.detail;
   if(instance==null||!instance.couch)throw new IllegalStateException("Couch instance required");
-  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id,keep);
+  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id,saveMinigames());
  }
  static void prepareCouch()throws java.io.IOException{
   if(!current.detail.couch)return;
@@ -616,7 +618,18 @@ public final class ProsperoLauncher {
  private volatile int sizeEpoch;
  private enum WorldPane { SAVES, GAMES, BROWSE, INSTALLED }
  private WorldPane worldPane=WorldPane.SAVES;
- private boolean keepGame=true;
+ private final Map<String,String> gameIcons=new HashMap<>();
+ private static String gameIcon(String resource){
+  try(var stream=ProsperoLauncher.class.getResourceAsStream(resource)){
+   if(stream==null)return "";
+   try(var zip=new java.util.zip.ZipInputStream(stream)){
+    for(var e=zip.getNextEntry();e!=null;e=zip.getNextEntry()){
+     if("pack.png".equals(e.getName()))return ProsperoContentImages.decode(zip.readNBytes(1048577));
+    }
+   }
+  }catch(Exception ignored){}
+  return "";
+ }
  private int packCursor,packPage,packTotal,mapChoice;
  private boolean packConfirm;
  private String packQuery="";
@@ -633,7 +646,7 @@ public final class ProsperoLauncher {
   packCursor=Math.clamp(index,0,Math.max(0,panelCount()-1));row=packCursor%7;
  }
  private void openGames(){
-  sizeEpoch++;worldPane=WorldPane.GAMES;mapChoice=0;keepGame=true;
+  sizeEpoch++;worldPane=WorldPane.GAMES;mapChoice=0;
   games=ProsperoPacks.GAMES.stream().filter(g->g.version().equals(detail.version)).toList();
   selectPanel(0);message=games.isEmpty()?"Choose a Minecraft 26.3 instance to play minigames.":"";
  }
@@ -667,7 +680,7 @@ public final class ProsperoLauncher {
   var pane=worldPane;
   int index=packCursor;
   boolean creating=pane==WorldPane.GAMES;
-  boolean keep=keepGame;
+  boolean keep=!detail.couch||library.keepMatches();
   var target=creating?(mapChoice==0?null:worlds.get(mapChoice-1)):worlds.get(worldSelected);
   packConfirm=false;worldCancel=false;sizeEpoch++;
   message=creating?"Preparing a new minigame world...":"Checking pack and backing up "+target.name()+"...";
@@ -705,7 +718,7 @@ public final class ProsperoLauncher {
    }
   });
  }
- private void panelInput(int b){
+ private void panelInput(int b)throws Exception{
   if((b&0x2000)!=0){
    if(packConfirm){packConfirm=false;message="";return;}
    worldPane=WorldPane.SAVES;row=worlds.isEmpty()?26:worldSelected-worldFirst;message="";return;
@@ -720,7 +733,7 @@ public final class ProsperoLauncher {
   if(step!=0){selectPanel(packCursor+step);return;}
   int delta=(b&(0x80|0x400))!=0?-1:(b&(0x20|0x800))!=0?1:0;
   if(worldPane==WorldPane.GAMES){
-   if((b&0x8000)!=0)keepGame=!keepGame;
+   if((b&0x8000)!=0&&detail.couch)library.keepMatches(!library.keepMatches());
    mapChoice=Math.floorMod(mapChoice+delta,worlds.size()+1);
    return;
   }
@@ -738,19 +751,22 @@ public final class ProsperoLauncher {
   f[82]=worldPane.name();f[83]=creating?"Minigames":installed?"Installed data packs":"Modrinth data packs";
   f[85]=creating?detail.name:worlds.get(worldSelected).name();
   f[86]=creating?(mapChoice==0?"New random world":"Copy of "+worlds.get(mapChoice-1).name()):"Minecraft "+detail.version;
+  boolean keepGame=!detail.couch||library.keepMatches();
   f[87]=creating?(keepGame?"Keep this world after the match.":"Delete the new copy after the match. Originals are kept."):installed?"Only this save is affected.":"Only matching data packs are listed.";
   f[88]=creating?"Create world":installed?"Toggle pack":"Install pack";
   f[89]=creating?"P1 holds D-pad Right to start.":"Automatic backup before changes.";
   f[90]=packConfirm?"CONFIRM":"";
-  f[91]=creating?(keepGame?"Save world: ON":"Save world: OFF"):installed?"Browse Modrinth":"Installed";
+  f[91]=creating?(!detail.couch?"":keepGame?"Save all minigames: ON":"Save all minigames: OFF"):installed?"Browse Modrinth":"Installed";
   f[92]=creating?"Copy a clean map or generate terrain.":installed?"Changes apply on next load":(packQuery.isEmpty()?"Popular":packQuery)+"   /   Page "+(packPage+1)+" of "+Math.max(1,(packTotal+ProsperoPacks.PAGE-1)/ProsperoPacks.PAGE);
-  f[7]=busy?"CIRCLE  Cancel":packConfirm?"X  Confirm     CIRCLE  Cancel":creating?"UP / DOWN  Game    LEFT / RIGHT  Map    SQUARE  Save    X  Create    CIRCLE  Back":"X  Select     TRIANGLE  Search     SQUARE  "+f[91]+"     L1 / R1  Pages     CIRCLE  Back";
+  f[7]=busy?"CIRCLE  Cancel":packConfirm?"X  Confirm     CIRCLE  Cancel":creating?"UP / DOWN  Game    LEFT / RIGHT  Map    X  Create    CIRCLE  Back":"X  Select     TRIANGLE  Search     SQUARE  "+f[91]+"     L1 / R1  Pages     CIRCLE  Back";
   int first=packCursor/7*7;
   f[84]=""+(packCursor-first);f[93]=""+Math.min(7,panelCount()-first);
   for(int i=first;i<Math.min(first+7,panelCount());i++){
    int pos=32+i-first;
    if(creating){
     var preset=games.get(i);f[pos]=preset.title();
+    int slot=i-first;
+    f[slot<6?96+slot:125]=gameIcons.computeIfAbsent(preset.resource(),ProsperoLauncher::gameIcon);
     f[pos+10]=preset.id().equals("lava")?"Gather resources and outrun rising lava.":"Survive together until one player becomes infected.";
     if(i==packCursor&&mapChoice==0&&preset.map()!=null)f[86]="Download included map";
    }else if(installed){

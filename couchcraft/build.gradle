@@ -41,6 +41,10 @@ dependencies {
 }
 
 processResources {
+    from('../minigames') {
+        include '*/pack.png'
+        into 'assets/couchcraft/textures/minigames'
+    }
 	def version = project.version
 	inputs.property "version", version
 

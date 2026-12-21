@@ -164,7 +164,7 @@ async function renderGames(files,base,generation){
   let map=document.createElement('select');map.setAttribute('aria-label','Starting map');
   map.add(new Option(g.map?'Download included map':'New random world',''));
   for(let w of files)map.add(new Option('Copy of '+w.name,w.id));
-  const message=element('p',g.instructions,'subtle');
+  const message=element('p',g.instructions+(g.temporary?' Save is off. This world will be deleted after the match.':''),'subtle');
   let create=actionButton('Create world',async()=>{
    if(working||refreshing||!panel.isConnected)return;
    working=true;map.disabled=true;create.disabled=true;message.textContent='Preparing a separate save…';
