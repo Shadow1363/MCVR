@@ -79,62 +79,139 @@ final class ProsperoTile {
   var param=JsonParser.parseString(Files.readString(app.resolve("sce_sys/param.json"))).getAsJsonObject();
   param.addProperty("titleId",title);
   param.addProperty("conceptId",title.substring(4));
-  // A launch tile has its own storage and presentation metadata, independent of the JVM app.
-  param.addProperty("contentId","UP9000-"+title+"_00-PS5FORWARDER0000");
-  param.addProperty("contentVersion","01.000.000");
-  for(String key:List.of("attribute","attribute2","attribute3"))param.addProperty(key,0);
-  param.addProperty("downloadDataSize",256);
+
+  param.addProperty("contentId","IV9999-"+title+"_00-MCVRINSTANCE0001");
   param.getAsJsonObject("localizedParameters").getAsJsonObject("en-US").addProperty("titleName",i.name);
   data.put("sce_sys/param.json",JSON.toJson(param).getBytes(UTF_8));
   data.put("sce_sys/icon0.png",Files.readAllBytes(app.resolve("assets/java25/home-icons/"+i.icon+".png")));
-  data.put("forwarder.json",JSON.toJson(Map.of("target","PPSA73642","args",List.of("--mcvr-instance",i.id))).getBytes(UTF_8));
-  for(String name:List.of("attribution.json","UPSTREAM-LICENSE","UPSTREAM-COPYING.md"))
-   data.put("licenses/"+name,Files.readAllBytes(app.resolve("assets/java25/launcher-icons/"+name)));
   data.put("mcvr-instance",i.id.getBytes(UTF_8));
-  data.put("eboot.bin",Files.readAllBytes(app.resolve("assets/mcvr-home/eboot.bin")));
-  data.put("sce_module/libc.prx",Files.readAllBytes(app.resolve("sce_module/libc.prx")));
-  for(String name:List.of("LICENSE","main.c","build.sh","README.md"))
-   data.put("licenses/MCVR/"+name,Files.readAllBytes(app.resolve("assets/mcvr-home/"+name)));
   return data;
  }
- static byte[] archive(String title,Map<String,byte[]> data)throws IOException{
-  var buffer=new ByteArrayOutputStream();
-  try(var zip=new ZipOutputStream(buffer)){
+ static final Path SHARED=Path.of("/data/MCVR/library"),LEGACY=Path.of("/download0/MCVR");
+ static final Path COPY=Path.of("/download0/.mcvr-share-library");
+ static String standalone(Path app)throws IOException{
+  if(!Files.exists(app.resolve("mcvr-instance"),LinkOption.NOFOLLOW_LINKS))return null;
+  if(!Files.isRegularFile(app.resolve("mcvr-instance"),LinkOption.NOFOLLOW_LINKS)||Files.size(app.resolve("mcvr-instance"))!=36)
+   throw new IOException("Invalid standalone instance");
+  String id=Files.readString(app.resolve("mcvr-instance"));
+  file(app,id);
+  return id;
+ }
+ static Map<String,String> runtime(Path app)throws IOException{
+  var list=new LinkedHashMap<String,String>();
+  for(var e:JsonParser.parseString(Files.readString(app.resolve("assets/mcvr-home/runtime.json"))).getAsJsonObject().entrySet()){
+   String name=e.getKey();
+   if(name.isBlank()||name.contains("..")||name.contains("\\")||Path.of(name).isAbsolute()||
+      !Set.of("assets","licenses","sce_sys","sce_module","eboot.bin").contains(Path.of(name).getName(0).toString()))
+    throw new IOException("Invalid runtime path");
+   list.put(name,e.getValue().getAsString());
+  }
+  if(!list.keySet().containsAll(List.of("eboot.bin","sce_module/libc.prx","assets/java25/lib/modules")))throw new IOException("Incomplete runtime");
+  return list;
+ }
+ static void stream(Path source,OutputStream out,String hash)throws IOException{
+  try(var in=Files.newInputStream(source,LinkOption.NOFOLLOW_LINKS)){
+   var md=java.security.MessageDigest.getInstance("SHA-256");
+   byte[] buf=new byte[65536];
+   for(int n;(n=in.read(buf))!=-1;){
+    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+    md.update(buf,0,n);out.write(buf,0,n);
+   }
+   if(!HexFormat.of().formatHex(md.digest()).equals(hash))throw new IOException("Runtime verification failed");
+  }catch(java.security.NoSuchAlgorithmException ex){throw new IOException(ex);}
+ }
+ static Path source(Path app,String name){
+  return app.resolve(name.equals("eboot.bin")?"assets/mcvr-home/eboot.bin":name);
+ }
+ static void archive(Path app,String title,Map<String,byte[]> data,OutputStream out)throws IOException{
+  try(var zip=new ZipOutputStream(out)){
+   zip.setLevel(1);
+   for(var item:runtime(app).entrySet()){
+    zip.putNextEntry(new ZipEntry(title+"/"+item.getKey()));
+    stream(source(app,item.getKey()),zip,item.getValue());zip.closeEntry();
+   }
    for(var item:data.entrySet()){
     zip.putNextEntry(new ZipEntry(title+"/"+item.getKey()));
     zip.write(item.getValue());zip.closeEntry();
    }
   }
-  return buffer.toByteArray();
  }
- static boolean install(Path home,Plan p,Map<String,byte[]> data)throws IOException{
+ static void mode(Path path,boolean executable)throws IOException{
+  Files.setPosixFilePermissions(path,java.nio.file.attribute.PosixFilePermissions.fromString(executable?"rwxr-xr-x":"rw-r--r--"));
+ }
+ static boolean install(Path app,Path home,Plan p,Map<String,byte[]> data)throws IOException{
   if(!Files.isDirectory(home,LinkOption.NOFOLLOW_LINKS))throw new IOException("Home directory unavailable");
-  if(!data.containsKey("eboot.bin")||!data.containsKey("sce_module/libc.prx"))throw new IOException("Incomplete tile");
   ProsperoStorageRoot.noLinks(home);
   Path target=home.resolve(p.title);
   if(Files.exists(target,LinkOption.NOFOLLOW_LINKS))return false;
+  var entries=runtime(app);
   Path stage=Files.createTempDirectory(home,".mcvr-");
   try{
+   for(var item:entries.entrySet()){
+    String name=item.getKey();Path f=stage.resolve(name);
+    Files.createDirectories(f.getParent());
+    try(var out=new BufferedOutputStream(Files.newOutputStream(f,StandardOpenOption.CREATE_NEW))){
+     stream(source(app,name),out,item.getValue());
+    }
+    mode(f,name.equals("eboot.bin")||name.endsWith(".prx")||name.endsWith(".so"));
+    stream(f,OutputStream.nullOutputStream(),item.getValue());
+   }
    for(var item:data.entrySet()){
     Path f=stage.resolve(item.getKey());
     Files.createDirectories(f.getParent());
-    Files.write(f,item.getValue(),StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE);
-    boolean executable=item.getKey().equals("eboot.bin")||item.getKey().endsWith(".prx");
-    Files.setPosixFilePermissions(f,java.nio.file.attribute.PosixFilePermissions.fromString(executable?"rwxr-xr-x":"rw-r--r--"));
-    if(!Arrays.equals(Files.readAllBytes(f),item.getValue()))throw new IOException("Tile write verification failed");
-    Files.setPosixFilePermissions(f.getParent(),java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
+    Files.write(f,item.getValue(),StandardOpenOption.CREATE_NEW);
+    mode(f,false);
+    if(!Arrays.equals(Files.readAllBytes(f),item.getValue()))throw new IOException("Tile verification failed");
    }
-   Files.setPosixFilePermissions(stage,java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
+   try(var paths=Files.walk(stage)){for(var d:paths.filter(Files::isDirectory).toList())mode(d,true);}
+   if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
    Files.move(stage,target);
-   for(var item:data.entrySet()){
-    if(!Arrays.equals(Files.readAllBytes(target.resolve(item.getKey())),item.getValue()))
-     throw new IOException("Tile directory verification failed");
-   }
    return true;
   }finally{
    if(Files.exists(stage,LinkOption.NOFOLLOW_LINKS))try(var paths=Files.walk(stage)){
     for(Path f:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(f);
    }
   }
+ }
+ static boolean owned(Path folder,String id){
+  String title=folder.getFileName().toString();
+  if(!title.matches("PPSA9[0-9]{4}")||title.equals("PPSA99874"))return false;
+  try{
+   Path param=folder.resolve("sce_sys/param.json");
+   ProsperoStorageRoot.noLinks(param);
+   if(!id.equals(standalone(folder))||Files.size(param)>65536)return false;
+   var meta=JsonParser.parseString(Files.readString(param)).getAsJsonObject();
+   String content=meta.get("contentId").getAsString();
+   return title.equals(meta.get("titleId").getAsString())&&(content.equals("IV9999-"+title+"_00-MCVRINSTANCE0001")||
+     content.equals("UP9000-"+title+"_00-PS5FORWARDER0000")&&Files.isRegularFile(folder.resolve("forwarder.json"),LinkOption.NOFOLLOW_LINKS));
+  }catch(Exception ignored){return false;}
+ }
+ static List<String> tiles(Path home,String id)throws IOException{
+  ProsperoStorageRoot.noLinks(home);
+  List<String> result=new ArrayList<>();
+  try(var dirs=Files.newDirectoryStream(home,"PPSA9*")){
+   for(Path dir:dirs)if(owned(dir,id))result.add(dir.getFileName().toString());
+  }
+  return result.stream().sorted().toList();
+ }
+ static void remove(Path app,Path home,String id,String title)throws IOException{
+  ProsperoStorageRoot.noLinks(home);
+  Path folder=home.resolve(title);
+  if(!title.matches("PPSA9[0-9]{4}")||!owned(folder,id))throw new IOException("Unrecognized shortcut");
+  Set<String> allowed=new HashSet<>(List.of("mcvr-instance","sce_sys/param.json","sce_sys/icon0.png"));
+  if(Files.exists(folder.resolve("forwarder.json"),LinkOption.NOFOLLOW_LINKS)){
+   allowed.addAll(List.of("forwarder.json","eboot.bin","sce_module/libc.prx","licenses/attribution.json","licenses/UPSTREAM-LICENSE","licenses/UPSTREAM-COPYING.md","licenses/MCVR/LICENSE","licenses/MCVR/main.c","licenses/MCVR/build.sh","licenses/MCVR/README.md"));
+  }else allowed.addAll(runtime(app).keySet());
+  Set<String> dirs=new HashSet<>();
+  for(String name:allowed)for(Path d=Path.of(name).getParent();d!=null;d=d.getParent())dirs.add(d.toString());
+  List<Path> paths;
+  try(var walk=Files.walk(folder)){paths=walk.sorted(Comparator.reverseOrder()).toList();}
+  for(Path f:paths){
+   if(f.equals(folder))continue;
+   String name=folder.relativize(f).toString();
+   if(Files.isDirectory(f,LinkOption.NOFOLLOW_LINKS)?!dirs.contains(name):
+      !Files.isRegularFile(f,LinkOption.NOFOLLOW_LINKS)||!allowed.contains(name))throw new IOException("Unexpected shortcut files");
+  }
+  for(Path f:paths)Files.delete(f);
  }
 }

@@ -70,7 +70,9 @@ public final class ProsperoLauncher {
   if(caller.getName().equals("dev.couchcraft.net.OnlineGuest")&&current!=null)current.disarmGuest();
  }
 
- private static final int HOME_TILE=22;
+ private static final int HOME_TILE=22,TILE_LIST=23,TILE_DELETE=24,TILE_COPY=25;
+ private List<String> tileIds=List.of();
+ private String deleteTitle="";
  private ProsperoTile.Plan tilePlan;
  private volatile String tileStage="";
  private String tileError="",tileNotice="";
@@ -142,6 +144,13 @@ public final class ProsperoLauncher {
    Files.deleteIfExists(ProsperoTile.file(library.root,detail.id));
    tileNotice="Direct launch disabled. Remove the tile separately on PS5.";return;
   }
+  if(action==6){
+   try{tileIds=ProsperoTile.tiles(ProsperoTile.HOME,detail.id);}
+   catch(java.io.IOException bad){tileNotice="Cannot read the homebrew folder.";return;}
+   if(tileIds.isEmpty()){tileNotice="No matching shortcut folders found.";return;}
+   dropdown(TILE_LIST,0);return;
+  }
+  if(library.root.equals(ProsperoTile.LEGACY)){dropdown(TILE_COPY,0);return;}
   pruneSeats();
   if(!detail.ready){tileNotice="Play this instance once before saving a shortcut.";return;}
   if(tileHost().isEmpty()){tileNotice="Choose a profile or sign in under Accounts first.";return;}
@@ -149,25 +158,26 @@ public final class ProsperoLauncher {
   onlineSeats.forEach((seat,entry)->guests.put(seat,entry.profile));
   boolean fresh=action==5;
   var plan=ProsperoTile.save(library,detail,tileHost(),guests,fresh);
-  String stage="assemble";
-  try{
-   var files=ProsperoTile.files(ProsperoTile.APP,detail,plan);
-   stage="install";
-   if(ProsperoTile.install(ProsperoTile.HOME,plan,files)){
-    tileNotice="Verified "+plan.title()+". Close MCVR to register it. Check for a tile startup notification.";
-    System.err.println("MCVR_HOME result=VERIFIED title="+plan.title()+" fresh="+fresh+" files="+files.size());
-    feedback("success");
-   }else{
-    tileNotice=plan.title()+" folder exists. Press Triangle and choose Recreate shortcut for a new ID.";
-    System.err.println("MCVR_HOME result=EXISTS title="+plan.title());
-    feedback("error");
-   }
-  }catch(java.io.IOException|UnsupportedOperationException denied){
-   String reason=denied instanceof java.io.IOException io?ProsperoStorage.code(io):"UNSUPPORTED";
-   tileNotice="Settings only. "+plan.title()+" "+stage+" failed ("+reason+"). Use Browser / export.";
-   System.err.println("MCVR_HOME result=EXPORT_REQUIRED title="+plan.title()+" stage="+stage+" reason="+reason+" type="+denied.getClass().getSimpleName());
-   feedback("error");
+  if(!library.root.equals(ProsperoTile.SHARED)){
+   tileNotice="Saved settings. Shared storage required for standalone play.";return;
   }
+  if(!Files.isRegularFile(ProsperoTile.APP.resolve("assets/mcvr-home/runtime.json"))){
+   tileNotice="Create standalone apps from the main MCVR installation.";return;
+  }
+  var instance=detail;
+  message="Creating standalone app and verifying files…";
+  runTask("STANDALONE",attempt->{
+   String result;
+   try{
+    var files=ProsperoTile.files(ProsperoTile.APP,instance,plan);
+    boolean created=ProsperoTile.install(ProsperoTile.APP,ProsperoTile.HOME,plan,files);
+    result=created?"Verified "+plan.title()+". Close MCVR, then open the new app.":plan.title()+" already exists. Recreate for a new ID.";
+   }catch(java.io.IOException|UnsupportedOperationException denied){
+    result="Install failed for "+plan.title()+". Check free space or use Browser / export.";
+    System.err.println("MCVR_HOME install failed "+denied.getClass().getSimpleName());
+   }
+   synchronized(this){if(!cancelled(attempt)){message="";tileNotice=result;cached=null;}}
+  });
  }
 
  private void guestAccounts()throws Exception{
@@ -382,7 +392,14 @@ public final class ProsperoLauncher {
   fabric=new ProsperoFabric(cacheRoot);
   installer=source==null?new ProsperoInstall(cacheRoot):new ProsperoInstall(cacheRoot,source);if(library.settings().showIntro&&!Boolean.getBoolean("ps5.launcher.resume")){page=7;row=1;}if(ProsperoChannel.tempGameTest()&&!localProfileSelected()&&accounts.exists())restoreAccount();}
  static String[] run(Menu menu,ProsperoStorageRoot.Progress progress)throws Exception {
+  String standalone=ProsperoTile.standalone(ProsperoTile.APP);
   var storage=ProsperoStorageRoot.current(progress);
+  if(standalone==null&&storage.root().equals(ProsperoTile.LEGACY)&&ProsperoStorageRoot.marker(ProsperoTile.COPY,"share-v1")){
+   Files.delete(ProsperoTile.COPY);
+   ProsperoStorageRoot.noLinks(ProsperoTile.SHARED.getParent());
+   Files.createDirectories(ProsperoTile.SHARED.getParent());
+   storage=ProsperoStorageRoot.select(ProsperoTile.LEGACY,ProsperoTile.SHARED,ProsperoStorageRoot::probe,null,progress);
+  }
   progress.update("Loading instances and settings",0,0);
   var auth=new ProsperoAuth();
   current=new ProsperoLauncher(auth,storage);
@@ -396,7 +413,10 @@ public final class ProsperoLauncher {
   if(serving==null&&!Boolean.getBoolean("ps5.launcher.resume")){
    String request=ProsperoTile.consumeRequest(ProsperoTile.HOME,current.library,System.currentTimeMillis());
    synchronized(current){
-    if(shortcut!=null)current.startTile(shortcut);
+    if(standalone!=null){
+     if(storage.root().equals(ProsperoTile.SHARED))current.startTile(standalone);
+     else current.tileFailed("shared library unavailable");
+    }else if(shortcut!=null)current.startTile(shortcut);
     else if(request!=null){
      current.startTile(request);
      current.tileConfirm=current.tilePlan!=null;
@@ -1388,7 +1408,10 @@ public final class ProsperoLauncher {
  private List<String> choices(){return switch(dropdownKind){
   case MOD_REQUIREMENTS->requirements;
   case WORLD_RESTORE->worlds.get(worldSelected).backups().stream().map(p->ProsperoWorlds.stamp(p)+"    "+worlds.get(worldSelected).name()).toList();
-  case HOME_TILE->List.of("Back","Save shortcut with "+onlineSeats.size()+" online guest(s)","Test saved launch","Browser / export","Disable direct launch","Recreate shortcut with a new title ID");
+  case HOME_TILE->List.of("Back","Save standalone app with "+onlineSeats.size()+" online guest(s)","Test saved launch","Browser / export","Disable direct launch","Recreate standalone app with a new title ID","Delete shortcut…");
+  case TILE_LIST->java.util.stream.Stream.concat(java.util.stream.Stream.of("Back"),tileIds.stream()).toList();
+  case TILE_DELETE->List.of("Cancel","Delete "+deleteTitle+" only (keep worlds)");
+  case TILE_COPY->List.of("Cancel","Copy library and accounts to shared storage on restart","Original stays as backup. Requires space for a full copy.");
   case SHARING->shareOptions();
   case MOD_DETAILS->modLabels;
   case MOD_VERSION_PICKER->releaseLabels;
@@ -1433,6 +1456,21 @@ public final class ProsperoLauncher {
    Path backup=worlds.get(worldSelected).backups().get(row);
    page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;
    worldTask(ProsperoWorlds.Action.RESTORE,backup);return;
+  }
+  if(dropdownKind==TILE_LIST||dropdownKind==TILE_DELETE||dropdownKind==TILE_COPY){
+   int selected=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;
+   if(selected==0)return;
+   if(dropdownKind==TILE_LIST){deleteTitle=tileIds.get(selected-1);dropdown(TILE_DELETE,0);return;}
+   if(dropdownKind==TILE_COPY){
+    if(selected!=1)return;
+    if(!ProsperoStorageRoot.marker(ProsperoTile.COPY,"share-v1"))Files.writeString(ProsperoTile.COPY,"share-v1",StandardOpenOption.CREATE_NEW);
+    tileNotice="Restart MCVR to copy. Then save the standalone app again.";return;
+   }
+   try{
+    ProsperoTile.remove(ProsperoTile.APP,ProsperoTile.HOME,detail.id,deleteTitle);
+    tileNotice="Removed "+deleteTitle+". Close MCVR to refresh Home. Worlds kept.";
+   }catch(java.io.IOException denied){tileNotice="Cannot remove "+deleteTitle+". Check for extra files or a mounted app.";}
+   return;
   }
   if(dropdownKind==HOME_TILE){int selected=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;homeChoice(selected);return;}
   if(dropdownKind==SHARING){int selected=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;chooseSharing(selected);return;}
@@ -2169,7 +2207,7 @@ public final class ProsperoLauncher {
   f[0]="Instances";f[1]=serverTabVisible()?"ON":"OFF";f[2]=message;f[3]=code;f[4]=uri;f[5]=localProfileSelected()?"Offline profile":session==null?"Not signed in":session.name;f[6]=detail!=null&&!launchable(detail.version,detail.loader)?"COMING SOON":ProsperoChannel.tempGameTest()&&!localProfileSelected()&&(session==null||!session.valid(System.currentTimeMillis()))?"PLAY - Sign in":detail!=null&&detail.ready?(ProsperoChannel.tempGameTest()?"PLAY":"PLAY DEMO"):"DOWNLOAD & PLAY";if(detail!=null&&ProsperoVersions.release121(detail.version)&&developmentTest(detail.version,detail.loader)&&f[6].equals("PLAY"))f[6]=experimental(detail.version,detail.loader)?"EXPERIMENTAL - PLAY":"DEV TEST - PLAY";f[7]=page==0?"L1 / R1 Tabs     L2 / R2 Pages     D-PAD Navigate     X Select":page==10&&(dropdownKind==1||dropdownKind==2)?"D-PAD Choose icon     X Use icon     CIRCLE Cancel":page==10&&dropdownKind==8?"D-PAD / Hover Preview     X Save     CIRCLE Cancel":page==10||page==13?"D-PAD Scroll     X Confirm     CIRCLE Back":page==8?"L2 / R2 Pages     LEFT / RIGHT Pages     CIRCLE Back":page==11||page==7?"LEFT / RIGHT Choose     X Confirm":page==9||page==14?(row==1?"Hold X  Confirm     CIRCLE  Cancel":"X  Select     CIRCLE  Cancel"):busy?"CIRCLE Cancel":"L1 / R1 Pages     X Select     CIRCLE Back     OPTIONS Controls";f[8]=busy?task:localProfileSelected()?"OFFLINE PROFILE":session==null?"MICROSOFT ACCOUNT":"CONNECTED";f[9]=""+selected;f[10]=launch?"LAUNCH":"WAIT";f[11]=""+page;f[12]=""+tab;f[13]=""+library.instances().size();f[14]=""+(selected/8*8);f[15]=""+(top?-1:row);f[16]=detail==null?"":detail.name;f[17]=detail==null?"":detail.version+" / "+detail.loaderLabel();f[18]=""+(detail==null?1:detail.icon);f[19]=detail==null?"":detail.ready?"READY":"NOT DOWNLOADED";f[20]=""+(total==0?0:Math.min(1000,completed*1000/total));f[21]=busy&&"REFRESH".equals(task)?completed+" / "+total+" checks":total>1?String.format(java.util.Locale.ROOT,"%.0f / %.0f MB",completed/1048576.0,total/1048576.0)+transferRate():"";f[22]=draftName;f[23]=versions.isEmpty()?"Select to refresh versions":versions.get(versionChoice).id();f[24]=""+draftIcon;f[25]=ProsperoLibrary.resolutionLabel(library.settings().resolution);f[26]=""+library.settings().workers;f[27]=library.settings().snapshots?"ON":"OFF";f[28]=top?"TOP":"CONTENT";f[29]=keyboard;f[30]=library.settings().reducedMotion?"ON":"OFF";f[31]=""+key;
   var all=library.instances();int start=selected/8*8;
   f[13]=""+(all.size()+1);for(int i=0;i<8&&start+i<=all.size();i++){int at=32+i*4;if(start+i==all.size()){f[at]="";f[at+2]="-1";f[at+3]="ADD";}else{var instance=all.get(start+i);f[at]=instance.name;f[at+1]=instance.version+("fabric".equals(instance.loader)?" / "+instance.loaderLabel():"");f[at+2]=""+instance.icon;f[at+3]=!launchable(instance.version,instance.loader)?"COMING SOON":experimental(instance.version,instance.loader)?"EXPERIMENTAL":ProsperoVersions.release121(instance.version)&&developmentTest(instance.version,instance.loader)?"DEV TEST":"";}}
-  if(page==10){if(dropdownKind==MOD_REQUIREMENTS)f[7]="D-PAD  Read     CIRCLE  Back to mods";if(dropdownKind==MOD_DETAILS)f[7]="X  Select action     CIRCLE  Back";if(dropdownKind==MOD_VERSION_PICKER)f[7]="X  Queue selection     L2 / R2  Jump     CIRCLE  Cancel";List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case MOD_REQUIREMENTS->requirementsTitle;case WORLD_RESTORE->"Restore a new copy";case HOME_TILE->"PS5 Home / "+detail.name;case SHARING->"playit.gg / Public LAN";case MOD_DETAILS->modHeading;case MOD_VERSION_PICKER->versionTitle+" / Fabric "+detail.version;case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case LOSSLESS_PICKER->"Offscreen test - trusted DLL only";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
+  if(page==10){if(dropdownKind==MOD_REQUIREMENTS)f[7]="D-PAD  Read     CIRCLE  Back to mods";if(dropdownKind==MOD_DETAILS)f[7]="X  Select action     CIRCLE  Back";if(dropdownKind==MOD_VERSION_PICKER)f[7]="X  Queue selection     L2 / R2  Jump     CIRCLE  Cancel";List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case MOD_REQUIREMENTS->requirementsTitle;case WORLD_RESTORE->"Restore a new copy";case HOME_TILE->"PS5 Home / "+detail.name;case TILE_LIST->"Delete shortcut / "+detail.name;case TILE_DELETE->"Delete shortcut?";case TILE_COPY->"Standalone apps need shared storage";case SHARING->"playit.gg / Public LAN";case MOD_DETAILS->modHeading;case MOD_VERSION_PICKER->versionTitle+" / Fabric "+detail.version;case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case LOSSLESS_PICKER->"Offscreen test - trusted DLL only";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
   if(page==14&&pendingUninstall!=null){f[82]="Uninstall this file?";f[85]=pendingUninstall.filename();f[96]=contentIcons.getOrDefault(pendingUninstall.project(),"");f[70]="Only this file is removed. Worlds and settings are kept. Mods that depend on it may stop working.";}
   if(page==13){f[109]=java.util.stream.IntStream.range(0,23).mapToObj(i->i==0?"Restore default controller bindings":ProsperoInput.ACTIONS[i+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[i+7])).max(Comparator.comparingInt(String::length)).orElse("");f[82]="Controller keybinds";int first=visibleListFirst(23);f[107]=first>0?(first-1==0?"Restore default controller bindings":ProsperoInput.ACTIONS[first+6]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+6])):"";f[108]=first+7<23?ProsperoInput.ACTIONS[first+14]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+14]):"";f[83]="23";f[84]=""+first;for(int n=0;n<7&&first+n<23;n++){int index=first+n;f[85+n]=index==0?"Restore default controller bindings":ProsperoInput.ACTIONS[index+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[index+7]);}f[70]="USB keyboard/mouse use Minecraft Controls. Controller menu controls stay available.";}
   if(page==19&&worldPane!=WorldPane.SAVES)panelState(f);

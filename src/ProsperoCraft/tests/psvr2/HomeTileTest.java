@@ -74,35 +74,52 @@ public class HomeTileTest {
    choose(app,4);assert !Files.exists(ProsperoTile.file(root,i.id));
    System.out.println("PASS home shortcut saves, checked guest refresh, changed host, failed ownership, failed files and revoke");
    if(args.length>0){
-    var files=ProsperoTile.files(Path.of(args[0]),i,plan);
-    assert files.get("eboot.bin").length>0&&files.get("sce_module/libc.prx").length>0;
-    assert new String(files.get("mcvr-instance")).equals(i.id);
+    var source=Path.of(args[0]);
+    var files=ProsperoTile.files(source,i,plan);
     var param=JsonParser.parseString(new String(files.get("sce_sys/param.json"))).getAsJsonObject();
-    assert param.get("downloadDataSize").getAsInt()==256;
-    assert param.get("contentId").getAsString().equals("UP9000-"+plan.title()+"_00-PS5FORWARDER0000");
-    for(String key:List.of("attribute","attribute2","attribute3"))assert param.get(key).getAsInt()==0;
+    var original=JsonParser.parseString(Files.readString(source.resolve("sce_sys/param.json"))).getAsJsonObject();
+    for(String key:List.of("attribute","attribute2","attribute3","downloadDataSize"))assert param.get(key).equals(original.get(key));
     assert param.get("titleId").getAsString().equals(plan.title());
     assert param.getAsJsonObject("localizedParameters").getAsJsonObject("en-US").get("titleName").getAsString().equals(i.name);
-    var zip=ProsperoTile.archive(plan.title(),files);
-    try(var in=new ZipInputStream(new ByteArrayInputStream(zip))){
-     for(ZipEntry e;(e=in.getNextEntry())!=null;){
-      assert e.getName().startsWith(plan.title()+"/");
-      String text=new String(in.readAllBytes());
-      assert !text.contains("fixture-refresh")&&!text.contains(guest.toString())&&!text.contains(plan.host());
-      if(e.getName().endsWith("forwarder.json"))assert text.contains("PPSA73642")&&text.contains(i.id);
-     }
+    for(var value:files.values()){
+     String text=new String(value);
+     assert !text.contains("fixture-refresh")&&!text.contains(guest.toString())&&!text.contains(plan.host());
     }
     var home=Files.createDirectory(root.resolve("home"));
-
-    assert ProsperoTile.install(home,plan,files);
+    assert ProsperoTile.install(source,home,plan,files);
     var target=home.resolve(plan.title());
-    for(var item:files.entrySet())assert Arrays.equals(Files.readAllBytes(target.resolve(item.getKey())),item.getValue());
+    assert Files.mismatch(target.resolve("eboot.bin"),source.resolve("eboot.bin"))==-1;
     assert Files.isExecutable(target.resolve("sce_module/libc.prx"));
-    assert !ProsperoTile.install(home,plan,files);
-    var other=ProsperoTile.files(Path.of(args[0]),i,next);
-    assert ProsperoTile.install(home,next,other);
-    assert Files.exists(target.resolve("eboot.bin"));
-    System.out.println("PASS tile title, launch args, account isolation, executable and collision protection");
+    assert Files.exists(target.resolve("assets/java25/lib/modules"));
+    assert !Files.exists(target.resolve("forwarder.json"));
+    assert ProsperoTile.standalone(target).equals(i.id)&&ProsperoTile.standalone(source)==null;
+    assert !ProsperoTile.install(source,home,plan,files);
+    assert ProsperoTile.tiles(home,i.id).equals(List.of(plan.title()));
+    var zip=root.resolve("export.zip");
+    ProsperoTile.archive(source,plan.title(),files,Files.newOutputStream(zip));
+    try(var in=new ZipFile(zip.toFile())){
+     assert in.size()==ProsperoTile.runtime(source).size()+3;
+     assert in.getEntry(plan.title()+"/eboot.bin").getSize()==Files.size(target.resolve("eboot.bin"));
+    }
+    Path keep=Files.writeString(target.resolve("world.dat"),"keep");
+    try{ProsperoTile.remove(source,home,i.id,plan.title());throw new AssertionError();}catch(IOException expected){}
+    assert Files.exists(keep)&&Files.exists(target.resolve("eboot.bin"));
+    Files.delete(keep);
+    Files.createSymbolicLink(keep,unrelated);
+    try{ProsperoTile.remove(source,home,i.id,plan.title());throw new AssertionError();}catch(IOException expected){}
+    Files.delete(keep);
+    try{ProsperoTile.remove(source,home,UUID.randomUUID().toString(),plan.title());throw new AssertionError();}catch(IOException expected){}
+    ProsperoTile.remove(source,home,i.id,plan.title());
+    assert !Files.exists(target)&&Files.exists(unrelated);
+    Files.createDirectories(target.resolve("sce_sys"));
+    Files.write(target.resolve("mcvr-instance"),files.get("mcvr-instance"));
+    param.addProperty("contentId","UP9000-"+plan.title()+"_00-PS5FORWARDER0000");
+    Files.writeString(target.resolve("sce_sys/param.json"),param.toString());
+    Files.writeString(target.resolve("forwarder.json"),"{}");
+    assert ProsperoTile.tiles(home,i.id).contains(plan.title());
+    ProsperoTile.remove(source,home,i.id,plan.title());
+    assert !Files.exists(target);
+    System.out.println("PASS full runtime, standalone boot ID, account isolation, ZIP, duplicate, guarded removal, legacy removal");
    }
   }finally{try(var files=Files.walk(root)){for(Path f:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(f);}}
  }

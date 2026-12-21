@@ -137,9 +137,10 @@ final class ProsperoWeb implements AutoCloseable {
    if(kind.equals("home")&&method.equals("GET")&&route[4].equals("tile")){
     ProsperoTile.Plan plan;
     try{plan=ProsperoTile.load(library.root,instance.id);}catch(Exception missing){throw new Refused(409,"On the PS5, select the instance and press Triangle to save a shortcut first.");}
+    require(library.root.equals(ProsperoTile.SHARED)&&Files.isRegularFile(ProsperoTile.APP.resolve("assets/mcvr-home/runtime.json")),409,"Save from the main MCVR app with shared storage first.");
     var files=ProsperoTile.files(ProsperoTile.APP,instance,plan);
-    String suffix="";
-    respondBytes(out,200,"application/zip",ProsperoTile.archive(plan.title(),files),"Content-Disposition: attachment; filename=\""+plan.title()+suffix+".zip\"\r\n");return;
+    out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Disposition: attachment; filename=\""+plan.title()+".zip\"\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+    ProsperoTile.archive(ProsperoTile.APP,plan.title(),files,out);return;
    }
    if(kind.equals("worlds")){worlds(socket,in,out,instance,method,route[4],length,headers);return;}
    require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
