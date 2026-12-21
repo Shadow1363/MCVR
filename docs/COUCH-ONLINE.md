@@ -4,7 +4,7 @@
 
 All players share the TV and Minecraft process. Each online player needs their own eligible Java account, multiplayer permission and a controller assigned to a different PS5 user.
 
-1. In **Fabric Couch Co-op**, create any missing guest profiles by joining a local world. Return to the launcher and sign in as the host.
+1. In **Fabric MCVR**, create any missing guest profiles by joining a local world. Return to the launcher and sign in as the host.
 2. In **Guest Accounts**, link the separate guest accounts. Scroll past the Verify and Unlink rows. Choose **Enable P2 online** and, as needed, **Enable P3 online** and **Enable P4 online**, each with a different name. Reopen Guest Accounts after each selection. The assigned rows change to **Disable**. Disable a seat to reassign it without unlinking the account.
 3. Have P1 join a compatible server. Each enabled player presses **Options** on their own controller. Joins are queued in order of arrival. The player number follows the controller slot. Check the names before moving or sending chat.
 4. With three players, P1 gets the top half and two guests share the bottom. Four players get a 2×2 grid. Guests can leave by holding **Touchpad + Options** for two seconds and rejoin with **Options** while P1 stays connected.
@@ -27,7 +27,7 @@ Choose P1’s controller mic in PS5 Sound settings. For the setup tested with Te
 ## Managing guest accounts
 
 
-1. Open the existing **Fabric Couch Co-op** instance in the launcher. Choose **Guest Accounts** beneath Repair Download. If the list is empty, first join a local world with a guest and return to the launcher.
+1. Open the existing **Fabric MCVR** instance in the launcher. Choose **Guest Accounts** beneath Repair Download. If the list is empty, first join a local world with a guest and return to the launcher.
 2. Choose **Link Microsoft account** next to a saved guest. Use a different Microsoft account with a playable Java Edition profile. Complete the Microsoft device sign-in on your own phone. Keep the code private. Circle cancels.
 3. Verify the guest’s Java name on the success message. Reopen **Guest Accounts** and choose **Verify** to check the saved sign-in. The host account should be unchanged.
 4. Select the guest in a local world. Its Java name appears beside its local name. The local UUID, inventory, offline skin lookup and world ownership remain unchanged.

@@ -1,6 +1,6 @@
 # Data packs and minigames · Test 76
 
-MCVR v0.8.5 · Co-op Minigames for Minecraft Java 26.3.
+MCVR v0.9 · Co-op Minigames for Minecraft Java 26.3.
 
 ### Match settings
 
@@ -10,11 +10,11 @@ New Lava Rises and Infection worlds use immediate respawn. Players who can rejoi
 
 ### First install
 
-New Fabric Couch Co-op and Fabric PSVR2 instances download Sodium, Sodium Extra, ImmediatelyFast, Fabric API, Vitrail, FerriteCore, Mod Menu, Placeholder API and required dependencies from Modrinth. First setup requires a connection. A shader pack remains optional. On an already configured instance, use **Mods → Approved** to select any missing projects. Previously configured instances keep their current mod choices.
+New Fabric MCVR instances download Sodium, Sodium Extra, ImmediatelyFast, Fabric API, Vitrail, FerriteCore, Mod Menu, Placeholder API and required dependencies from Modrinth. First setup requires a connection. A shader pack remains optional. On an already configured instance, use **Mods → Approved** to select any missing projects. Previously configured instances keep their current mod choices.
 
 ### Play from Minecraft
 
-1. Choose **Fabric Couch Co-op** on Minecraft 26.3. On the instance screen, press **Square** to switch between TV and VR + TV before launching. New instances start in TV mode. Existing Hybrid and Couch instances retain their last mode. Each instance keeps its own worlds, mods and profiles across switches. Separate existing instances stay separate. Use TV mode for online guest accounts.
+1. Choose **Fabric MCVR** on Minecraft 26.3. On the instance screen, press **Square** to select TV or VR + TV for minigames. New instances start in TV mode. Existing Hybrid and Couch instances retain their last mode. Each instance keeps its own worlds, mods and profiles across switches. Separate existing instances stay separate. Use TV mode for online guest accounts.
 2. Select **Minigames** beside **Singleplayer** on the Minecraft title screen. Pick **Lava Rises** or **Infection** and select **Create world and play**. Each match gets a new generated save. To resume a previous match choose Singleplayer.
 3. Join with Options. Once everyone is ready, P1 holds D-pad Right. Press Circle during the countdown to cancel. Test the lobby and start shortcut on TV first. Check the headset and TV views separately in VR + TV.
 

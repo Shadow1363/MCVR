@@ -1,13 +1,13 @@
 # MCVR roadmap
 
-**Current release · [v0.8.5](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.5)** includes [Co-op Minigames](DATA-PACKS.md), per-world data packs and TV or VR + TV in a single Couch instance.
+**Current release · [v0.9](https://github.com/Shadow1363/MCVR/releases/tag/v0.9)** brings playit.gg hosting to Fabric 26.3 and combines TV, hybrid and solo VR in one loader.
 
 [Launcher plan and acceptance tests](LAUNCHER-PLAN.md) · [Interactive menu preview](launcher-preview.html) (download and open in a browser)
 
 | Proposed version | Player-facing change | First hardware check |
 | --- | --- | --- |
-| v0.8.6 | Bring the same navigation to shaders, resource packs and settings | Complete the setup from the sofa with DualSense and Sense, then repeat with a mouse. |
-| v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
+| Unscheduled | Bring the same navigation to shaders, resource packs and settings | Complete the setup from the sofa with DualSense and Sense, then repeat with a mouse. |
+| Unscheduled | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
 | v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |
 | Unscheduled | [Quest](QUEST-PLAN.md), remapping and wrist inventory | Keep Quest testing separate. Check both handedness settings and control conflicts. |
 
@@ -21,6 +21,8 @@
 | v0.8 | [Hybrid VR and TV](HYBRID.md) | Shipped with two independent views in a local world. |
 | v0.8.1 | [Hybrid guests and Sodium](HYBRID.md) | Three players tested on PS5. A fourth hybrid player remains experimental. |
 | v0.8.3 | [Multiplayer shaders (beta)](MOD-PRESET.md) | Two-player local rendering tested. Shadow artifacts and pack freezes remain open. |
+| v0.8.5 | [Co-op Minigames](DATA-PACKS.md) | Lava Rises, Infection and per-world data packs. |
+| v0.9 | [playit.gg integration](../README.md#host-a-world-with-playitgg--v09) | Console-wide hosting and unified Fabric MCVR modes. |
 
 ## v0.5 • Shaders
 
@@ -45,9 +47,9 @@ Guests can join in any order with independent Java accounts and reconnect while 
 
 Explore touch sensing independently. Keep the existing Sense guide in sync with any changed bindings.
 
-## v0.9 • Eye tracking and feedback adjustments
+## Future work • Eye tracking and feedback adjustments
 
-Follow the [v0.9 plan](V0.9-PLAN.md) for calibration, wrist HUD experiments, independent motor diagnostics and the conditions for revisiting foveation.
+Follow the [eye tracking plan](V0.9-PLAN.md) for calibration, wrist HUD experiments, independent motor diagnostics and the conditions for revisiting foveation.
 
 ## Compatibility across releases
 

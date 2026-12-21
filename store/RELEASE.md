@@ -1,12 +1,21 @@
-# MCVR v0.8.5 · Co-op Minigames
+# MCVR v0.9 · playit.gg Integration
 
-Install **PPSA73642.zip** (00.008.076). Test 76 users already have this build. Back up important saves before updating.
+Host a Java world or co-op minigame from your PS5 and invite friends using the address shown in Minecraft chat.
 
-- Choose **Fabric Couch Co-op** on Java 26.3. From Minecraft’s title screen, select **Minigames** and pick **Lava Rises** or **Infection**. Join with Options. P1 holds D-pad Right to start and can press Circle during the countdown to cancel.
-- **Save Worlds** applies to all new Couch matches. Leave it on to keep worlds in Singleplayer. With saving off, a finished match returns to Minigames and removes its temporary world. Quitting early keeps it.
-- Use **Instance Settings → Worlds** to browse Modrinth data packs, manage each save and back up changes. Upload custom ZIPs with the paired browser.
-- Press **Square** on a Couch instance to switch between TV and VR + TV. Fresh Couch and PSVR2 installs download the approved mod set. Existing instances keep their mods.
+**Download [PPSA73642.zip](https://github.com/Shadow1363/MCVR/releases/download/v0.9/PPSA73642.zip)** for PS5. Test 79 users already have this build (00.008.079). Back up your worlds before updating.
 
-Split-screen shaders remain experimental. If a pack stalls or repeatedly reloads, turn shaders off before joining.
+## Host a world
 
-[Setup](https://github.com/Shadow1363/MCVR/blob/v0.8.5/README.md) · [Online co-op](https://github.com/Shadow1363/MCVR/blob/v0.8.5/docs/COUCH-ONLINE.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.8.5/CREDITS.md)
+1. Open **Accounts** in MCVR and select **Link playit.gg**. Approve the private link on your phone. If you linked one instance in an earlier test, MCVR carries that link over.
+2. Select **playit.gg → Make Open to LAN public for all Fabric 26.3 worlds**. This is off by default and applies to every current and future Fabric 26.3 instance.
+3. Choose **Open to LAN** in Minecraft. Share the public address from chat with friends. Closing the world stops forwarding.
+
+Anyone with the address can try to join. Choose **Stop public sharing** in Accounts to keep future LAN games local. The playit.gg account can retain the reserved address. The integration forwards Minecraft Java TCP traffic only. Proximity chat UDP is separate.
+
+## Also in v0.9
+
+- **Fabric MCVR** combines TV, VR + TV and PS VR2. Press Square on the instance screen to switch modes while keeping your worlds and mods.
+- Enable, disable or remove Couchcraft and Vivecraft per instance in **Mods → Installed**. Restore either from **Approved**.
+- If the console rejects a requested LAN port, MCVR retries with a system-assigned port and displays the actual port in chat.
+
+[Setup](https://github.com/Shadow1363/MCVR/blob/v0.9/README.md) · [Co-op Minigames](https://github.com/Shadow1363/MCVR/blob/v0.9/docs/DATA-PACKS.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v0.9/CREDITS.md)

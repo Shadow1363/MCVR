@@ -23,7 +23,7 @@ Back up your worlds before applying the full preset to an existing instance. See
 
 ## When it checks
 
-- A new **Fabric PSVR2** instance checks Modrinth when it installs the five preset mods.
+- A new **Fabric MCVR** instance checks Modrinth when it installs the five preset mods.
 - Downloading one of those mods through the launcher checks it together with the enabled, launcher-managed preset mods already present. Removed optional mods stay removed unless selected or required.
 - **Mods → Approved → Apply VR preset → Confirm VR preset** checks and restores the complete set in an existing instance. Confirmation allows the managed Sodium pair to move back if required. Previous managed files go into the instance's content-updates folder.
 - Simply playing, browsing, uploading a JAR manually or downloading a shader pack does not trigger a preset update. Existing settings and worlds remain in place.
