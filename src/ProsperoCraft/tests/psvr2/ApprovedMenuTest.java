@@ -39,11 +39,26 @@ public class ApprovedMenuTest {
    Files.delete(file);
    var lib=new ProsperoLibrary(root);
    var vr=lib.add("Approved","26.3",32,"fabric",true);
+   byte[] sample=java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAA+UlEQVR4nO3RQQ0AIAzAwHlBG/LwiIw9ekkFNLk592mxWT+IBwBAOwAA2gEA0A4AgHYAALQDAKAdAADtAABoBwBAOwAA2gEA0A4AgHYAALQDAKAdAADtAABoBwBAOwAA2gEA0A4AgHYAALQDAKAdAADtAABoBwBAOwAA2gEA0A4AgHYAALQDAKAdAADtAABoBwBAOwAA2gEA0A4AgHYAALQDAKAdAADtAABoBwBAOwAA2gEA0A4AgHYAALQDAKAdAADtAABoBwBAOwAA2gEA0A4AgHYAALQDAKAdAADtAABoBwBAOwAA2gEA0A4AgHYAALQDAKAdAADtPgG+RIQ8woTfAAAAAElFTkSuQmCC");
+   lib.artwork(vr,sample);
+   var reopened=new ProsperoLibrary(root);
+   assert reopened.artwork(reopened.instances().getFirst()).equals("2365ad".repeat(1024));
+   try{lib.artwork(vr,new byte[]{1,2,3});throw new AssertionError();}catch(java.io.IOException expected){}
+   assert java.util.Arrays.equals(lib.artworkBytes(vr),sample);
+   var preview=new ProsperoLauncher(null,root,null);
+   set(preview,"page",0);
+   assert preview.tick(0)[96].length()==6144;
+   set(preview,"page",4);set(preview,"detail",vr);set(preview,"cached",null);
+   assert preview.tick(0)[96].length()==6144;
+   lib.icon(vr,32);assert lib.artwork(vr).isEmpty()&&lib.artworkBytes(vr)==null;
+   assert !ProsperoWebPage.HTML.contains("srv-action")&&ProsperoWebPage.HTML.contains("change-icon");
+   assert ProsperoHeap.LABELS.get(3).contains("tested on PS5")&&ProsperoHeap.LABELS.get(5).contains("tested on PS5 Pro");
+   System.out.println("PASS icon persistence, invalid image rollback, preview, built-in reset, server removal and memory labels");
    var app=new ProsperoLauncher(null,root,null);
    var settings=new ProsperoLauncher(null,root,null);
-   set(settings,"page",2);set(settings,"row",12);
+   set(settings,"page",2);set(settings,"row",11);
    String[] check=settings.tick(0);
-   assert check[83].equals("13")&&check[84].equals("7")&&check[87].contains("Offscreen");
+   assert check[83].equals("12")&&check[84].equals("6")&&check[1].equals("OFF")&&check[87].contains("Offscreen");
    assert !settings.tick(0x4000)[87].equals(check[87]);
    set(app,"detail",vr);set(app,"page",12);set(app,"row",18);
    assert app.tick(0)[95].equals("Apply VR preset");

@@ -12,6 +12,7 @@ public class HomeTileTest {
   return app.tick(0x4000);
  }
  public static void main(String[] args)throws Exception{
+  System.setProperty("mcvr.experimental.standalone","true");
   var root=Files.createTempDirectory("mcvr-home").toRealPath();
   try{
    var lib=new ProsperoLibrary(root);

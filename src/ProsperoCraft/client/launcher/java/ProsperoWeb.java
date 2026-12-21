@@ -22,10 +22,6 @@ final class ProsperoWeb implements AutoCloseable {
   default String selectedInstance(){return "";}
   void begin()throws Exception;
   void end(boolean changed);
-  /** Dedicated-server status for the Servers tab; null when this service is instance-scoped. */
-  default Object server()throws Exception{return null;}
-  default void serverAction(String action,String version,boolean acceptEula)throws Exception{throw new Refused(409,"Open the Servers tab on your PS5");}
-  default void serverRequest(String action,String body)throws Exception{throw new Refused(409,"Open the Servers tab on your PS5");}
  }
  interface Addresses {List<String> get()throws Exception;}
  interface UploadSink {OutputStream open(Path staging)throws IOException;}
@@ -105,7 +101,7 @@ final class ProsperoWeb implements AutoCloseable {
     String id=owner.selectedInstance();require(id.matches("[a-f0-9-]{36}")&&library.instances().stream().anyMatch(i->i.id.equals(id)),404,"Selected instance unavailable");
     respond(out,302,"text/plain","Opening your instance","Location: /instance/"+id+"\r\n");return;
    }
-   if(method.equals("GET")&&(path.equals("/")||path.equals("/s")||path.matches("/instance/[a-f0-9-]{36}"))){respond(out,200,"text/html; charset=utf-8",ProsperoWebPage.HTML,"");return;}
+   if(method.equals("GET")&&(path.equals("/")||path.matches("/instance/[a-f0-9-]{36}"))){respond(out,200,"text/html; charset=utf-8",ProsperoWebPage.HTML,"");return;}
    if(method.equals("POST")&&path.equals("/pair")){
     require(length==0,400,"Unexpected pairing body");long now=clock.getAsLong();if(now-attemptWindow>=60_000){attemptWindow=now;attempts=0;}require(++attempts<=5,429,"Too many attempts. Wait one minute");
     require(now<pairingExpires,401,"Pairing code expired. Use the new code on your PS5");String supplied=normalizeCode(headers.getOrDefault("x-pair-code",""));require(!closed&&!supplied.isEmpty()&&MessageDigest.isEqual(normalizeCode(pairing).getBytes(StandardCharsets.US_ASCII),supplied.getBytes(StandardCharsets.US_ASCII)),401,"Pairing code did not match");
@@ -116,25 +112,27 @@ final class ProsperoWeb implements AutoCloseable {
    require(authorized&&clock.getAsLong()<expires,401,"Session expired. Pair using the code on your PS5");
    if(method.equals("POST")&&path.equals("/revoke")){session="";expires=0;respond(out,200,"application/json","{}","Set-Cookie: prospero=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0\r\n");return;}
    if(method.equals("GET")&&path.equals("/api")){respond(out,200,"application/json",new Gson().toJson(owner.snapshot()),"");return;}
-   if(method.equals("GET")&&path.equals("/server")){Object server=owner.server();require(server!=null,409,"Open the Servers tab on your PS5");respond(out,200,"application/json",new Gson().toJson(server),"");return;}
-   if(method.equals("POST")&&path.matches("/server/(select|start|cancel|stop|return)")){
-    require(length==0,400,"Unexpected body");require(owner.server()!=null,409,"Open the Servers tab on your PS5");
-    String version=headers.getOrDefault("x-server-version","");require(version.matches("(?:[0-9.]{0,16}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"),400,"Invalid server version");
-    owner.serverAction(path.substring(8),version,"yes".equals(headers.get("x-accept-eula")));
-    respond(out,200,"application/json",new Gson().toJson(owner.server()),"");return;
-   }
-   if(method.equals("POST")&&path.matches("/server/(command|settings|create-instance|select-instance|rename-instance)")){
-    require(length>0&&length<=4096,400,"Request body must be 1 to 4096 bytes");require(owner.server()!=null,409,"Open the Servers tab on your PS5");
-    byte[] body=new byte[(int)length];int read=0;long until=clock.getAsLong()+5000;
-    while(read<body.length){require(clock.getAsLong()<until,408,"Request timed out");int n=in.read(body,read,body.length-read);if(n<0)throw new Refused(400,"Request interrupted");read+=n;}
-    String text;try{text=StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(body)).toString();}catch(java.nio.charset.CharacterCodingException invalid){throw new Refused(400,"Request must be UTF-8 text");}
-    owner.serverRequest(path.substring(8),text);
-    respond(out,200,"application/json",new Gson().toJson(owner.server()),"");return;
-   }
    String[] route=path.split("/");require(route.length==5&&route[1].equals("content"),404,"Page unavailable");
    var instance=library.instances().stream().filter(i->i.id.equals(route[2])).findFirst().orElseThrow(()->new Refused(404,"Instance unavailable"));
    String kind=route[3];
-   if(kind.equals("home")&&method.equals("GET")&&route[4].equals("tile")){
+   if(kind.equals("icon")&&route[4].equals("custom")){
+    if(method.equals("GET")){
+     byte[] png=library.artworkBytes(instance);
+     require(png!=null,404,"No custom icon");
+     respondBytes(out,200,"image/png",png,"");return;
+    }
+    require(method.equals("PUT")||method.equals("DELETE"),405,"Unsupported icon action");
+    boolean reset=method.equals("DELETE");
+    require(reset?length==0:length>0&&length<=131072,400,"Expected a 128 px PNG");
+    byte[] body=reset?null:in.readNBytes((int)length);
+    require(reset||body.length==length,400,"Icon transfer interrupted");
+    owner.begin();boolean changed=false;
+    try{library.artwork(instance,body);changed=true;}
+    catch(IOException invalid){throw new Refused(400,"Could not save icon. Try another image.");}
+    finally{owner.end(changed);}
+    respond(out,200,"application/json","{}","");return;
+   }
+   if(ProsperoTile.CREATION_ENABLED&&kind.equals("home")&&method.equals("GET")&&route[4].equals("tile")){
     ProsperoTile.Plan plan;
     try{plan=ProsperoTile.load(library.root,instance.id);}catch(Exception missing){throw new Refused(409,"On the PS5, select the instance and press Triangle to save a shortcut first.");}
     require(library.root.equals(ProsperoTile.SHARED)&&Files.isRegularFile(ProsperoTile.APP.resolve("assets/mcvr-home/runtime.json")),409,"Save from the main MCVR app with shared storage first.");

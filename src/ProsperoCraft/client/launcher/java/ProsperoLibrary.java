@@ -20,7 +20,7 @@ public final class ProsperoLibrary {
  String loaderLabel(){return mcvr()?"Fabric MCVR":"fabric".equals(loader)?"Fabric":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}
- static final class Settings {boolean publicLan,playitMigrated;boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,serverBeta=false,showIntro=true,showControls=true;}
+ static final class Settings {boolean publicLan,playitMigrated;boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,showIntro=true,showControls=true;}
  static record ServerInstance(String id,String name,String version){boolean legacy(){return id.equals(version);}}
  static final class State {int schema=1;ArrayList<Instance> instances=new ArrayList<>();Settings settings=new Settings();ArrayList<Favorite> favorites=new ArrayList<>();ArrayList<ServerInstance> serverInstances=new ArrayList<>();String selectedServer="";}
  final Path root,legacy;private State state;
@@ -337,7 +337,46 @@ public final class ProsperoLibrary {
   try{save();}catch(Exception error){i.hybrid=before;throw error;}
  }
  synchronized void rename(Instance i,String name)throws Exception{String before=i.name;i.name=clean(name);try{save();}catch(Exception error){i.name=before;throw error;}}
- synchronized void icon(Instance i,int icon)throws Exception{if(icon<0||icon>=ICONS.length)throw new IOException("Invalid icon");int before=i.icon;i.icon=icon;try{save();}catch(Exception error){i.icon=before;throw error;}}
+ // Store artwork alongside the instance, outside Minecraft's game directory.
+ private final Map<String,String> artwork=new HashMap<>();
+ private Path artworkPath(Instance i)throws IOException{
+  Path path=instanceDir(gameRoot(i),i).resolve("mcvr-icon.png");
+  ProsperoStorageRoot.noLinks(path);
+  return path;
+ }
+ synchronized byte[] artworkBytes(Instance i)throws IOException{
+  Path path=artworkPath(i);
+  if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>131072)return null;
+  try(var in=Files.newInputStream(path,LinkOption.NOFOLLOW_LINKS)){
+   byte[] bytes=in.readNBytes(131073);
+   return bytes.length<=131072?bytes:null;
+  }
+ }
+ synchronized String artwork(Instance i){
+  return artwork.computeIfAbsent(i.id,key->{
+   try{byte[] png=artworkBytes(i);return png==null?"":ProsperoAvatar.icon(png);}
+   catch(Exception ignored){return "";}
+  });
+ }
+ synchronized void artwork(Instance i,byte[] png)throws IOException{
+  Path path=artworkPath(i);
+  if(png==null){Files.deleteIfExists(path);artwork.put(i.id,"");return;}
+  String pixels;
+  try{
+   var head=java.nio.ByteBuffer.wrap(png);
+   if(png.length>131072||head.getInt(16)!=128||head.getInt(20)!=128)throw new IOException();
+   pixels=ProsperoAvatar.icon(png);
+   if(pixels.length()!=6144)throw new IOException();
+  }catch(Exception invalid){throw new IOException("Choose a valid square icon",invalid);}
+  Files.createDirectories(path.getParent());
+  Path tmp=Files.createTempFile(path.getParent(),".icon-",".tmp");
+  try{
+   Files.write(tmp,png);
+   Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);
+   artwork.put(i.id,pixels);
+  }finally{Files.deleteIfExists(tmp);}
+ }
+ synchronized void icon(Instance i,int icon)throws Exception{if(icon<0||icon>=ICONS.length)throw new IOException("Invalid icon");int before=i.icon;i.icon=icon;try{save();if(!artwork(i).isEmpty())artwork(i,null);}catch(Exception error){i.icon=before;throw error;}}
  synchronized void defaultContentInstalled(Instance i)throws Exception{boolean before=i.defaultContentPending;i.defaultContentPending=false;try{save();}catch(Exception error){i.defaultContentPending=before;throw error;}}
  synchronized void ready(Instance i,boolean value)throws Exception{i.ready=value;save();}
  synchronized void save()throws Exception {

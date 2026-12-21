@@ -108,7 +108,7 @@ MCVR defaults to a 4 GB Java heap and 60 FPS with 120 Hz reprojection. In v0.9, 
 
 Enable **FPS overlay** to see rendered, generated and submitted stereo frames per second. [Lossless 2x or 4x](lsfg/README.md) is an opt-in experiment that requires your own compatible Lossless.dll. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
 
-The optional **High 6 GB** preset under launcher **Settings → Java memory** requires a full app restart. The 6, 7 and 8 GB presets and 120 Hz mode are experimental.
+In **Settings → Java memory**, 6 GB has been tested on the standard PS5 and 8 GB on PS5 Pro. These are tested configurations, not guaranteed limits. The default is 4 GB. Restart MCVR after changing the preset. The 7 GB preset and 120 Hz mode remain experimental.
 
 ### Existing instances
 

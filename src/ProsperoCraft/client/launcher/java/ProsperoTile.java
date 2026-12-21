@@ -9,6 +9,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** The public tile contains presentation data and an instance UUID only.
  * Sign-in and seat selection stay inside MCVR's private library. */
 final class ProsperoTile {
+ // Keep management of previously installed tiles while creation is paused.
+ static final boolean CREATION_ENABLED=Boolean.getBoolean("mcvr.experimental.standalone");
  static final Path APP=Path.of("/app0"), HOME=Path.of("/data/homebrew");
  static final Gson JSON=new Gson();
  record Plan(String instance,String title,String host,Map<Integer,UUID> guests){}

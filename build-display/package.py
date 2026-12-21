@@ -4,10 +4,10 @@ from hashlib import sha256
 from io import BytesIO
 import json,shutil,subprocess
 w=Path('build-display')
-out=Path('PSVR2-test-84')
+out=Path('PSVR2-test-85')
 out.mkdir(exist_ok=True)
 title='PPSA73642'
-version='00.008.084'
+version='00.008.085'
 app=w/title
 j=app/'assets/java25'
 candidate=out/(title+'.zip')
@@ -32,7 +32,7 @@ assert digest(w/'psvr2.bin')!=digest(w/'baseline.bin')
 assert digest(j/'lib/modules')=='ab25d50269f303a4d2f6718e610f80afd8d512916ce3fee1e654b28cd258305e'
 binary=(w/'psvr2.bin').read_bytes()
 assert b'PPSA99874' not in binary and b'Forest\0' not in binary
-for tag in [b'output.firstStereo',b'mirror.disable',b'output.hybridTV',b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T84',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
+for tag in [b'output.firstStereo',b'mirror.disable',b'output.hybridTV',b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T85',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
  assert tag in binary,tag
 shutil.copyfile(w/'psvr2.bin',app/'eboot.bin')
 classes={p.name:p.read_bytes() for p in (w/'classes').glob('*.class')}
@@ -167,7 +167,7 @@ shutil.copytree('Ghost-VR/LICENSES',app/'licenses/MCVR/src/Ghost-VR/LICENSES',di
 shutil.copyfile('ProsperoCraft/NOTICE',app/'licenses/ProsperoCraft-NOTICE.txt')
 for path,name in [('Ghost-VR/LICENSE','Ghost-VR-LICENSE.txt'),('Ghost-VR/THIRD_PARTY_NOTICES.md','Ghost-VR-NOTICES.md'),('VivecraftMod/LICENSE.md','Vivecraft-LICENSE.md')]:
  shutil.copyfile(path,app/'licenses'/name)
-(app/'licenses/PSVR2-TEST.txt').write_text("""MCVR Home Tiles Test 84, 2026-12-21. No upstream endorsement or console validation.
+(app/'licenses/PSVR2-TEST.txt').write_text("""MCVR Home Tiles Test 85, 2026-12-21. No upstream endorsement or console validation.
 ProsperoCraft 01.000.316 modified with a VR startup bridge and optional Fabric mod selection.
 MCVR uses PPSA73642 and separate library storage. Reports and mod suggestions are optional.
 PS VR2 output uses Ghost-VR PS5XR and core/gvr_stats.c, modified from revision 676174a94f62cd0e0cc505efd60c35e051ded1d6
@@ -182,9 +182,7 @@ All bundled upstream validation records apply only to their original inputs.
 """)
 forward=app/'assets/mcvr-home'
 forward.mkdir(exist_ok=True)
-# Keep a readable copy of the packaged executable for mounts that hide eboot.bin.
-shutil.copyfile(app/'eboot.bin',forward/'eboot.bin')
-shutil.copyfile('home-tile/README.md',forward/'README.md')
+# Standalone creation is paused. Retain the file list for removing existing apps.
 # Reuse the exact launcher icon set and include shell-sized copies.
 import base64,re
 tiles=j/'home-icons'
@@ -204,7 +202,7 @@ for entry in sorted(app.rglob('*')):
 with ZipFile(candidate,'x',ZIP_DEFLATED) as z:
  for file in sorted(app.rglob('*')):
   # User-provided Lossless Scaling files must never enter an install archive.
-  if forward in file.parents and file.name not in ('eboot.bin','runtime.json','README.md'): continue
+  if forward in file.parents and file.name!='runtime.json': continue
   if file.relative_to(app).parts[0].lower() == 'lossless' or file.suffix.lower()=='.dll':
    continue
   if file.is_file():
@@ -213,7 +211,7 @@ with ZipFile(candidate,'x',ZIP_DEFLATED) as z:
    z.writestr(info,file.read_bytes(),ZIP_DEFLATED)
 with ZipFile(candidate) as z,ZipFile(base) as original:
  assert not z.testzip()
- assert z.read(title+'/assets/mcvr-home/eboot.bin')==z.read(title+'/eboot.bin')
+ assert title+'/assets/mcvr-home/eboot.bin' not in z.namelist()
  installed=json.loads(z.read('PPSA73642/sce_sys/param.json'))
  expected=json.loads(original.read('PPSA99874/sce_sys/param.json'))
  expected['localizedParameters']['en-US']['titleName']='MCVR'
@@ -224,8 +222,9 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
  assert not any(n.lower().endswith('.dll') for n in z.namelist())
  assert b'lsfg.bytes' in binary and b'lsfg.midpoint.eyes' in binary and b'lsfg.modules' in binary
  assert b'Lossless.dll' in classes['ProsperoLauncher.class'] and b'Lossless Scaling' in binary
- for size in (7,8): assert f'Test  {size} GB (experimental)'.encode() in classes['ProsperoHeap.class']
- assert b'High  6 GB (experimental)' in classes['ProsperoHeap.class']
+ for size in (7,): assert f'Test  {size} GB (experimental)'.encode() in classes['ProsperoHeap.class']
+ assert b'Max  8 GB (tested on PS5 Pro)' in classes['ProsperoHeap.class']
+ assert b'High  6 GB (tested on PS5)' in classes['ProsperoHeap.class']
  assert b'frame.%s' in binary and b'queueSubmit.us' in binary
  for name,path in art.items(): assert z.read('PPSA73642/sce_sys/'+name)==path.read_bytes()
  assert b'MCVR' in classes['ProsperoWebPage.class'] and b'MCVR' in classes['ProsperoTheme.class']
@@ -247,11 +246,13 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   for idx in range(33):
    assert z.read(f'{title}/assets/java25/home-icons/{idx}.png')[16:24]==bytes.fromhex('0000020000000200')
   assert b'Hybrid TV routing must precede VR output' in probe.read('ClientStartup25.class')
-  assert b'LINK PLAYIT.GG' in probe.read('ProsperoLauncher.class')
+  assert b'Link playit.gg' in probe.read('ProsperoLauncher.class')
   assert b'TRIANGLE  playit.gg' not in probe.read('ProsperoLauncher.class')
   assert b'.playit-account' in probe.read('ProsperoLibrary.class')
   assert b'Restore both mods' in probe.read('ProsperoLauncher.class') and b'createCouchGame' in probe.read('ProsperoLauncher.class')
-  assert b'GUEST ACCOUNTS' in binary and b'Guest accounts' in probe.read('ProsperoLauncher.class')
+  assert b'Server [BETA]' not in binary and b'srv-action' not in probe.read('ProsperoWebPage.class')
+  assert b'change-icon' in probe.read('ProsperoWebPage.class') and b'mcvr-icon.png' in probe.read('ProsperoLibrary.class')
+  assert b'Guest accounts' in binary and b'Guest accounts' in probe.read('ProsperoLauncher.class')
   assert b'finishCouchUser' in probe.read('ProsperoLauncher.class')
   assert b'publishSeats' in probe.read('ProsperoLauncher.class') and b'mcvr.online.guest.' in probe.read('ProsperoLauncher.class')
   assert b'takeCouchUser' in probe.read('ProsperoLauncher.class')
@@ -340,7 +341,7 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'recordMirror' in vr.read('org/vivecraft/mixin/client_vr/MinecraftVRMixin.class')
   assert b'FrameStats' in provider and b'psBatch' in vr.read('org/vivecraft/client_vr/provider/psvr2/PSVR2$1.class')
   assert b'vkCmdCopyImageToBuffer' in vr.read('org/vivecraft/client_vr/provider/psvr2/StereoBuffers.class')
- record={'build':'MCVR Home Tiles Test 84','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
+ record={'build':'MCVR Home Tiles Test 85','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
  # Promote root metadata from the tested ZIP separately after hardware approval.
  (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n')
  (out/'SHA256SUMS').write_text(record['zip_sha256']+'  PPSA73642.zip\n')

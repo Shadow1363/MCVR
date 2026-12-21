@@ -27,7 +27,7 @@ public final class ClientStartup25 {
  public static native boolean cleanSystemExit(boolean arm);
  private static boolean normalQuit=false;
  public static boolean normalQuit(){return normalQuit;}
- public static String serverBoot(){return ProsperoLauncher.serverBoot();}
+ public static String serverBoot(){return "";}
  public static boolean gamePreflight()throws Exception{return ProsperoLauncher.verifySelected();}
  public static String[] launcherTick(int buttons){return ProsperoLauncher.nativeTick(buttons);}
  private static void stage(String text){checkpoint("MC Startup083: "+text);}
@@ -427,9 +427,6 @@ public final class ClientStartup25 {
    stage("Opening ProsperoCraft launcher; account credentials remain in memory");
    String[] selectedArguments=ProsperoLauncher.run(ClientStartup25::launcherMenu,
        showLibraryProgress?ClientStartup25::libraryProgress:ProsperoStorageRoot.SILENT);
-   if(ProsperoLauncher.serverBeta()&&ProsperoLauncher.serverHandoff()){
-    normalQuit=true;return;
-   }
    clientInstance=ProsperoLauncher.selectedInstanceId();
    ProsperoFailure.clear(reports);
    stage("Launcher display closed; handing off to original Minecraft Main");

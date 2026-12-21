@@ -121,9 +121,9 @@ public class WorldTest {
    ApprovedMenuTest.set(accounts,"page",3);ApprovedMenuTest.set(accounts,"tab",2);
    ApprovedMenuTest.set(accounts,"top",false);
    for(int n=0;n<4;n++)accounts.tick(0x40);
-   assert accounts.tick(0)[82].contains("LAN LOCAL");
+   assert accounts.tick(0)[82].contains("Local LAN");
    assert accounts.tick(0x4000)[82].contains("playit.gg");
-   accounts.tick(0x40);assert accounts.tick(0x4000)[82].contains("PUBLIC LAN ON");
+   accounts.tick(0x40);assert accounts.tick(0x4000)[82].contains("Public LAN on");
    var reopened=new ProsperoLibrary(root);
    assert reopened.shareEnabled(couch)&&reopened.shareEnabled(plain)&&!reopened.shareEnabled(vanilla);
    var vr=reopened.add("Headset","26.3",32,"fabric",true);
@@ -132,7 +132,7 @@ public class WorldTest {
    assert !new ProsperoLibrary(root).shareEnabled(plain)&&linked.linked();
    accounts.tick(0x4000);accounts.tick(0x40);accounts.tick(0x40);accounts.tick(0x4000);
    assert !new ProsperoLibrary(root).linked()&&!Files.exists(linked.shareKey());
-   assert accounts.tick(0)[82].equals("LINK PLAYIT.GG");
+   assert accounts.tick(0)[82].equals("Link playit.gg");
    System.out.println("PASS Accounts playit migration, global opt-in, reload, disable and unlink");
    assert Files.exists(saves.resolve(lava).resolve("level.dat"));
    try{ProsperoLauncher.createCouchGame("other");throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}

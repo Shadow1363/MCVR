@@ -5,7 +5,7 @@ import java.util.List;
 
 final class ProsperoHeap {
     static final List<String> LABELS = List.of("Compact  3 GB", "Standard  4 GB", "Extended  5 GB (experimental)",
-        "High  6 GB (experimental)", "Test  7 GB (experimental)", "Test  8 GB (experimental)");
+        "High  6 GB (tested on PS5)", "Test  7 GB (experimental)", "Max  8 GB (tested on PS5 Pro)");
     private final Path saved, pending;
     private final int active;
     int selected;
