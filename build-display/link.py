@@ -40,6 +40,12 @@ def build(vr):
   elif x=='-L{LIBRARY_DIR}': args.append('-L'+str(libs))
   elif x.startswith('inputs/'):
    p=kit/x
+   if vr and x=='inputs/129-embedded-jvm.o':
+    rebuilt=w/'zgc10/embedded-jvm.o'
+    assert sha(rebuilt)==(w/'zgc10/verified.sha256').read_text().strip()
+    assert sha(rebuilt)!=sha(p)
+    args.append(rebuilt)
+    continue
    if re.fullmatch(r'inputs/\d+-main316\.o',x):
     assert (w/'client_classpath.hpp').read_bytes().split(b'"')[1]+b'\0' in p.read_bytes()
     replaced.append(x)

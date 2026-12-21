@@ -52,9 +52,13 @@ public class ApprovedMenuTest {
    assert preview.tick(0)[96].length()==6144;
    lib.icon(vr,32);assert lib.artwork(vr).isEmpty()&&lib.artworkBytes(vr)==null;
    assert !ProsperoWebPage.HTML.contains("srv-action")&&ProsperoWebPage.HTML.contains("change-icon");
-   assert ProsperoHeap.LABELS.get(3).contains("tested on PS5")&&ProsperoHeap.LABELS.get(5).contains("tested on PS5 Pro");
+   assert ProsperoHeap.LABELS.get(ProsperoHeap.SIZES.indexOf(6)).contains("tested on PS5")&&ProsperoHeap.LABELS.get(ProsperoHeap.SIZES.indexOf(8)).contains("tested on PS5 Pro");
    System.out.println("PASS icon persistence, invalid image rollback, preview, built-in reset, server removal and memory labels");
    var app=new ProsperoLauncher(null,root,null);
+   var memory=new ProsperoLauncher(null,root,null);
+   set(memory,"page",10);set(memory,"dropdownKind",13);set(memory,"row",4);
+   String[] bottom=memory.tick(0x40);
+   assert bottom[83].equals("6") && bottom[84].equals("0") && bottom[89].contains("8 GB") && bottom[90].contains("10 GB");
    var settings=new ProsperoLauncher(null,root,null);
    set(settings,"page",2);set(settings,"row",11);
    String[] check=settings.tick(0);

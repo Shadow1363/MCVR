@@ -28,7 +28,15 @@ final class ProsperoPacks {
  }
  static String hint(String id){return CATALOG.stream().filter(g->g.id.equals(id)).findFirst().orElseThrow().hint;}
  String configured(String id,String world,int[] settings,boolean keep)throws Exception{
-  return createSave(preset(id),null,keep,world,settings).folder();
+  return configured(id,world,settings,keep,"");
+ }
+ String configured(String id,String world,int[] settings,boolean keep,String seed)throws Exception{
+  return createSave(preset(id),null,keep,world,settings,seed).folder();
+ }
+ static long parseSeed(String input){
+  String value=input.trim();
+  if(value.isEmpty())return new Random().nextLong();
+  try{return Long.parseLong(value);}catch(NumberFormatException ignored){return value.hashCode();}
  }
  String createMap(String id,String world,boolean keep)throws Exception{
   return createSave(preset(id),null,keep,world,null).name();
@@ -205,7 +213,8 @@ final class ProsperoPacks {
   return new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(file,StandardOpenOption.CREATE_NEW)));
  }
  // New saves use the 26.3 data layout. The game generates chunks and chooses spawn on first load.
- static void fresh(Path dir,String name)throws IOException{
+ static void fresh(Path dir,String name)throws IOException{fresh(dir,name,"");}
+ static void fresh(Path dir,String name,String seed)throws IOException{
   try(var out=nbt(dir.resolve("level.dat"))){
    tag(out,10,"");tag(out,10,"Data");
    number(out,"DataVersion",5023);number(out,"version",19133);
@@ -219,7 +228,7 @@ final class ProsperoPacks {
   }
   try(var out=nbt(dir.resolve("data/minecraft/world_gen_settings.dat"))){
    tag(out,10,"");number(out,"DataVersion",5023);tag(out,10,"data");
-   tag(out,4,"seed");out.writeLong(new Random().nextLong());
+   tag(out,4,"seed");out.writeLong(parseSeed(seed));
    tag(out,1,"generate_structures");out.writeByte(1);
    tag(out,10,"dimensions");
    for(String dim:List.of("overworld","the_nether","the_end")){
@@ -248,6 +257,9 @@ final class ProsperoPacks {
   return createSave(preset,map,keep,null,null);
  }
  private Created createSave(Preset preset,ProsperoWorlds.Entry map,boolean keep,String worldId,int[] settings)throws Exception{
+  return createSave(preset,map,keep,worldId,settings,"");
+ }
+ private Created createSave(Preset preset,ProsperoWorlds.Entry map,boolean keep,String worldId,int[] settings,String seed)throws Exception{
   var options=maps(preset.id);
   World world=worldId==null?options.getFirst():options.stream().filter(w->w.id.equals(worldId)).findFirst().orElseThrow();
   if(map!=null)world=options.stream().filter(w->w.map==null).findFirst().orElseThrow(()->new IOException("Choose one of the included maps."));
@@ -270,7 +282,7 @@ final class ProsperoPacks {
      require(meta.version.equals(version),"Map version does not match the instance.");
      meta.rename(stage,name);
     }finally{Files.deleteIfExists(archive);}
-   }else if(map==null)fresh(stage,name);
+   }else if(map==null)fresh(stage,name,seed);
    else{
     require(map.path().getParent().equals(saves)&&new ProsperoWorlds.Metadata(map.path()).version.equals(version),"Open and save the map in this Minecraft version first.");
     Path lock=map.path().resolve("session.lock");ProsperoDownloads.noLinks(lock);

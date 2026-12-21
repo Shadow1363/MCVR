@@ -15,6 +15,8 @@ import net.minecraft.world.scores.ScoreHolder;
 
 /** One instance per integrated server. Only an observed active-to-finished transition can close it. */
 public final class MatchReturn {
+    private volatile boolean manhunt;
+    public boolean manhunt(){return manhunt;}
     private volatile MinigameCatalog.Lobby lobby;
     public MinigameCatalog.Lobby lobby(){return lobby;}
     private static final ScoreHolder PERIOD = ScoreHolder.forNameOnly("period");
@@ -40,8 +42,11 @@ public final class MatchReturn {
         if (sent || !Boolean.getBoolean("mcvr.minigames")) return;
         var board = server.getScoreboard();
         var obj = board.getObjective("internal");
-        if (obj == null) { lobby=null;return; }
+        if (obj == null) { manhunt=false;lobby=null;return; }
         var game=MinigameCatalog.find(server);
+        boolean active=game!=null && "manhunt".equals(game.id());
+        if(active && !manhunt) System.out.println("[Couchcraft] Manhunt client render distance limited to 8 chunks");
+        manhunt=active;
         if(game==null){lobby=null;return;}
         if(MinigameCatalog.inLobby(server)){
             if(lobby==null || server.getTickCount()%10==0)

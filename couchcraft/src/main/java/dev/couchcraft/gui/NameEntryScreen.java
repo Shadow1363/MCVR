@@ -34,6 +34,13 @@ public final class NameEntryScreen extends Screen implements CursorHint {
 	private @Nullable StringWidget problem;
 	private @Nullable Button done;
 	private boolean upperCase;
+	private boolean seed;
+
+	static NameEntryScreen seed(Screen parent, String initial, Consumer<String> accept) {
+		var screen = new NameEntryScreen(parent, Component.literal("World seed (blank for random)"), initial, null, accept, null);
+		screen.seed = true;
+		return screen;
+	}
 
 	/**
 	 * @param editing  the profile being renamed (so its own current name counts as free), or null for a new one
@@ -70,7 +77,7 @@ public final class NameEntryScreen extends Screen implements CursorHint {
 		y += 12;
 
 		EditBox box = new EditBox(this.font, left, y, keyboardWidth, 20, Component.translatableWithFallback("couchcraft.name.label", "Name"));
-		box.setMaxLength(Profiles.MAX_NAME_LENGTH);
+		box.setMaxLength(seed ? 128 : Profiles.MAX_NAME_LENGTH);
 		box.setValue(keep);
 		box.setResponder(this::onTyped);
 		this.box = this.addRenderableWidget(box);
@@ -81,7 +88,7 @@ public final class NameEntryScreen extends Screen implements CursorHint {
 
 		for (String row : ROWS) {
 			int x = left;
-			for (char c : row.toCharArray()) {
+			for (char c : (seed && row.length()<10 ? row+"-" : row).toCharArray()) {
 				Button key = Button.builder(Component.literal(String.valueOf(c)), button -> this.type(button.getMessage().getString()))
 					.bounds(x, y, KEY, KEY)
 					.build();
@@ -128,6 +135,7 @@ public final class NameEntryScreen extends Screen implements CursorHint {
 	}
 
 	private void onTyped(final String value) {
+		if (seed) { validate(); return; }
 		StringBuilder clean = new StringBuilder();
 		value.chars().filter(Profiles::isNameChar).forEach(c -> clean.append((char)c));
 		if (!clean.toString().equals(value) && this.box != null) {
@@ -167,13 +175,13 @@ public final class NameEntryScreen extends Screen implements CursorHint {
 			return;
 		}
 
-		String issue = Profiles.problemWith(this.box.getValue(), this.editing);
+		String issue = seed ? null : Profiles.problemWith(this.box.getValue(), this.editing);
 		this.done.active = issue == null;
 		this.problem.setMessage(issue == null ? Component.empty() : Component.literal(issue).withStyle(ChatFormatting.RED));
 	}
 
 	private void finish() {
-		if (this.box != null && Profiles.problemWith(this.box.getValue(), this.editing) == null) {
+		if (this.box != null && (seed || Profiles.problemWith(this.box.getValue(), this.editing) == null)) {
 			this.onDone.accept(this.box.getValue());
 		}
 	}

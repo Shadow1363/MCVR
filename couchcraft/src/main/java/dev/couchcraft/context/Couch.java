@@ -27,6 +27,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.UUIDUtil;
@@ -98,6 +99,13 @@ public final class Couch {
 		long worst = longestFrame / 1_000_000;
 		sampleStart = now;
 		longestFrame = frameCount = 0;
+		if (((MinigameCatalog.Access)server).mcvr$manhunt()) {
+			Runtime heap = Runtime.getRuntime();
+			LOGGER.info("[Couchcraft] Manhunt seats={} distance={} fps={} maxFrameMs={} tick={} usedMiB={} committedMiB={} maxMiB={}",
+				CONTEXTS.size(), minecraft.options.getEffectiveRenderDistance(), fps, worst, server.getTickCount(),
+				(heap.totalMemory()-heap.freeMemory())>>20, heap.totalMemory()>>20, heap.maxMemory()>>20);
+			return;
+		}
 		if (!samplePending.compareAndSet(false, true)) return;
 		server.submit(() -> {
 			if (server.getFunctions().get(net.minecraft.resources.Identifier.parse("lavarising:start")).isEmpty()) return;
@@ -150,12 +158,13 @@ public final class Couch {
 			PENDING_REMOVALS.clear();
 		}
 
-		processPendingJoins(minecraft);
+		processPendingConnections(minecraft);
 		DevHarness.frame(minecraft);
 		Gamepads.poll();
 		OnlineGuest.checkHost(minecraft);
 		finishOnline(minecraft);
 		handleControllerJoins(minecraft);
+		processLocalQueue(minecraft);
 		if (!Hybrid.usingHeadset()) {
 			handleKeyboardShortcuts(minecraft);
 			handleAutoGuests(minecraft);
@@ -175,6 +184,8 @@ public final class Couch {
 	private static void handleControllerJoins(final Minecraft minecraft) {
 		for (PlayerContext context : CONTEXTS) {
 			if (context.pad != null && !context.pad.isConnected()) {
+				if (!context.primary && context.connection == null && context.gui.screen() instanceof ProfileSelectScreen)
+					requestRemove(context);
 				LOGGER.info("[Couchcraft] Controller for {} disconnected", context.name);
 				context.pad.release();
 				context.pad = null;
@@ -203,7 +214,7 @@ public final class Couch {
 					if (returning != null) attachPad(returning, pad);
 					else if (canAddGuest(minecraft) && minecraft.level != null && minecraft.player != null) {
 						ConsolePads.note("hybrid TV join");
-						beginJoin(minecraft, pad);
+						queueLocal(pad, null);
 					}
 				}
 				continue;
@@ -219,7 +230,7 @@ public final class Couch {
 					queueOnline(minecraft, pad, seat);
 				} else if (pad.pressed(Gamepad.START) && minecraft.level != null && minecraft.player != null
 						&& canAddGuest(minecraft)) {
-					beginJoin(minecraft, pad);
+					queueLocal(pad, null);
 				}
 			}
 		}
@@ -333,9 +344,10 @@ public final class Couch {
 
 	/** Development aid: {@code -Dcouchcraft.autoGuests=N} adds N guests once the host has spawned. */
 	private static void handleAutoGuests(final Minecraft minecraft) {
-		if (autoGuestsRemaining > 0 && minecraft.player != null && minecraft.gui.screen() == null && canAddGuest(minecraft)) {
+		if (autoGuestsRemaining > 0 && localQueue.isEmpty() && delay.ready() && minecraft.player != null && minecraft.gui.screen() == null && canAddGuest(minecraft)) {
 			autoGuestsRemaining--;
-			addGuestWithFreeProfile(minecraft, null);
+			Profile free = Profiles.firstFree();
+			requestAddGuest(null, free != null ? free : Profiles.create(Profiles.suggestName()));
 		}
 	}
 
@@ -694,9 +706,9 @@ public final class Couch {
 		return guest;
 	}
 
-	/** Adds a guest who plays as {@code profile} at the start of the next frame. Safe to call from any screen. */
+	/** Adds a guest who plays as {@code profile} once the local world is ready. Safe to call from any screen. */
 	public static void requestAddGuest(final @Nullable Gamepad pad, final Profile profile) {
-		PENDING_JOINS.add(new PendingJoin(pad, profile));
+		queueLocal(pad, profile);
 	}
 
 	/** Adds a guest with the first free profile (or a new one). For shortcuts and development tools. */
@@ -729,13 +741,65 @@ public final class Couch {
 		PENDING_CONNECTS.put(guest, profile);
 	}
 
-	private record PendingJoin(@Nullable Gamepad pad, Profile profile) {
+	private record PendingJoin(@Nullable Gamepad pad, @Nullable Profile profile) {}
+	private static final java.util.ArrayDeque<PendingJoin> localQueue = new java.util.ArrayDeque<>();
+	private static final JoinDelay delay = new JoinDelay();
+	private static int lastNotice = -1;
+	private static final SystemToast.SystemToastId JOIN_NOTICE = new SystemToast.SystemToastId(1800L);
+
+	private static void queueLocal(@Nullable Gamepad pad, @Nullable Profile profile) {
+		if (CONTEXTS.size() + localQueue.size() >= MAX_PLAYERS) return;
+		for (var request : localQueue) {
+			if (pad != null && request.pad() == pad || profile != null && profile.equals(request.profile())) return;
+		}
+		localQueue.addLast(new PendingJoin(pad, profile));
+		LOGGER.info("[Couchcraft] Local join queued, waiting={}", localQueue.size());
+		lastNotice = -1;
 	}
 
-	private static final List<PendingJoin> PENDING_JOINS = new ArrayList<>();
+	private static void processLocalQueue(Minecraft mc) {
+		if (!canAddGuest(mc)) {
+			localQueue.clear();
+			delay.reset();
+			return;
+		}
+		localQueue.removeIf(request -> {
+			Gamepad pad = request.pad();
+			return pad != null && (!pad.isConnected() || pad.owner() != null || pad.pressed(Gamepad.B));
+		});
+		boolean loaded = mc.level != null && mc.player != null;
+		for (PlayerContext context : CONTEXTS) {
+			if (context.player() == null || context.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen
+					|| context.gui.screen() instanceof GenericMessageScreen) loaded = false;
+		}
+		int seconds = delay.update(System.nanoTime(), loaded, mc.isPaused());
+		if (localQueue.isEmpty() || mc.player == null) {
+			if (lastNotice != -1) SystemToast.forceHide(mc.gui.toastManager(), JOIN_NOTICE);
+			lastNotice = -1;
+			return;
+		}
+		if (seconds != 0 || mc.isPaused()) {
+			if (lastNotice != seconds) {
+				lastNotice = seconds;
+				String status = seconds < 0 ? "Waiting for player to load" : "Next player in " + seconds + "s";
+				SystemToast.addOrUpdate(mc.gui.toastManager(), JOIN_NOTICE,
+					Component.literal("Couch Co-op · " + localQueue.size() + " queued"), Component.literal(status));
+			}
+			return;
+		}
+		PendingJoin next = localQueue.removeFirst();
+		SystemToast.forceHide(mc.gui.toastManager(), JOIN_NOTICE);
+		lastNotice = -1;
+		PlayerContext guest = next.profile() == null ? beginJoin(mc, next.pad()) : addGuest(mc, next.pad(), next.profile());
+		if (guest != null) {
+			delay.reset();
+			LOGGER.info("[Couchcraft] Admitted P{} after local join delay, waiting={}", guest.slot + 1, localQueue.size());
+		}
+	}
+
 	private static final Map<PlayerContext, Profile> PENDING_CONNECTS = Collections.synchronizedMap(new IdentityHashMap<>());
 
-	private static void processPendingJoins(final Minecraft minecraft) {
+	private static void processPendingConnections(final Minecraft minecraft) {
 		if (!PENDING_CONNECTS.isEmpty()) {
 			Map<PlayerContext, Profile> connects = new IdentityHashMap<>(PENDING_CONNECTS);
 			PENDING_CONNECTS.clear();
@@ -746,13 +810,6 @@ public final class Couch {
 			});
 		}
 
-		if (!PENDING_JOINS.isEmpty()) {
-			List<PendingJoin> joins = List.copyOf(PENDING_JOINS);
-			PENDING_JOINS.clear();
-			for (PendingJoin join : joins) {
-				addGuest(minecraft, join.pad(), join.profile());
-			}
-		}
 	}
 
 	/** Creates a guest's viewport and engines, without logging in yet. Must run in the resting state. */
@@ -848,11 +905,18 @@ public final class Couch {
 		LOGGER.info("[Couchcraft] {} joined as player {}", guest.name, guest.slot + 1);
 	}
 
-	/** Schedules a guest to leave at the start of the next frame. Safe to call from inside any scope. */
+	/** Schedules a guest to leave once the local world is ready. Safe to call from inside any scope. */
 	public static void requestRemove(final PlayerContext context) {
 		if (!context.primary && !PENDING_REMOVALS.contains(context)) {
 			PENDING_REMOVALS.add(context);
 		}
+	}
+
+	public static void clearLocalQueue() {
+		localQueue.clear();
+		PENDING_CONNECTS.clear();
+		delay.reset();
+		lastNotice = -1;
 	}
 
 	public static void cancelOnlineJoin(final Minecraft minecraft) {
@@ -865,6 +929,7 @@ public final class Couch {
 
 	public static void removeAllGuests(final Minecraft minecraft) {
 		cancelOnlineJoin(minecraft);
+		clearLocalQueue();
 		dev.couchcraft.skin.CouchSkins.reset();
 		for (PlayerContext context : List.copyOf(CONTEXTS)) {
 			if (!context.primary) {

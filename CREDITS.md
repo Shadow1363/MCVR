@@ -7,13 +7,14 @@ MCVR is an independent fork by Shadow1363. Changes through 2026-12-17 include na
 - [ProsperoCraft](https://github.com/mateo-cogeanu/ProsperoCraft) provides the launcher, installation and game startup. Copyright © 2026 mateo-cogeanu, ProsperoCraft. [GPL-3.0-or-later](src/ProsperoCraft/LICENSE) · [Full upstream notice](src/ProsperoCraft/NOTICE)
 - [Ghost-VR](https://theghostonline.dev/theghostonline/Ghost-VR) provides PS5XR and tracking statistics. Copyright © 2026 theghostonline. [GPL-3.0-or-later](src/Ghost-VR/LICENSE) · [Third-party notices](src/Ghost-VR/THIRD_PARTY_NOTICES.md)
 - [Vivecraft](https://github.com/Vivecraft/VivecraftMod) provides stereo rendering and motion controls. Thanks to the Vivecraft team and contributors, and to Pete Tabram and Mark Browning for Minecrift © 2013. [LGPLv3 and component licenses](src/VivecraftMod/LICENSE.md)
-- [PS5 Java 25](https://github.com/mateo-cogeanu/ps5-java25-homebrew) by mateo-cogeanu and contributors provides the runtime. Thanks to BlackBearReloaded for the PS5 native app boilerplate, the PS5 payload SDK team, and the OpenJDK, Mesa/RADV, SDL, LWJGL, OpenAL Soft, libwebp and STB contributors. [Runtime notices](notices/PS5-Java.md)
+- [PS5 Java 25](https://github.com/mateo-cogeanu/ps5-java25-homebrew) by mateo-cogeanu and contributors provides the runtime. Thanks to BlackBearReloaded for the PS5 native app boilerplate, the PS5 payload SDK team, and the OpenJDK, Mesa/RADV, SDL, LWJGL, OpenAL Soft, libwebp and STB contributors. [Runtime notices](notices/PS5-Java.md). MCVR v0.9.1 expands the ZGC backing table in the [PS5 port of FreeBSD OpenJDK](https://github.com/freebsd/openjdk/tree/b219cdec88ca2e165711f63b8158ab78303facc8). The release includes the patched OpenJDK sources and [build steps](runtime/zgc10/README.md).
 - [Fabric](https://fabricmc.net/) provides the mod loader. Mod and pack thumbnails belong to their authors. Minecraft belongs to Mojang. Players supply their own account and download game files separately.
 
 - [Playit Companion core](https://github.com/playit-cloud/playit-companion/tree/806f8b0ddeb05b20cf0904c45ef2efff1fb82a5e/core) provides the Java agent and protocol adapted for optional LAN sharing. © 2025 Skye. [MIT license](couchcraft/src/playit/resources/PLAYIT-LICENSE.txt)
 
 ## Bundled minigames
 
+- [Manhunt](minigames/manhunt/README.md) is the MCVR data pack by Shadow1363, distributed under [GPL-3.0-or-later](minigames/manhunt/LICENSE).
 - [Infection](https://github.com/Shadow1363/infection/tree/df7bb1a6b2066fff2634eb4fac375a3c5f9c9a06) from Shadow1363’s repository, originally by [Plexion](https://l.plexion.dev/infection). See the [adaptation notes](minigames/infection/README.md) and [GPLv3 license](minigames/infection/LICENSE).
 - [Lava Rises](https://github.com/Shadow1363/LavaRises/tree/0afcc5c2b207269afb97c428f44ec5877a029969) from Shadow1363's repository, with the original breathofshadows.com attribution, functions, pack metadata and [GPL v3 license](minigames/lava/LICENSE). The source is in `minigames/lava`. MCVR provides the world creator and browser integration.
 

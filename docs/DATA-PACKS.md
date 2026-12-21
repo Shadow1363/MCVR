@@ -1,12 +1,18 @@
-# Data packs and minigames · Test 76
+# Data packs and minigames
 
-MCVR v0.9 · Co-op Minigames for Minecraft Java 26.3.
+MCVR v0.9.1 · Co-op Minigames for Minecraft Java 26.3.
 
 ### Match settings
 
-New Lava Rises and Infection worlds use immediate respawn. Players who can rejoin spend 60 game ticks (normally three seconds) in spectator mode before returning to survival. Lava Rises eliminations during the main event stay in spectator mode. In Infection the pack assigns the new role before the countdown. The countdown may run longer if the server falls behind.
+New Lava Rises, Infection and Manhunt worlds use immediate respawn. Players who can rejoin spend 60 game ticks (normally three seconds) in spectator mode before returning to survival at their respawn point. Lava Rises eliminations during the main event stay in spectator mode. In Infection the pack assigns the new role before the countdown. The countdown may run longer if the server falls behind.
 
 **Save Worlds** defaults to **On**. Change it below the Minecraft Minigames list or press Square in the launcher’s Couch Co-op Minigames panel. This setting persists across restarts and applies to all new Couch Co-op matches in the same library, including games created through the browser. Existing saves keep the choice made at creation. With **Off**, Minecraft still writes a temporary save during play. At victory, the pack announces the result and Couch Co-op returns to Minigames after five seconds. The launcher keeps the original map when you create a copy. Only the newly created temporary match is eligible for deletion. Early exits and crashes leave the save in Singleplayer. Finishing that match later can still remove it. Existing worlds keep their installed pack versions.
+
+### Manhunt
+
+Choose a seed for generated terrain or leave it blank for a random world. The host can edit settings and presets before starting. In the 16 × 16 lobby, hold a rabbit foot to run or an iron sword to hunt. Join with Options. Local players queue until the previous player has loaded and ten seconds of active play have passed. Circle cancels a queued request.
+
+P1 holds D-pad Right to remove the border and start the match. Hunters track the nearest active runner in their dimension with a compass. See the [game rules](../minigames/manhunt/README.md) for Classic, Teams and Infection.
 
 ### First install
 
@@ -15,16 +21,16 @@ New Fabric MCVR instances download Sodium, Sodium Extra, ImmediatelyFast, Fabric
 ### Play from Minecraft
 
 1. Choose **Fabric MCVR** on Minecraft 26.3. On the instance screen, press **Square** to select TV or VR + TV for minigames. New instances start in TV mode. Existing Hybrid and Couch instances retain their last mode. Each instance keeps its own worlds, mods and profiles across switches. Separate existing instances stay separate. Use TV mode for online guest accounts.
-2. Select **Minigames** beside **Singleplayer** on the Minecraft title screen. Pick **Lava Rises** or **Infection** and select **Create world and play**. Each match gets a new generated save. To resume a previous match choose Singleplayer.
+2. Select **Minigames** beside **Singleplayer** on the Minecraft title screen. Pick **Lava Rises**, **Infection** or **Manhunt** and select **Create world and play**. Each match gets a new generated save. To resume a previous match choose Singleplayer.
 3. Join with Options. Once everyone is ready, P1 holds D-pad Right. Press Circle during the countdown to cancel. Test the lobby and start shortcut on TV first. Check the headset and TV views separately in VR + TV.
 
 ### Launcher world tools
 
 Open **Worlds** in the instance settings.
 
-- **Square → Minigames** works even with no saves. Choose Lava Rises or Infection on Minecraft 26.3. Left and Right switch between new terrain and copying a save. Press Cross twice to create. Open the new save in Singleplayer and let the other players join.
+- **Square → Minigames** works even with no saves. Choose Lava Rises, Infection or Manhunt on Minecraft 26.3. Left and Right switch between new terrain and copying a save. Press Cross twice to create. Open the new save in Singleplayer and let the other players join.
 - **Options → Modrinth** uses the highlighted save and filters by the instance version. Triangle opens search, L1/R1 change pages and Square switches between browsing and installed packs. Press Cross twice to install, enable or disable a pack. Circle cancels confirmation. Changes include a backup and apply on the next world load.
-- **P1 holds D-pad Right** in either lobby for 0.6 seconds to start. Circle cancels during the countdown. Infection uses `/trigger setup set 100`. Gather supplies before one player becomes infected.
+- **P1 holds D-pad Right** in the lobby for 0.6 seconds to start. Circle cancels during the countdown. Infection uses `/trigger setup set 100`. Gather supplies before one player becomes infected.
 - **Spectators** can press L1 or R1 to reopen the closed spectator hotbar. Use the bumpers again to scroll. Check both players after elimination and again after the bar fades.
 
 ### Host Lava Rises on Minecraft Java 26.3

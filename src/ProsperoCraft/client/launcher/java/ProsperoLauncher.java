@@ -400,7 +400,7 @@ public final class ProsperoLauncher {
   current=new ProsperoLauncher(auth,storage);
   current.migrationClosed=true;
   current.heap=new ProsperoHeap(Path.of(System.getProperty("ps5.report.root","/download0")),
-      System.getProperty("mcvr.heap","4"),Runtime.getRuntime().maxMemory());
+      System.getProperty("mcvr.heap","8"),Runtime.getRuntime().maxMemory());
   var reportRoot=System.getProperty("ps5.report.root");
   if(reportRoot!=null)current.lastFailure=ProsperoFailure.read(Path.of(reportRoot));
   String shortcut=System.getenv("MCVR_HOME_INSTANCE");
@@ -499,9 +499,12 @@ public final class ProsperoLauncher {
   return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id,saveMinigames());
  }
  public static synchronized String createCouchGame(String id,String map,int[] values)throws Exception{
+  return createCouchGame(id,map,values,"");
+ }
+ public static synchronized String createCouchGame(String id,String map,int[] values,String seed)throws Exception{
   var instance=current.detail;
   if(instance==null||!instance.couch)throw new IllegalStateException("Couch instance required");
-  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).configured(id,map,values,saveMinigames());
+  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).configured(id,map,values,saveMinigames(),seed);
  }
  static void prepareCouch()throws java.io.IOException{
   System.clearProperty("mcvr.playit.path");
@@ -1973,7 +1976,7 @@ public final class ProsperoLauncher {
    f[7]="L1 / R1  Tabs     X  Select     CIRCLE  Back     OPTIONS  Controls";
    settingsFirst=Math.min(settingsFirst,row);
    if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
-   f[85]=heap==null?ProsperoHeap.LABELS.get(1):ProsperoHeap.LABELS.get(heap.selected);
+   f[85]=heap==null?ProsperoHeap.LABELS.get(ProsperoHeap.SIZES.indexOf(8)):ProsperoHeap.LABELS.get(heap.selected);
    f[87]=losslessStatus;
    f[86]=heap==null?"Restart MCVR after changing the preset.":heap.detail();
    f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);

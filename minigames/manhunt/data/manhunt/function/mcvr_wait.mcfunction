@@ -8,3 +8,4 @@ execute if score @s mcvr_wait matches 1..20 run title @s actionbar {"text":"Resp
 scoreboard players remove @s mcvr_wait 1
 execute if score @s mcvr_wait matches 0 run function manhunt:spawn/return
 execute if score @s mcvr_wait matches 0 run gamemode survival @s
+execute if score @s mcvr_wait matches 0 if entity @s[team=mh_hunter] at @s run function manhunt:compass/give

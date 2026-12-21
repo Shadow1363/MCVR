@@ -319,7 +319,7 @@ public final class ClientStartup25 {
         ||"01.000.286".equals(ProsperoBuild.VERSION)||"01.000.287".equals(ProsperoBuild.VERSION)||"01.000.288".equals(ProsperoBuild.VERSION)
         ||(("01.000.302".equals(ProsperoBuild.VERSION)||"01.000.303".equals(ProsperoBuild.VERSION)||"01.000.304".equals(ProsperoBuild.VERSION)||"01.000.305".equals(ProsperoBuild.VERSION)||"01.000.306".equals(ProsperoBuild.VERSION)||"01.000.307".equals(ProsperoBuild.VERSION)||"01.000.308".equals(ProsperoBuild.VERSION)||"01.000.309".equals(ProsperoBuild.VERSION)||"01.000.310".equals(ProsperoBuild.VERSION)||"01.000.311".equals(ProsperoBuild.VERSION)||"01.000.312".equals(ProsperoBuild.VERSION)||"01.000.313".equals(ProsperoBuild.VERSION)||"01.000.314".equals(ProsperoBuild.VERSION)||"01.000.315".equals(ProsperoBuild.VERSION)||"01.000.316".equals(ProsperoBuild.VERSION))&&layout==Layout.NAMED))
         ?new FrameStallProbe(minecraft,game,runningClient,owner,console):null;
-    for(int count=0;count<300&&System.nanoTime()<deadline;count++) {
+    for(int count=0;owner.isAlive() && (layout==Layout.NAMED || (count<300&&System.nanoTime()<deadline));count++) {
      var result=new java.util.concurrent.CompletableFuture<String>();
      execute.invoke(runningClient,(Runnable)()->{
       if(result.isCancelled())return;
@@ -344,11 +344,13 @@ public final class ClientStartup25 {
      try {
       String report=result.get(4,java.util.concurrent.TimeUnit.SECONDS);
       inWorld=!report.isEmpty();
-      if(inWorld)console.println(report);
+      if(inWorld && (count<300 || count%15==0))console.println(report);
      }catch(java.util.concurrent.TimeoutException stalled) {
       result.cancel(false);
       console.println("PS5_FRAME render task timeout uptimeMs="+vm.getUptime());
-      if (layout != Layout.NAMED) {
+      {
+       var heap=Runtime.getRuntime();
+       console.println("PS5_TIMEOUT render="+owner.getState()+" usedMiB="+((heap.totalMemory()-heap.freeMemory())>>20)+" committedMiB="+(heap.totalMemory()>>20));
        var stack = owner.getStackTrace();
        for (int frame = 0; frame < Math.min(stack.length, 12); frame++)
         console.println("  at " + stack[frame]);

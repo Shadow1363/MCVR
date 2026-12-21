@@ -9,3 +9,9 @@ For Minecraft Java 26.3. Use a fresh survival world. The lobby replaces the firs
 Hunter freeze and protection are measured from the start. The optional runner speed and jump boost lasts 15 seconds. Normal keeps vanilla drops. Boosted adds a 50% chance of one bonus item per player kill. Guaranteed adds one every time. Rods apply to blazes and pearls to endermen. Piglin trades are unchanged. Players arriving after the start spectate.
 
 Original MCVR data pack. GPL-3.0-or-later. See LICENSE.
+
+## Lobby and tracking
+
+A 16 × 16 border surrounds the first player's arrival point during role selection. A valid match start restores the normal world limits. Use a fresh generated world. In MCVR you can enter a seed before creation to replay the terrain.
+
+Hunters receive a compass on match start and respawn. Every second it points at the nearest active runner in the hunter's dimension. It reads “No runner here” if there is no eligible target. The tracker can move between inventory slots, the hotbar and the offhand. Ordinary compasses stay unchanged.

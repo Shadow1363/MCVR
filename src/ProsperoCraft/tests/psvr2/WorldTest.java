@@ -141,6 +141,9 @@ public class WorldTest {
   }finally{ApprovedMenuTest.set(app,"current",null);}
  }
  public static void main(String[] args)throws Exception{
+  assert ProsperoPacks.parseSeed(" -9223372036854775808 ")==Long.MIN_VALUE;
+  assert ProsperoPacks.parseSeed("0")==0L;
+  assert ProsperoPacks.parseSeed("Race")=="Race".hashCode();
   Path root=Files.createTempDirectory("test60").toRealPath();
   try{
    var lib=new ProsperoLibrary(root);

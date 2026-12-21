@@ -132,6 +132,9 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             if (java.util.Arrays.stream(title.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$minigames")))
                 throw new AssertionError("Missing Minigames button");
             Class.forName("dev.couchcraft.gui.MinigamesScreen", false, loader);
+            var optionsType = Class.forName("net.minecraft.client.Options", false, loader);
+            if (java.util.Arrays.stream(optionsType.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$limitDistance")))
+                throw new AssertionError("Missing Manhunt distance hook");
             var pause = Class.forName("net.minecraft.client.gui.screens.PauseScreen", false, loader);
             if (java.util.Arrays.stream(pause.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$settings")))
                 throw new AssertionError("Missing lobby settings button");
@@ -257,6 +260,20 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
                     || PadMath.crouch(true,true,true,true) || PadMath.crouch(true,false,false,false)
                     || !PadMath.crouch(false,false,false,true)) throw new AssertionError("pad movement");
             System.out.println("PASS remote stick directions, crouch toggle and hold");
+            var delay = new JoinDelay();
+            long now = 0;
+            if (delay.update(now, false, false) != -1 || delay.update(now, true, false) != 10)
+                throw new AssertionError("hold while loading");
+            if (delay.update(now += 20_000_000_000L, true, false) != 10)
+                throw new AssertionError("long frame bypassed grace period");
+            delay.update(now, true, true);
+            delay.update(now += 30_000_000_000L, true, false);
+            for (int i=0; i<38; i++) delay.update(now += 250_000_000L, true, false);
+            if (delay.ready() || delay.update(now += 250_000_000L, true, false) != 0)
+                throw new AssertionError("ten active seconds");
+            delay.reset();
+            if (delay.ready() || delay.update(now,true,false)!=10) throw new AssertionError("guest reset");
+            System.out.println("PASS local join delay, loading, pause, freeze and guest reset");
             var joins = new Couch.JoinQueue<String>();
             if (joins.offer(0,"host") || joins.offer(4,"invalid")
                     || !joins.offer(3,"four") || !joins.offer(1,"two") || !joins.offer(2,"three")

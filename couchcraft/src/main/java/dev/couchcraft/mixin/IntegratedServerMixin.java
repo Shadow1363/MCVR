@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Runs on the server thread. If the world allows commands, couch guests may use them like the host. */
 @Mixin(IntegratedServer.class)
 public abstract class IntegratedServerMixin implements MinigameCatalog.Access {
+    @Override public boolean mcvr$manhunt(){return mcvr$round.manhunt();}
     @Override public MinigameCatalog.Lobby mcvr$lobby(){return mcvr$round.lobby();}
     @Unique private final MatchReturn mcvr$round = new MatchReturn();
 

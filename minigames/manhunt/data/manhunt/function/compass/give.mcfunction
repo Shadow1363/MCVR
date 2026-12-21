@@ -1,0 +1,2 @@
+execute unless items entity @s inventory.* minecraft:compass[minecraft:custom_data~{mh_tracker:1b}] unless items entity @s hotbar.* minecraft:compass[minecraft:custom_data~{mh_tracker:1b}] unless items entity @s weapon.offhand minecraft:compass[minecraft:custom_data~{mh_tracker:1b}] run give @s minecraft:compass[minecraft:custom_data={mh_tracker:1b},minecraft:enchantments={"minecraft:vanishing_curse":1},minecraft:custom_name="Runner tracker"]
+function manhunt:compass/update

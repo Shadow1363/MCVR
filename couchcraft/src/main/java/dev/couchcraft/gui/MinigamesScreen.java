@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 /** The launcher owns the preset files. Only a completed save folder crosses into Fabric. */
 public final class MinigamesScreen extends Screen {
     private int page,worldIndex;
+    private String seed = "";
     private int[] settings;
     private int perPage(){return Math.clamp((height-92)/46,1,5);}
     private final Screen parent;
@@ -71,6 +72,7 @@ public final class MinigamesScreen extends Screen {
 
     private void choose(Game game) {
         choice = game;
+        seed = "";
         settings = game.defaults();
         worldIndex=0;
         error=null;
@@ -114,9 +116,19 @@ public final class MinigamesScreen extends Screen {
             }).bounds(x+w-90,cy-count*23-36,90,20).build());
         } else {
             var world=choice.worlds().get(worldIndex);
+            boolean generated = world.id().equals("generated");
+            int mapWidth = generated ? (w-4)/2 : w;
+            if (generated) {
+                String label = seed.isBlank() ? "Seed: Random" : "Seed: " + seed;
+                addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(label,w-mapWidth-15)),
+                    b -> minecraft.gui.setScreen(NameEntryScreen.seed(this,seed,value -> {
+                        seed=value.trim();
+                        minecraft.gui.setScreen(this);
+                    }))).bounds(x+mapWidth+4,cy-28,w-mapWidth-4,20).build());
+            }
             var maps=addRenderableWidget(Button.builder(Component.literal("Map: "+world.title()),b->{
                 worldIndex=(worldIndex+1)%choice.worlds().size();rebuildWidgets();
-            }).bounds(x,cy-28,w,20).build());
+            }).bounds(x,cy-28,mapWidth,20).build());
             maps.active=choice.worlds().size()>1;
             addRenderableWidget(Button.builder(Component.literal("Minigame settings"),b->{
                 minecraft.gui.setScreen(new MinigameSettingsScreen(this,choice,settings,v->{
@@ -134,10 +146,11 @@ public final class MinigamesScreen extends Screen {
         if (pending != null || choice == null) return;
         String id=choice.id(),map=choice.worlds().get(worldIndex).id();
         int[] config=settings.clone();
+        String worldSeed=map.equals("generated") ? seed : "";
         error = null;
         pending = CompletableFuture.supplyAsync(() -> {
             try {
-                return (String)launcher().getMethod("createCouchGame",String.class,String.class,int[].class).invoke(null,id,map,config);
+                return (String)launcher().getMethod("createCouchGame",String.class,String.class,int[].class,String.class).invoke(null,id,map,config,worldSeed);
             } catch (ReflectiveOperationException e) {
                 throw new CompletionException(e);
             }

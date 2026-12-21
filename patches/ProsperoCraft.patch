@@ -1130,18 +1130,23 @@ index 0000000..cf15133
 +}
 diff --git a/client/launcher/java/ProsperoHeap.java b/client/launcher/java/ProsperoHeap.java
 new file mode 100644
-index 0000000..b276941
+index 0000000..81c03ae
 --- /dev/null
 +++ b/client/launcher/java/ProsperoHeap.java
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,73 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +import java.io.IOException;
 +import java.nio.file.*;
 +import java.util.List;
 +
 +final class ProsperoHeap {
-+    static final List<String> LABELS = List.of("Compact  3 GB", "Standard  4 GB", "Extended  5 GB (experimental)",
-+        "High  6 GB (tested on PS5)", "Test  7 GB (experimental)", "Max  8 GB (tested on PS5 Pro)");
++    static final List<Integer> SIZES = List.of(3,5,6,7,8,10);
++    static final List<String> LABELS = SIZES.stream().map(gb -> switch(gb) {
++        case 3 -> "Compact  3 GB";
++        case 6 -> "High  6 GB (tested on PS5)";
++        case 8 -> "Default  8 GB (tested on PS5 Pro)";
++        default -> "Test  " + gb + " GB (experimental)";
++    }).toList();
 +    private final Path saved, pending;
 +    private final int active;
 +    int selected;
@@ -1152,17 +1157,19 @@ index 0000000..b276941
 +        saved = root.resolve("mcvr-heap.cfg");
 +        pending = root.resolve("mcvr-heap.boot");
 +        active = (int)(maxBytes >> 30);
-+        recovered = "recovered".equals(status);
-+        int requested = status != null && status.length() == 1 && status.charAt(0) >= '3'
-+            && status.charAt(0) <= '8' ? status.charAt(0) - '0' : 3;
-+        if (requested != active) recovered = true;
++        recovered = !SIZES.contains(active) || !Integer.toString(active).equals(status);
 +        try {
 +            if (recovered) {
 +                persist(0);
 +                Files.deleteIfExists(pending);
-+            } else if (requested > 3) {
-+                Files.move(pending, saved, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-+                selected = active - 3;
++            } else if (active > 3) {
++                selected = SIZES.indexOf(active);
++                if (active == 8 && !Files.readString(pending).equals("8")) {
++                    persist(selected);
++                    Files.deleteIfExists(pending);
++                } else {
++                    Files.move(pending, saved, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
++                }
 +            }
 +        } catch (IOException failure) {
 +            warning = "Could not confirm preset. Check storage before restart.";
@@ -1173,7 +1180,7 @@ index 0000000..b276941
 +    private void persist(int choice) throws IOException {
 +        Path tmp = Files.createTempFile(saved.getParent(), ".mcvr-heap-", ".tmp");
 +        try {
-+            Files.writeString(tmp, Integer.toString(choice + 3), StandardOpenOption.TRUNCATE_EXISTING);
++            Files.writeString(tmp, Integer.toString(SIZES.get(choice)), StandardOpenOption.TRUNCATE_EXISTING);
 +            Files.move(tmp, saved, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 +        } finally { Files.deleteIfExists(tmp); }
 +    }
@@ -1195,12 +1202,13 @@ index 0000000..b276941
 +    String detail() {
 +        if (!warning.isEmpty()) return warning;
 +        if (recovered) return "Startup interrupted or preset invalid. Restored 3 GB.";
-+        if (selected + 3 != active) return active + " GB active. Close and reopen MCVR to apply " + (selected + 3) + " GB.";
++        if (SIZES.get(selected) != active) return active + " GB active. Close and reopen MCVR to apply " + (SIZES.get(selected)) + " GB.";
++        if (active == 10) return "10 GB test active. Switch to 8 GB if gameplay is unstable.";
 +        return active + " GB active for all instances. Changes require restarting MCVR.";
 +    }
 +}
 diff --git a/client/launcher/java/ProsperoLauncher.java b/client/launcher/java/ProsperoLauncher.java
-index 126e4a5..20deee4 100644
+index 126e4a5..273c6a9 100644
 --- a/client/launcher/java/ProsperoLauncher.java
 +++ b/client/launcher/java/ProsperoLauncher.java
 @@ -4,10 +4,327 @@ import java.util.*;
@@ -1587,7 +1595,7 @@ index 126e4a5..20deee4 100644
    current=new ProsperoLauncher(auth,storage);
    current.migrationClosed=true;
 +  current.heap=new ProsperoHeap(Path.of(System.getProperty("ps5.report.root","/download0")),
-+      System.getProperty("mcvr.heap","4"),Runtime.getRuntime().maxMemory());
++      System.getProperty("mcvr.heap","8"),Runtime.getRuntime().maxMemory());
    var reportRoot=System.getProperty("ps5.report.root");
    if(reportRoot!=null)current.lastFailure=ProsperoFailure.read(Path.of(reportRoot));
 -  String serving=System.getenv("PROSPERO_SERVER_VERSION");
@@ -1634,7 +1642,7 @@ index 126e4a5..20deee4 100644
     return;
    }
    if(busy)return;
-@@ -133,170 +470,61 @@ public final class ProsperoLauncher {
+@@ -133,170 +470,64 @@ public final class ProsperoLauncher {
     case 1->{if(confirm){dropdown(4,settings.workers-1);return;}settings.workers=Math.clamp(settings.workers+direction,1,6);}
     case 2->settings.reducedMotion=!settings.reducedMotion;
     case 3->{settings.snapshots=!settings.snapshots;versions=List.of();}
@@ -1703,9 +1711,12 @@ index 126e4a5..20deee4 100644
 +  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id,saveMinigames());
 + }
 + public static synchronized String createCouchGame(String id,String map,int[] values)throws Exception{
++  return createCouchGame(id,map,values,"");
++ }
++ public static synchronized String createCouchGame(String id,String map,int[] values,String seed)throws Exception{
 +  var instance=current.detail;
 +  if(instance==null||!instance.couch)throw new IllegalStateException("Couch instance required");
-+  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).configured(id,map,values,saveMinigames());
++  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).configured(id,map,values,saveMinigames(),seed);
 + }
 + static void prepareCouch()throws java.io.IOException{
 +  System.clearProperty("mcvr.playit.path");
@@ -1842,18 +1853,18 @@ index 126e4a5..20deee4 100644
 +  try{
 +   new ProsperoGuestAccounts(current.library,current.detail).publishNames(current.session==null?"":current.session.id);
 +  }catch(Exception unavailable){System.err.println("PS5_COUCH guest account labels unavailable");}
-  }
-- static String prepareControlifyKeyboard()throws java.io.IOException{return ProsperoControlifyKeyboard.prepare(selectedWork(),current.detail.version,current.detail.loader,
++ }
 + static String prepareVR()throws Exception{
 +  var instance=current.detail;
 +  return ProsperoVR.prepare(instance.psvr2||instance.hybrid,instance.version,instance.loader,selectedWork(),
 +      Path.of("/app0/assets/java25/ports/vivecraft-psvr2.jar"));
-+ }
+  }
+- static String prepareControlifyKeyboard()throws java.io.IOException{return ProsperoControlifyKeyboard.prepare(selectedWork(),current.detail.version,current.detail.loader,
 + static String prepareControlifyKeyboard()throws java.io.IOException{if(current.detail.couch)return "SKIPPED_COUCH";if(current.detail.psvr2)return "SKIPPED_PSVR2";return ProsperoControlifyKeyboard.prepare(selectedWork(),current.detail.version,current.detail.loader,
       Path.of("/app0/assets/java25/ports/prosperocraft-controlify-keyboard.jar"));}
   static String selectedRenderSize(){int[]size=ProsperoLibrary.RESOLUTIONS[current.library.settings().resolution];return size[0]+"x"+size[1];}
   static Path selectedWork(){return current.library.game(current.detail);}
-@@ -352,15 +580,268 @@ public final class ProsperoLauncher {
+@@ -352,15 +583,268 @@ public final class ProsperoLauncher {
   static boolean selectedResidentJna(){return current.receipt!=null&&(selected121()||current.receipt.classpath.stream().anyMatch(p->p.endsWith("/jna-5.19.1.jar")));}
   static boolean verifySelected()throws Exception{current.installer.verify(current.receipt);return true;}
   public static String[] nativeTick(int buttons){return current.tick(buttons);}
@@ -2125,7 +2136,7 @@ index 126e4a5..20deee4 100644
   private void catalog(){message="Getting available Minecraft versions";runTask("CATALOG",attempt->{var result=installer.catalog(library.settings().snapshots,()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){versions=result;versionChoice=0;if(draftName.isEmpty()&&!versions.isEmpty())draftName=defaultName(versions.get(0).id());message="Choose a version, name and icon.";cached=null;}}});}
   private ProsperoAuth.View accountView(int attempt){return new ProsperoAuth.View(){public void stage(String text){synchronized(ProsperoLauncher.this){if(!cancelled(attempt)){message=text;cached=null;}}}public void code(String value,String address){synchronized(ProsperoLauncher.this){if(!cancelled(attempt)){code=value;uri=address;cached=null;}}}};}
   private void acceptAccount(ProsperoAuth.Session result,int attempt)throws Exception {acceptAccount(result,attempt,true);}
-@@ -385,7 +866,7 @@ public final class ProsperoLauncher {
+@@ -385,7 +869,7 @@ public final class ProsperoLauncher {
     message="Microsoft account selected.";return;
    }
    if(session==null){signIn();return;}
@@ -2134,7 +2145,7 @@ index 126e4a5..20deee4 100644
   }
   private void restoreAccount(){runTask("ACCOUNT",attempt->{String refresh;try{refresh=accounts.load();}catch(ProsperoAccountStore.SignInRequired changedApp){synchronized(this){if(!cancelled(attempt)){message=changedApp.getMessage();cached=null;}}return;}if(refresh.isEmpty())return;try{acceptAccount(auth.resume(refresh,accountView(attempt),()->cancelled(attempt)),attempt,false);}catch(ProsperoAuth.Failure failure){if(failure.code.equals("DECLINED")||failure.code.equals("REGISTRATION"))accounts.clear();throw failure;}});}
   private void signIn(){if(busy)return;message="Connecting to Microsoft";runTask("AUTH",attempt->acceptAccount(auth.signIn(accountView(attempt),()->cancelled(attempt)),attempt));}
-@@ -420,11 +901,16 @@ public final class ProsperoLauncher {
+@@ -420,11 +904,16 @@ public final class ProsperoLauncher {
    });
   }
   private void installDefaultContent(ProsperoLibrary.Instance instance,int attempt)throws Exception {
@@ -2154,7 +2165,7 @@ index 126e4a5..20deee4 100644
    }
    ProsperoInstall.active(()->cancelled(attempt));library.defaultContentInstalled(instance);
   }
-@@ -442,7 +928,7 @@ public final class ProsperoLauncher {
+@@ -442,7 +931,7 @@ public final class ProsperoLauncher {
    if(!launchable(instance.version,instance.loader)||!("SDL".equals(installed.window)||(ProsperoGraphics.glfw(instance.version)&&"GLFW".equals(installed.window)))){message="Coming soon for this version. Downloads are kept.";return;}
  
    if("fabric".equals(instance.loader)){var work=library.game(instance);ProsperoDependencies.prepareJavaCompatibility(modrinth.local(work,ProsperoModrinth.Kind.MOD).stream().filter(file->!file.disabled()).map(file->work.resolve("mods").resolve(file.filename())).toList(),work,instance.version);}
@@ -2163,7 +2174,7 @@ index 126e4a5..20deee4 100644
     Path work = library.game(instance);
     if (modrinth.hasControlify(work)) {
      try { ProsperoControlifyGuidePreset.prepare(work); }
-@@ -457,7 +943,7 @@ public final class ProsperoLauncher {
+@@ -457,7 +946,7 @@ public final class ProsperoLauncher {
   static boolean experimental(String version,String loader){return Prospero121.experimental(version,loader);}
   static boolean developmentTest(String version,String loader){return ProsperoGraphics.zink(version,loader)&&!Prospero121.supported(version,loader);}
   static boolean launchable(String version,String loader){return supported(version,loader)||developmentTest(version,loader);}
@@ -2172,7 +2183,7 @@ index 126e4a5..20deee4 100644
   private String fabricLabel(){return "Fabric";}
   static boolean selectedZink(){return current.receipt!=null&&ProsperoGraphics.zink(current.receipt.version,current.detail.loader);}
   static boolean configureSelectedSodiumLwjglTest(){return current.receipt!=null&&ProsperoGraphics.configureSodiumLwjglTest(current.receipt.version,current.detail.loader);}
-@@ -481,9 +967,8 @@ public final class ProsperoLauncher {
+@@ -481,9 +970,8 @@ public final class ProsperoLauncher {
    throw new IllegalArgumentException("Invalid keyboard direction");
   }
   private void beginName(int back){keyboardReturn=back;page=6;keyboard=back==12?(contentInstalled?installedQuery:contentQuery):back==5?detail.name:draftName;originalText=keyboard;key=0;}
@@ -2183,7 +2194,7 @@ index 126e4a5..20deee4 100644
   }
   private void keyboard(int buttons)throws Exception {
    if((buttons&0x80)!=0)key=keyboardMove(key,-1);if((buttons&0x20)!=0)key=keyboardMove(key,1);
-@@ -497,148 +982,27 @@ public final class ProsperoLauncher {
+@@ -497,148 +985,27 @@ public final class ProsperoLauncher {
  
    if((buttons&0x4000)!=0&&keyboard.length()<keyboardLimit())keyboard+=chars.charAt(key);
    if((buttons&0x1000)!=0&&!keyboard.isEmpty())keyboard=keyboard.substring(0,keyboard.length()-1);
@@ -2343,7 +2354,7 @@ index 126e4a5..20deee4 100644
   synchronized String[] tick(int buttons){
    int desktopTag=buttons>>>28;
    boolean action=desktopTag==0?(buttons&0xf008)!=0:
-@@ -649,7 +1013,6 @@ public final class ProsperoLauncher {
+@@ -649,7 +1016,6 @@ public final class ProsperoLauncher {
     migrationAfter=System.nanoTime()+600_000_000L;
    }
    String[] before=state();int serial=feedbackSerial;String[] after=tickModel(buttons);
@@ -2351,7 +2362,7 @@ index 126e4a5..20deee4 100644
    if(buttons==0)queueMigration();
    if(buttons!=0&&serial==feedbackSerial){
     boolean changed=false;for(int at:new int[]{2,8,9,10,11,12,13,15,19,22,24,26,27,28,29,30,31,64,68,75,79})changed|=!before[at].equals(after[at]);
-@@ -661,7 +1024,7 @@ public final class ProsperoLauncher {
+@@ -661,7 +1027,7 @@ public final class ProsperoLauncher {
    return !migrationClosed&&!busy&&!webMutating&&web==null&&!launch&&!launchPrepared&&epoch==migrationEpoch;
   }
   private void queueMigration(){
@@ -2360,7 +2371,7 @@ index 126e4a5..20deee4 100644
        System.nanoTime()<migrationAfter||!migrationAllowed(migrationEpoch))return;
    var instances=library.instances();
    var chosen=detail!=null&&library.usesLegacy(detail)&&!migrationFailed.contains(detail.id)?detail:
-@@ -726,19 +1089,14 @@ public final class ProsperoLauncher {
+@@ -726,19 +1092,14 @@ public final class ProsperoLauncher {
     }
    }
   }
@@ -2383,7 +2394,7 @@ index 126e4a5..20deee4 100644
   }
   private void createInstance(){page=1;tab=0;top=false;row=0;if(versions.isEmpty()&&!busy)catalog();}
   private int cardCount(){return library.instances().size()+1;}
-@@ -752,13 +1110,99 @@ public final class ProsperoLauncher {
+@@ -752,13 +1113,99 @@ public final class ProsperoLauncher {
   private void cardPage(int direction){int next=selected/8*8+direction*8;if(next>=0&&next<cardCount()){selected=Math.min(cardCount()-1,next+selected%8);top=false;}}
   private int listFirst=0,listReturnFirst=0;
   private int visibleListFirst(int size){int visible=page==13?7:8;listFirst=Math.max(0,Math.min(Math.min(listFirst,row),Math.max(0,size-visible)));if(row>=listFirst+visible)listFirst=row-visible+1;return listFirst;}
@@ -2486,7 +2497,7 @@ index 126e4a5..20deee4 100644
   private int hitStart;
   private Thread thumbnails;
   private void stopThumbnails(){
-@@ -787,17 +1231,17 @@ public final class ProsperoLauncher {
+@@ -787,17 +1234,17 @@ public final class ProsperoLauncher {
   private void browse(int offset,int focus){
    if(busy)return;
    stopThumbnails();
@@ -2510,7 +2521,7 @@ index 126e4a5..20deee4 100644
       icons.put(local.project(),modrinth.cachedIcon(game,local.project()));
     }
     synchronized(this){
-@@ -832,8 +1276,307 @@ public final class ProsperoLauncher {
+@@ -832,8 +1279,307 @@ public final class ProsperoLauncher {
    contentOffset=offset;row=focus;
   }
   private static final int SHADOW_BUTTON=16,INSTALLED_BUTTON=17;
@@ -2819,7 +2830,7 @@ index 126e4a5..20deee4 100644
    allInstalled=localContent=List.of();contentTotal=0;browse();
   }
   private void searchInput(int b)throws Exception{
-@@ -868,6 +1611,10 @@ public final class ProsperoLauncher {
+@@ -868,6 +1614,10 @@ public final class ProsperoLauncher {
    if((b&0x20)!=0&&slot%cols<cols-1&&slot+1<contentRows()){row++;return;}
    if((b&0x4000)==0)return;
    var hit=visibleHit(slot);
@@ -2830,7 +2841,7 @@ index 126e4a5..20deee4 100644
    var matches=localContent.stream().filter(i->i.project().equals(hit.id())).toList();
    if(matches.size()==1){
     stopThumbnails();pendingUninstall=matches.getFirst();uninstallReturnRow=row;page=14;row=0;return;
-@@ -907,7 +1654,7 @@ public final class ProsperoLauncher {
+@@ -907,7 +1657,7 @@ public final class ProsperoLauncher {
     if(contentTotal>0)moveInstalled(contentOffset+Math.max(0,slot)+((b&0x200)!=0?capacity():-capacity()),false);
     return true;
    }
@@ -2839,7 +2850,7 @@ index 126e4a5..20deee4 100644
     boolean mods=contentKind==ProsperoModrinth.Kind.MOD;
     if((b&0x80)!=0)row=!mods&&row==2?0:Math.max(0,row-1);
     if((b&0x20)!=0)row=!mods&&row==0?2:Math.min(3,row+1);
-@@ -941,30 +1688,23 @@ public final class ProsperoLauncher {
+@@ -941,30 +1691,23 @@ public final class ProsperoLauncher {
   }
   private int contentRows(){return contentInstalled?Math.min(capacity(),Math.max(0,localContent.size()-contentOffset)):Math.min(capacity(),Math.max(0,hitStart+contentHits.size()-contentOffset));}
   private void contentInput(int buttons)throws Exception {
@@ -2879,7 +2890,7 @@ index 126e4a5..20deee4 100644
     }
     synchronized(this){if(!cancelled(attempt)){message="Downloads and required dependencies complete.";feedback("success");cached=null;}}
    });
-@@ -980,23 +1720,33 @@ public final class ProsperoLauncher {
+@@ -980,23 +1723,33 @@ public final class ProsperoLauncher {
     int expected=(command>>>20)&255,kind=(command>>>16)&15,target=command&0x7fff;
     if(expected!=page||page==5&&kind==3&&target==2&&!canUseMods())return state();
     boolean click=(command&0x8000)!=0;
@@ -2924,7 +2935,7 @@ index 126e4a5..20deee4 100644
    }else if(tag==2){int key=command&255;
     if(key==1)return tickModel(page==6?0x8000:0x4000);
     if(key==2&&page==6){if(!keyboard.isEmpty())keyboard=keyboard.substring(0,keyboard.offsetByCodePoints(keyboard.length(),-1));}
-@@ -1005,26 +1755,33 @@ public final class ProsperoLauncher {
+@@ -1005,26 +1758,33 @@ public final class ProsperoLauncher {
    cached=null;return state();
   }
   private String[] tickModel(int buttons){
@@ -2970,7 +2981,7 @@ index 126e4a5..20deee4 100644
      else if(!webMutating&&web!=null){var status=web.status();if(!status.addresses().isEmpty()&&(buttons&0xa0)!=0)webAddress=Math.floorMod(webAddress+((buttons&0x20)!=0?1:-1),status.addresses().size());}
      if(buttons!=0)cached=null;return state();
     }
-@@ -1034,7 +1791,7 @@ public final class ProsperoLauncher {
+@@ -1034,7 +1794,7 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
      else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
       if((buttons&0x4000)!=0){if(row==0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
@@ -2979,7 +2990,7 @@ index 126e4a5..20deee4 100644
       }
      }if(buttons!=0)cached=null;return state();
     }
-@@ -1042,57 +1799,69 @@ public final class ProsperoLauncher {
+@@ -1042,57 +1802,69 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=2;row=SETTINGS_CONTROLS;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(22,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(22,row+1);if((buttons&0x4000)!=0){if(row==0){library.settings().controllerKeys=ProsperoInput.DEFAULT.clone();library.save();message="Default controller bindings restored.";}else{bindingIndex=row+7;int choice=ProsperoInput.CODES.indexOf(library.settings().controllerKeys[bindingIndex]);dropdown(7,Math.max(0,choice));}}}if(buttons!=0)cached=null;return state();
     }
     if(page==12){contentInput(buttons);if(buttons!=0)cached=null;return state();}
@@ -3069,7 +3080,7 @@ index 126e4a5..20deee4 100644
     feedback("error");
    }
    return state();
-@@ -1114,17 +1883,32 @@ public final class ProsperoLauncher {
+@@ -1114,17 +1886,32 @@ public final class ProsperoLauncher {
    return String.format(Locale.ROOT,"  ·  %.1f MB/s  ·  %s",bytesPerSecond/1048576.0,left);
   }
   private String[] state(){
@@ -3108,7 +3119,7 @@ index 126e4a5..20deee4 100644
     if(contentInstalled){
      var item=localContent.get(contentOffset+n);
      f[111+n]=(item.disabled()?"[D] ":"[I] ")+item.title();
-@@ -1135,23 +1919,33 @@ public final class ProsperoLauncher {
+@@ -1135,23 +1922,33 @@ public final class ProsperoLauncher {
      var hit=visibleHit(n);
      boolean queued=contentQueue.stream().anyMatch(q->q.project().equals(hit.id())&&q.kind()==contentKind);
      boolean installed=localContent.stream().anyMatch(i->i.project().equals(hit.id()));
@@ -3148,7 +3159,7 @@ index 126e4a5..20deee4 100644
    if(page==15){
     f[7]="CIRCLE  Close browser management";f[107]=web==null?webError:web.status().state();f[108]="";f[109]="";f[110]="";
     if(web!=null){var status=web.status();if(!status.addresses().isEmpty()&&status.state().equals("Ready")){
-@@ -1160,7 +1954,7 @@ public final class ProsperoLauncher {
+@@ -1160,7 +1957,7 @@ public final class ProsperoLauncher {
      var qr=ProsperoQrCode.encodeText(address,ProsperoQrCode.Ecc.MEDIUM);StringBuilder matrix=new StringBuilder();int size=qr.size+8;matrix.append(size).append(':');for(int y=-4;y<qr.size+4;y++)for(int x=-4;x<qr.size+4;x++)matrix.append(qr.getModule(x,y)?'1':'0');f[102]=matrix.toString();
     }}
    }
@@ -3157,11 +3168,11 @@ index 126e4a5..20deee4 100644
    if(page==4&&detail!=null&&lastFailure!=null&&detail.id.equals(lastFailure.instance())){
     f[107]=lastFailure.reason().title;f[108]=lastFailure.reason().action;
    }
-@@ -1179,56 +1973,37 @@ public final class ProsperoLauncher {
+@@ -1179,56 +1976,37 @@ public final class ProsperoLauncher {
     f[7]="L1 / R1  Tabs     X  Select     CIRCLE  Back     OPTIONS  Controls";
     settingsFirst=Math.min(settingsFirst,row);
     if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
-+   f[85]=heap==null?ProsperoHeap.LABELS.get(1):ProsperoHeap.LABELS.get(heap.selected);
++   f[85]=heap==null?ProsperoHeap.LABELS.get(ProsperoHeap.SIZES.indexOf(8)):ProsperoHeap.LABELS.get(heap.selected);
 +   f[87]=losslessStatus;
 +   f[86]=heap==null?"Restart MCVR after changing the preset.":heap.detail();
     f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);
@@ -3911,10 +3922,10 @@ index c04bc76..a18245e 100644
       if(roots.stream().noneMatch(s->s.project.equals(project)))roots.add(new Selection(project,project,Kind.MOD));rootPins.put(project,latest);changed=true;
 diff --git a/client/launcher/java/ProsperoPacks.java b/client/launcher/java/ProsperoPacks.java
 new file mode 100644
-index 0000000..d7eab10
+index 0000000..2b2e427
 --- /dev/null
 +++ b/client/launcher/java/ProsperoPacks.java
-@@ -0,0 +1,307 @@
+@@ -0,0 +1,319 @@
 +/* SPDX-License-Identifier: GPL-3.0-or-later */
 +import com.google.gson.*;
 +import java.io.*;
@@ -3945,7 +3956,15 @@ index 0000000..d7eab10
 + }
 + static String hint(String id){return CATALOG.stream().filter(g->g.id.equals(id)).findFirst().orElseThrow().hint;}
 + String configured(String id,String world,int[] settings,boolean keep)throws Exception{
-+  return createSave(preset(id),null,keep,world,settings).folder();
++  return configured(id,world,settings,keep,"");
++ }
++ String configured(String id,String world,int[] settings,boolean keep,String seed)throws Exception{
++  return createSave(preset(id),null,keep,world,settings,seed).folder();
++ }
++ static long parseSeed(String input){
++  String value=input.trim();
++  if(value.isEmpty())return new Random().nextLong();
++  try{return Long.parseLong(value);}catch(NumberFormatException ignored){return value.hashCode();}
 + }
 + String createMap(String id,String world,boolean keep)throws Exception{
 +  return createSave(preset(id),null,keep,world,null).name();
@@ -4122,7 +4141,8 @@ index 0000000..d7eab10
 +  return new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(file,StandardOpenOption.CREATE_NEW)));
 + }
 + // New saves use the 26.3 data layout. The game generates chunks and chooses spawn on first load.
-+ static void fresh(Path dir,String name)throws IOException{
++ static void fresh(Path dir,String name)throws IOException{fresh(dir,name,"");}
++ static void fresh(Path dir,String name,String seed)throws IOException{
 +  try(var out=nbt(dir.resolve("level.dat"))){
 +   tag(out,10,"");tag(out,10,"Data");
 +   number(out,"DataVersion",5023);number(out,"version",19133);
@@ -4136,7 +4156,7 @@ index 0000000..d7eab10
 +  }
 +  try(var out=nbt(dir.resolve("data/minecraft/world_gen_settings.dat"))){
 +   tag(out,10,"");number(out,"DataVersion",5023);tag(out,10,"data");
-+   tag(out,4,"seed");out.writeLong(new Random().nextLong());
++   tag(out,4,"seed");out.writeLong(parseSeed(seed));
 +   tag(out,1,"generate_structures");out.writeByte(1);
 +   tag(out,10,"dimensions");
 +   for(String dim:List.of("overworld","the_nether","the_end")){
@@ -4165,6 +4185,9 @@ index 0000000..d7eab10
 +  return createSave(preset,map,keep,null,null);
 + }
 + private Created createSave(Preset preset,ProsperoWorlds.Entry map,boolean keep,String worldId,int[] settings)throws Exception{
++  return createSave(preset,map,keep,worldId,settings,"");
++ }
++ private Created createSave(Preset preset,ProsperoWorlds.Entry map,boolean keep,String worldId,int[] settings,String seed)throws Exception{
 +  var options=maps(preset.id);
 +  World world=worldId==null?options.getFirst():options.stream().filter(w->w.id.equals(worldId)).findFirst().orElseThrow();
 +  if(map!=null)world=options.stream().filter(w->w.map==null).findFirst().orElseThrow(()->new IOException("Choose one of the included maps."));
@@ -4187,7 +4210,7 @@ index 0000000..d7eab10
 +     require(meta.version.equals(version),"Map version does not match the instance.");
 +     meta.rename(stage,name);
 +    }finally{Files.deleteIfExists(archive);}
-+   }else if(map==null)fresh(stage,name);
++   }else if(map==null)fresh(stage,name,seed);
 +   else{
 +    require(map.path().getParent().equals(saves)&&new ProsperoWorlds.Metadata(map.path()).version.equals(version),"Open and save the map in this Minecraft version first.");
 +    Path lock=map.path().resolve("session.lock");ProsperoDownloads.noLinks(lock);
@@ -5842,10 +5865,10 @@ index 0000000..905f0c3
 +}
 diff --git a/client/launcher/mcvr_heap.hpp b/client/launcher/mcvr_heap.hpp
 new file mode 100644
-index 0000000..608a65c
+index 0000000..340e24c
 --- /dev/null
 +++ b/client/launcher/mcvr_heap.hpp
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,64 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <cstdio>
@@ -5862,13 +5885,13 @@ index 0000000..608a65c
 +};
 +inline constexpr Profile compact{"-Xmx3072m", "-XX:SoftMaxHeapSize=2304m", "-Dmcvr.heap=3"};
 +inline constexpr Profile fallback{"-Xmx3072m", "-XX:SoftMaxHeapSize=2304m", "-Dmcvr.heap=recovered"};
-+inline constexpr Profile standard{"-Xmx4096m", "-XX:SoftMaxHeapSize=3072m", "-Dmcvr.heap=4"};
-+inline constexpr Profile extended{"-Xmx5120m", "-XX:SoftMaxHeapSize=4096m", "-Dmcvr.heap=5"};
-+
-+inline constexpr Profile high{"-Xmx6144m", "-XX:SoftMaxHeapSize=5120m", "-Dmcvr.heap=6"};
-+
-+inline constexpr Profile test7{"-Xmx7168m", "-XX:SoftMaxHeapSize=6144m", "-Dmcvr.heap=7"};
-+inline constexpr Profile test8{"-Xmx8192m", "-XX:SoftMaxHeapSize=7168m", "-Dmcvr.heap=8"};
++inline constexpr Profile size5{"-Xmx5120m", "-XX:SoftMaxHeapSize=4096m", "-Dmcvr.heap=5"};
++inline constexpr Profile size6{"-Xmx6144m", "-XX:SoftMaxHeapSize=5120m", "-Dmcvr.heap=6"};
++inline constexpr Profile size7{"-Xmx7168m", "-XX:SoftMaxHeapSize=6144m", "-Dmcvr.heap=7"};
++inline constexpr Profile standard{"-Xmx8192m", "-XX:SoftMaxHeapSize=7168m", "-Dmcvr.heap=8"};
++// Requires the rebuilt 5120-granule HotSpot object. Keep the soft target
++// lower than the maximum to leave room for native allocations during bursts.
++inline constexpr Profile test10{"-Xmx10240m", "-XX:SoftMaxHeapSize=8192m", "-Dmcvr.heap=10"};
 +
 +// Consume the saved setting before starting HotSpot. The launcher restores it
 +// only after Java, the library and launcher have initialized successfully.
@@ -5878,24 +5901,36 @@ index 0000000..608a65c
 +    int fd = ::open(saved, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
 +    if (fd < 0) {
 +        if (errno != ENOENT) return fallback;
-+        // First boot needs the same interruption guard as a saved 4 GB preset.
++        // First boot needs the same interruption guard as a saved 8 GB preset.
 +        int marker = ::open(pending, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
 +        if (marker < 0) return fallback;
-+        bool ok = ::write(marker, "4", 1) == 1;
++        bool ok = ::write(marker, "8", 1) == 1;
 +        if (::close(marker) != 0 || !ok) return fallback;
 +        return standard;
 +    }
-+    char choice[2]{};
-+    bool valid = ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_size == 1 &&
-+                 ::read(fd, choice, sizeof(choice)) == 1 && (choice[0] >= '3' && choice[0] <= '8');
++    char choice[3]{};
++    bool valid = ::fstat(fd, &info) == 0 && S_ISREG(info.st_mode) &&
++                 (info.st_size == 1 || info.st_size == 2) &&
++                 ::read(fd, choice, sizeof(choice)) == info.st_size;
 +    ::close(fd);
 +    if (!valid) return fallback;
-+    if (choice[0] == '3') return compact;
++    int gb;
++    if (info.st_size == 1 && choice[0] >= '3' && choice[0] <= '9') gb = choice[0] - '0';
++    else if (info.st_size == 2 && choice[0] == '1' && choice[1] >= '0' && choice[1] <= '2')
++        gb = 10 + choice[1] - '0';
++    else return fallback;
++    if (gb == 3) return compact;
 +    if (::rename(saved, pending) != 0) return fallback;
-+    if (choice[0] == '8') return test8;
-+    if (choice[0] == '7') return test7;
-+    if (choice[0] == '6') return high;
-+    return choice[0] == '4' ? standard : extended;
++    switch (gb) {
++        case 4: // Legacy default. Java persists 8 after successful startup.
++        case 8: return standard;
++        case 5: return size5;
++        case 6: return size6;
++        case 7: return size7;
++        case 10: return test10;
++        case 9: case 11: case 12: return standard;
++        default: return fallback;
++    }
 +}
 +}
 diff --git a/client/launcher/native_menu.hpp b/client/launcher/native_menu.hpp
@@ -7678,7 +7713,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..b41b3b3
+index 0000000..242379a
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -7711,7 +7746,7 @@ index 0000000..b41b3b3
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T86 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T92 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -7727,7 +7762,7 @@ index 0000000..b41b3b3
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T86 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T92 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -8031,7 +8066,7 @@ index 0000000..3b5c0a5
 +};
 +}
 diff --git a/client/startup/ClientStartup25.java b/client/startup/ClientStartup25.java
-index d3b4df9..02f19d9 100644
+index d3b4df9..cb60b73 100644
 --- a/client/startup/ClientStartup25.java
 +++ b/client/startup/ClientStartup25.java
 @@ -8,6 +8,17 @@ import org.lwjgl.system.MemoryUtil;
@@ -8061,7 +8096,32 @@ index d3b4df9..02f19d9 100644
   public static boolean gamePreflight()throws Exception{return ProsperoLauncher.verifySelected();}
   public static String[] launcherTick(int buttons){return ProsperoLauncher.nativeTick(buttons);}
   private static void stage(String text){checkpoint("MC Startup083: "+text);}
-@@ -416,17 +427,33 @@ public final class ClientStartup25 {
+@@ -308,7 +319,7 @@ public final class ClientStartup25 {
+         ||"01.000.286".equals(ProsperoBuild.VERSION)||"01.000.287".equals(ProsperoBuild.VERSION)||"01.000.288".equals(ProsperoBuild.VERSION)
+         ||(("01.000.302".equals(ProsperoBuild.VERSION)||"01.000.303".equals(ProsperoBuild.VERSION)||"01.000.304".equals(ProsperoBuild.VERSION)||"01.000.305".equals(ProsperoBuild.VERSION)||"01.000.306".equals(ProsperoBuild.VERSION)||"01.000.307".equals(ProsperoBuild.VERSION)||"01.000.308".equals(ProsperoBuild.VERSION)||"01.000.309".equals(ProsperoBuild.VERSION)||"01.000.310".equals(ProsperoBuild.VERSION)||"01.000.311".equals(ProsperoBuild.VERSION)||"01.000.312".equals(ProsperoBuild.VERSION)||"01.000.313".equals(ProsperoBuild.VERSION)||"01.000.314".equals(ProsperoBuild.VERSION)||"01.000.315".equals(ProsperoBuild.VERSION)||"01.000.316".equals(ProsperoBuild.VERSION))&&layout==Layout.NAMED))
+         ?new FrameStallProbe(minecraft,game,runningClient,owner,console):null;
+-    for(int count=0;count<300&&System.nanoTime()<deadline;count++) {
++    for(int count=0;owner.isAlive() && (layout==Layout.NAMED || (count<300&&System.nanoTime()<deadline));count++) {
+      var result=new java.util.concurrent.CompletableFuture<String>();
+      execute.invoke(runningClient,(Runnable)()->{
+       if(result.isCancelled())return;
+@@ -333,11 +344,13 @@ public final class ClientStartup25 {
+      try {
+       String report=result.get(4,java.util.concurrent.TimeUnit.SECONDS);
+       inWorld=!report.isEmpty();
+-      if(inWorld)console.println(report);
++      if(inWorld && (count<300 || count%15==0))console.println(report);
+      }catch(java.util.concurrent.TimeoutException stalled) {
+       result.cancel(false);
+       console.println("PS5_FRAME render task timeout uptimeMs="+vm.getUptime());
+-      if (layout != Layout.NAMED) {
++      {
++       var heap=Runtime.getRuntime();
++       console.println("PS5_TIMEOUT render="+owner.getState()+" usedMiB="+((heap.totalMemory()-heap.freeMemory())>>20)+" committedMiB="+(heap.totalMemory()>>20));
+        var stack = owner.getStackTrace();
+        for (int frame = 0; frame < Math.min(stack.length, 12); frame++)
+         console.println("  at " + stack[frame]);
+@@ -416,17 +429,33 @@ public final class ClientStartup25 {
     stage("Opening ProsperoCraft launcher; account credentials remain in memory");
     String[] selectedArguments=ProsperoLauncher.run(ClientStartup25::launcherMenu,
         showLibraryProgress?ClientStartup25::libraryProgress:ProsperoStorageRoot.SILENT);
@@ -8098,7 +8158,7 @@ index d3b4df9..02f19d9 100644
     stage("PS5_LAUNCH phase=INSTANCE_READY");
     console.println(configurationSummary(work));
     System.setProperty("user.dir",work.toString());System.setProperty("user.home",work.toString());System.setProperty("java.io.tmpdir",work.resolve("native-cache").toString());
-@@ -525,7 +552,8 @@ public final class ClientStartup25 {
+@@ -525,7 +554,8 @@ public final class ClientStartup25 {
     }
     catch(InvocationTargetException failure){throw failure.getCause();}
     stage("Original Main returned;this alone does not establish menu or gameplay success");
@@ -8366,10 +8426,10 @@ index 0000000..a1c8415
 +4. Verify Sense poses, handedness, controls and seated DualSense fallback, pause and resume, tracking loss, VR off/on and clean exit. Measure missed frames and memory before raising resolution.
 diff --git a/tests/psvr2/ApprovedMenuTest.java b/tests/psvr2/ApprovedMenuTest.java
 new file mode 100644
-index 0000000..81b049a
+index 0000000..79f8ad7
 --- /dev/null
 +++ b/tests/psvr2/ApprovedMenuTest.java
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,128 @@
 +import java.nio.file.*;
 +import java.util.Comparator;
 +
@@ -8424,9 +8484,13 @@ index 0000000..81b049a
 +   assert preview.tick(0)[96].length()==6144;
 +   lib.icon(vr,32);assert lib.artwork(vr).isEmpty()&&lib.artworkBytes(vr)==null;
 +   assert !ProsperoWebPage.HTML.contains("srv-action")&&ProsperoWebPage.HTML.contains("change-icon");
-+   assert ProsperoHeap.LABELS.get(3).contains("tested on PS5")&&ProsperoHeap.LABELS.get(5).contains("tested on PS5 Pro");
++   assert ProsperoHeap.LABELS.get(ProsperoHeap.SIZES.indexOf(6)).contains("tested on PS5")&&ProsperoHeap.LABELS.get(ProsperoHeap.SIZES.indexOf(8)).contains("tested on PS5 Pro");
 +   System.out.println("PASS icon persistence, invalid image rollback, preview, built-in reset, server removal and memory labels");
 +   var app=new ProsperoLauncher(null,root,null);
++   var memory=new ProsperoLauncher(null,root,null);
++   set(memory,"page",10);set(memory,"dropdownKind",13);set(memory,"row",4);
++   String[] bottom=memory.tick(0x40);
++   assert bottom[83].equals("6") && bottom[84].equals("0") && bottom[89].contains("8 GB") && bottom[90].contains("10 GB");
 +   var settings=new ProsperoLauncher(null,root,null);
 +   set(settings,"page",2);set(settings,"row",11);
 +   String[] check=settings.tick(0);
@@ -8791,10 +8855,10 @@ index 0000000..66a2c11
 +}
 diff --git a/tests/psvr2/HeapTest.java b/tests/psvr2/HeapTest.java
 new file mode 100644
-index 0000000..203268e
+index 0000000..9bbb60f
 --- /dev/null
 +++ b/tests/psvr2/HeapTest.java
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,81 @@
 +import java.nio.file.*;
 +import java.util.Arrays;
 +
@@ -8803,38 +8867,33 @@ index 0000000..203268e
 +        Path root=Files.createTempDirectory("mcvr-memory-test");
 +        try {
 +            if (args.length==1) {
-+                // Fresh installs default to Standard, even with no prior config.
-+                run(root, args[0], "4", "3");
-+                run(root, args[0], "3", "3");
++                run(root,args[0],"8","8");
++                Files.writeString(root.resolve("mcvr-heap.cfg"),"4");
++                run(root,args[0],"8","3");
++                String current="3";
++                for(int gb : new int[]{3,5,6,7,8,10}) {
++                    String next=Integer.toString(gb);
++                    run(root,args[0],current,next);
++                    current=next;
++                }
++                run(root,args[0],"10","10");
++                assert flags(root,args[0])[2].equals("-Dmcvr.heap=10");
++                run(root,args[0],"recovered","8");
++                for(String legacy : new String[]{"9","11","12"}) {
++                    Files.writeString(root.resolve("mcvr-heap.cfg"),legacy);
++                    run(root,args[0],"8","8");
++                }
 +                Files.delete(root.resolve("mcvr-heap.cfg"));
-+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=4");
-+                run(root, args[0], "recovered", "3");
-+                run(root, args[0], "3", "4");
-+                run(root, args[0], "4", "4");
-+                run(root, args[0], "4", "5");
-+                run(root, args[0], "5", "5");
-+                run(root, args[0], "5", "6");
-+                run(root, args[0], "6", "6");
-+                run(root, args[0], "6", "7");
-+                run(root, args[0], "7", "7");
-+                run(root, args[0], "7", "8");
-+                run(root, args[0], "8", "8");
++                Files.writeString(root.resolve("mcvr-heap.boot"),"12");
++                run(root,args[0],"recovered","3");
++                Files.delete(root.resolve("mcvr-heap.cfg"));
 +                assert flags(root,args[0])[2].equals("-Dmcvr.heap=8");
-+                run(root, args[0], "recovered", "7");
-+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=7");
-+                run(root, args[0], "recovered", "4");
-+                run(root, args[0], "4", "6");
-+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=6");
-+                run(root, args[0], "recovered", "5");
-+                // Consume the setting but never enter Java, as in an interrupted startup.
-+                assert flags(root,args[0])[2].equals("-Dmcvr.heap=5");
-+                run(root, args[0], "recovered", "3");
-+                run(root, args[0], "3", "3");
-+                Files.writeString(root.resolve("mcvr-heap.cfg"),"9");
-+                run(root, args[0], "recovered", "3");
-+                Files.writeString(root.resolve("mcvr-heap.cfg"),"6 -XX:bad");
-+                run(root, args[0], "recovered", "3");
-+                System.out.println("PASS 3/4/5/6/7/8 GB memory selection, Java 25 limits, persistence, interruption and invalid config");
++                run(root,args[0],"recovered","3");
++                for(String invalid : new String[]{"13","04","1","10x","6 -XX:bad"}) {
++                    Files.writeString(root.resolve("mcvr-heap.cfg"),invalid);
++                    run(root,args[0],"recovered","3");
++                }
++                System.out.println("PASS 3, 5-8 and 10 GB selection, migration, defaults, interrupted 10/12 GB and invalid config");
 +            } else {
 +                Path dir=Path.of(args[0]);
 +                String status=System.getProperty("mcvr.heap");
@@ -8843,19 +8902,21 @@ index 0000000..203268e
 +                long max=Runtime.getRuntime().maxMemory();
 +                assert max==((long)active<<30):max;
 +                var heap=new ProsperoHeap(dir,status,max);
-+                assert heap.selected==active-3;
-+                assert ProsperoHeap.LABELS.get(1).equals("Standard  4 GB");
++                assert heap.selected==ProsperoHeap.SIZES.indexOf(active);
++                assert ProsperoHeap.SIZES.equals(java.util.List.of(3,5,6,7,8,10));
++                assert ProsperoHeap.LABELS.get(heap.selected).contains(active+" GB");
++                assert Files.readString(dir.resolve("mcvr-heap.cfg")).equals(Integer.toString(active));
 +                if (status.equals("recovered")) {
 +                    assert heap.detail().contains("Restored");
 +                    assert Files.readString(dir.resolve("mcvr-heap.cfg")).equals("3");
 +                }
 +                assert Files.notExists(dir.resolve("mcvr-heap.boot"));
 +                int next=Integer.parseInt(args[2]);
-+                heap.save(next-3);
-+                assert heap.selected==next-3;
++                heap.save(ProsperoHeap.SIZES.indexOf(next));
++                assert heap.selected==ProsperoHeap.SIZES.indexOf(next);
 +                assert heap.detail().contains("Close and reopen")== (next!=active);
 +                assert Files.readString(dir.resolve("mcvr-heap.cfg")).equals(Integer.toString(next));
-+                try {heap.save(6);throw new AssertionError();} catch(java.io.IOException ok) {}
++                try {heap.save(ProsperoHeap.SIZES.size());throw new AssertionError();} catch(java.io.IOException ok) {}
 +            }
 +        } finally {
 +            try(var files=Files.list(root)){for(var file:files.toList()) Files.delete(file);}
@@ -8871,7 +8932,7 @@ index 0000000..203268e
 +    }
 +    static void run(Path root,String binary,String expected,String next)throws Exception {
 +        String[] options=flags(root,binary);
-+        String soft=switch(expected){case "4"->"3072";case "5"->"4096";case "6"->"5120";case "7"->"6144";case "8"->"7168";default->"2304";};
++        String soft=expected.equals("10") ? "8192" : expected.equals("recovered") || expected.equals("3") ? "2304" : Integer.toString((Integer.parseInt(expected)-1)*1024);
 +        assert options[1].equals("-XX:SoftMaxHeapSize="+soft+"m"):Arrays.toString(options);
 +        var java=new ProcessBuilder(System.getProperty("java.home")+"/bin/java","-ea","-Xms128m","-XX:+UseZGC",
 +            options[0],options[1],options[2],"-cp",System.getProperty("java.class.path"),"HeapTest",
@@ -9328,10 +9389,10 @@ index 0000000..636da45
 +}
 diff --git a/tests/psvr2/WorldTest.java b/tests/psvr2/WorldTest.java
 new file mode 100644
-index 0000000..2a51af1
+index 0000000..3feb979
 --- /dev/null
 +++ b/tests/psvr2/WorldTest.java
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,239 @@
 +import java.io.*;
 +import java.nio.channels.FileChannel;
 +import java.nio.file.*;
@@ -9475,6 +9536,9 @@ index 0000000..2a51af1
 +  }finally{ApprovedMenuTest.set(app,"current",null);}
 + }
 + public static void main(String[] args)throws Exception{
++  assert ProsperoPacks.parseSeed(" -9223372036854775808 ")==Long.MIN_VALUE;
++  assert ProsperoPacks.parseSeed("0")==0L;
++  assert ProsperoPacks.parseSeed("Race")=="Race".hashCode();
 +  Path root=Files.createTempDirectory("test60").toRealPath();
 +  try{
 +   var lib=new ProsperoLibrary(root);
@@ -9905,7 +9969,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..88683d7
+index 0000000..ff6344b
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -9930,14 +9994,14 @@ index 0000000..88683d7
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T86 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T92 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T86 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T92 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T86 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T92 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

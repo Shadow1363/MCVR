@@ -90,5 +90,5 @@ public final class MinigameCatalog {
         return period!=null && period.value()==-1;
     }
     public record Lobby(Game game,int[] values) {}
-    public interface Access { Lobby mcvr$lobby(); }
+    public interface Access { Lobby mcvr$lobby(); boolean mcvr$manhunt(); }
 }

@@ -1,3 +1,4 @@
+execute unless score #arena internal matches 1 as @a[limit=1] at @s run function manhunt:arena
 execute as @a[tag=!mh_joined] run function manhunt:join
 execute as @a unless entity @s[team=mh_runner] if items entity @s weapon.mainhand minecraft:rabbit_foot run team join mh_runner @s
 execute as @a unless entity @s[team=mh_hunter] if items entity @s weapon.mainhand minecraft:iron_sword run team join mh_hunter @s
