@@ -11,12 +11,45 @@ import net.minecraft.world.flag.FeatureFlags;
 import dev.couchcraft.mixin.access.CreativeScreenAccess;
 
 public class CreativeSmoke implements PreLaunchEntrypoint {
+    private static void floodedArena(ClassLoader loader) throws Exception {
+        var server = Class.forName("net.minecraft.server.level.ServerLevel", false, loader);
+        var liquid = Class.forName("net.minecraft.world.level.block.LiquidBlock", false, loader);
+        if (!LavaFront.Access.class.isAssignableFrom(server)
+            || java.util.Arrays.stream(server.getDeclaredMethods()).noneMatch(m -> m.getName().contains("stopRefill"))
+            || java.util.Arrays.stream(liquid.getDeclaredMethods()).noneMatch(m -> m.getName().contains("keepLava")))
+            throw new AssertionError("Missing Lava Rises hooks");
+        var front = new LavaFront();
+        var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        int water = 0, contact = 0;
+        for (int y = 44; y <= 62; y++) {
+            front.configure(2, 0, 20, 1, y - 1, -302, 595, 12);
+            for (int x = -80; x <= 80; x++) for (int z = -80; z <= 80; z++) {
+                for (int dy = 0; dy < 4; dy++) {
+                    pos.set(x - 302, y + dy, z + 595);
+                    if (front.skipTick(pos, true)) water++;
+                    if (dy == 0 && front.skipContact(pos)) contact++;
+                }
+            }
+            if (front.skipTick(pos.set(-302, y + 5, 595), true)
+                    || front.skipContact(pos.set(-302, y + 2, 595))
+                    || front.skipTick(pos.set(-383, y, 595), false)
+                    || front.skipContact(pos.set(-302, y, 676))) throw new AssertionError("Arena bounds");
+        }
+        if (water != 19 * 161 * 161 * 4 || contact != 19 * 161 * 161) throw new AssertionError("Missed flood");
+        for (int[] other : new int[][]{{-1,0,20,1},{3,0,20,1},{2,1,20,1},{2,0,15,1},{2,0,20,0}}) {
+            front.configure(other[0], other[1], other[2], other[3], 50, 0, 0, 3);
+            if (front.skipTick(pos.set(0,51,0), true) || front.skipContact(pos)) throw new AssertionError("Other mode");
+        }
+        System.out.println("PASS flooded arena model water=" + water + " contacts=" + contact);
+    }
     public void onPreLaunch() {
         try {
             SharedConstants.tryDetectVersion();
             Bootstrap.bootStrap();
             var loader = CreativeSmoke.class.getClassLoader();
             Class.forName("net.minecraft.client.Minecraft",false,loader);
+            floodedArena(loader);
+            if (Boolean.getBoolean("mcvr.floodTest")) FloodTest.run();
             var title = Class.forName("net.minecraft.client.gui.screens.TitleScreen", false, loader);
             if (java.util.Arrays.stream(title.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$minigames")))
                 throw new AssertionError("Missing Minigames button");

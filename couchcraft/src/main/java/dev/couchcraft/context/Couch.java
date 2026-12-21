@@ -114,9 +114,9 @@ public final class Couch {
 				max = Math.max(max, ns);
 				if (ns > 50_000_000L) late++;
 			}
-			LOGGER.info("[Couchcraft] Lava y={} tile={} fps={} maxFrameMs={} avgTickMs={} maxTickMs={} ticksOver50ms={}",
+			LOGGER.info("[Couchcraft] Lava y={} tile={} fps={} maxFrameMs={} avgTickMs={} maxTickMs={} ticksOver50ms={} {}",
 				height == null ? "?" : height.value(), tile == null ? "original" : tile.value(), fps, worst,
-				server.getAverageTickTimeNanos() / 1_000_000, max / 1_000_000, late);
+				server.getAverageTickTimeNanos() / 1_000_000, max / 1_000_000, late, ((LavaFront.Access) server.overworld()).mcvr$front().sample());
 		}).whenComplete((result, failure) -> samplePending.set(false));
 	}
 

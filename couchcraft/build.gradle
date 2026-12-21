@@ -72,6 +72,7 @@ tasks.named('test') { exclude '**/ConsoleChecks.class' } // Run via JavaExec abo
 
 // Isolate the Fabric pre-launch test from the user's normal run directory.
 tasks.register('creativeChecks', JavaExec) {
+    systemProperty 'mcvr.floodTest', project.hasProperty('floodTest')
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'

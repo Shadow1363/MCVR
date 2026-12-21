@@ -1,4 +1,4 @@
-# Data packs and minigames · Test 73
+# Data packs and minigames · Test 74
 
 This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers only.
 
@@ -33,6 +33,12 @@ Open **Worlds → Data packs** next to the save. Modrinth results use the instan
 For custom packs, upload a trusted ZIP containing `pack.mcmeta` and `data/` at its root. The ZIP limit is 256 MiB. Minecraft 26.3 requires the declared range to include 121.0. A matching version cannot guarantee compatibility with other installed content.
 
 MCVR backs up the closed world before installing, enabling or disabling. Leave space for a full copy per change. **Disable** keeps the file. Changes apply on next load. Disabling generation packs can prevent worlds from loading. Use **Restore copy** and select the pre-change backup if needed.
+
+### Test 74 · Flooded arenas
+
+Couch Co-op automatically limits water flow and lava solidification around the advancing layer in MCVR Lava Rises saves, including Test 73 saves. The 161 × 161 arena, world generation and rise interval stay the same. Water can briefly hang over the cleared area. Water buckets near the rising sheet may no longer turn lava into obsidian. Disable illegal block cleanup in the lobby to restore normal fluid behavior.
+
+For a comparison, use two players with a flooded arena and a 20-tick rise interval. Look for `guard=true` and `waterTicksSkipped` in the local timing log as the front crosses Y=44–62. The counters show skipped operations per sample. The lava check count includes blocks that would have stayed liquid anyway.
 
 ### Test 71 · Lava performance
 
