@@ -82,7 +82,7 @@ tasks.register('creativeChecks', JavaExec) {
     systemProperty 'fabric.development', 'true'
     systemProperty 'java.awt.headless', 'true'
 }
-tasks.named('test') { exclude '**/CreativeSmoke.class', '**/PadSmoke.class' }
+tasks.named('test') { exclude '**/CreativeSmoke.class', '**/PadSmoke*.class' }
 check.dependsOn creativeChecks
 
 // Opt in after building the matching MCVR Fabric jar.

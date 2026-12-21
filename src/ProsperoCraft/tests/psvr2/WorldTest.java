@@ -16,6 +16,60 @@ public class WorldTest {
    d.writeByte(0);d.writeByte(0);d.writeByte(0);
   }
  }
+ static void console(Path root,Path sample)throws Exception{
+  var lib=new ProsperoLibrary(root);
+  var instance=lib.add("Test","26.3",32,"fabric",true);
+  var game=lib.game(instance);
+  var manager=new ProsperoWorlds(game);
+  var app=new ProsperoLauncher(null,root,url->{
+   if(url.equals("https://cdn.modrinth.com/test.zip"))return Files.newInputStream(sample);
+   String json;
+   if(url.contains("/search?"))json="""
+    {"total_hits":1,"hits":[{"title":"Demo","project_id":"demo","description":"Example","downloads":17}]}
+    """;
+   else if(url.contains("/project/demo/version?"))json="""
+    [{"id":"v1","project_id":"demo","game_versions":["26.3"],"loaders":["datapack"],"version_type":"release","dependencies":[],
+     "files":[{"primary":true,"filename":"Demo.zip","url":"https://cdn.modrinth.com/test.zip","size":%d,"hashes":{"sha512":"%s"}}]}]
+    """.formatted(Files.size(sample),ProsperoDownloads.hash(sample,"SHA-512"));
+   else throw new IOException(url);
+   return new ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  });
+  ApprovedMenuTest.set(app,"page",5);ApprovedMenuTest.set(app,"row",9);ApprovedMenuTest.set(app,"detail",instance);
+  app.tick(0x4000);ApprovedMenuTest.waitIdle(app);
+  assert app.tick(0x8000)[82].equals("GAMES");
+  app.tick(0x40);assert app.tick(0x4000)[90].equals("CONFIRM");
+  app.tick(0x2000);assert manager.list().isEmpty();
+  app.tick(0x4000);app.tick(0x4000);
+  var f=ApprovedMenuTest.waitIdle(app);
+  assert f[32].equals("Infection"):Arrays.toString(f);
+  assert new ProsperoWorlds.Metadata(manager.list().getFirst().path()).enabled.contains("file/infection.zip");
+  app.tick(8);f=ApprovedMenuTest.waitIdle(app);
+  assert f[82].equals("BROWSE")&&f[32].equals("Demo"):Arrays.toString(f);
+  assert app.tick(0x1000)[106].equals("Search data packs");
+  ApprovedMenuTest.set(app,"keyboard","test");app.tick(0x8000);f=ApprovedMenuTest.waitIdle(app);
+  assert f[92].contains("test"):Arrays.toString(f);
+  app.tick(0x4000);app.tick(0x4000);f=ApprovedMenuTest.waitIdle(app);
+  assert f[82].equals("INSTALLED")&&f[93].equals("2"):Arrays.toString(f);
+  assert manager.list().getFirst().backups().size()==1;
+  app.tick(0x4000);app.tick(0x4000);f=ApprovedMenuTest.waitIdle(app);
+  assert f[88].equals("Enable pack")&&manager.list().getFirst().backups().size()==2;
+  Path dir=Files.createDirectories(game.resolve("saves/template")),archive=root.resolve("map.zip");
+  fixture(dir.resolve("level.dat"),"Arena");Files.writeString(dir.resolve("marker"),"arena");
+  manager.exportZip(manager.list().stream().filter(e->e.path().equals(dir)).findFirst().orElseThrow(),archive,()->false);
+  var packs=new ProsperoPacks(game,"26.3",()->false,new ProsperoDownloads(url->Files.newInputStream(archive)));
+  for(boolean valid:new boolean[]{false,true}){
+   var pin=new ProsperoDownloads.Pin("https://cdn.modrinth.com/world.zip","SHA-256",valid?ProsperoDownloads.hash(archive,"SHA-256"):"0".repeat(64),Files.size(archive));
+   try{
+    packs.create(new ProsperoPacks.Preset("lava","Match","26.3","/lava.zip","",pin),null);
+    assert valid;
+   }catch(IOException e){if(valid)throw e;}
+   assert manager.list().size()==(valid?3:2);
+  }
+  var copy=manager.list().stream().filter(e->e.name().equals("Match")).findFirst().orElseThrow();
+  assert Files.readString(copy.path().resolve("marker")).equals("arena")&&packs.list(copy).getFirst().enabled();
+  assert new ProsperoWorlds.Metadata(dir).name.equals("Arena");
+  System.out.println("PASS console presets, search, install, toggle, backups, verified download and checksum rollback");
+ }
  public static void main(String[] args)throws Exception{
   Path root=Files.createTempDirectory("test60").toRealPath();
   try{
@@ -104,6 +158,7 @@ public class WorldTest {
    assert packs.list(entry).getFirst().enabled()&&packs.list(lava).size()==1;
    assert new ProsperoWorlds.Metadata(world).name.equals("Beta");
    System.out.println("PASS fresh and custom-map presets, isolated packs, backup and selection");
+   console(Files.createDirectory(root.resolve("console")),lava.path().resolve("datapacks/lava.zip"));
    System.out.println("World Manager checks passed");
   }finally{try(var files=Files.walk(root)){for(var p:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
  }

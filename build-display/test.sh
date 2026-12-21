@@ -20,6 +20,7 @@ java -ea -cp "$w/test:$w/classes" HeapTest "$PWD/$w/test/heap"
 cp26="$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*"
 javac -cp "$cp26" -d "$w/test" ProsperoCraft/tests/psvr2/{PresetTest,WorldTest,ApprovedMenuTest,GuestAccountTest}.java
 java -ea -cp "$cp26" ApprovedMenuTest
+(cd minigames/infection && zip -q -r ../../build-display/test/infection.zip data pack.mcmeta LICENSE README.md pack.png)
 (cd minigames/lava && zip -q -r ../../build-display/test/lava.zip data pack.mcmeta LICENSE README.md pack.png)
 java -ea -cp "$cp26" WorldTest
 java -ea -cp "$cp26" GuestAccountTest

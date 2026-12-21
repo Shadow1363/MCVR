@@ -9,9 +9,11 @@ import java.util.zip.*;
 final class ProsperoPacks {
  static final long LIMIT=256L<<20;
  static final int PAGE=12;
- record Preset(String id,String title,String version,String resource,String instructions){}
+ record Preset(String id,String title,String version,String resource,String instructions,ProsperoDownloads.Pin map){}
  static final List<Preset> GAMES=List.of(new Preset("lava","Lava Rises","26.3","/lava.zip",
-  "Open the new save, invite everyone, then use /trigger setup to configure the match. Once two players are ready, P1 can hold D-pad Right for 0.6 seconds in Couch Co-op. Circle cancels the countdown. Or use /trigger setup set 20."));
+  "Open the new save, invite everyone, then use /trigger setup to configure the match. Once two players are ready, P1 can hold D-pad Right for 0.6 seconds in Couch Co-op. Circle cancels the countdown. Or use /trigger setup set 20.",null),
+   new Preset("infection","Infection","26.3","/infection.zip",
+    "Gather supplies before one player becomes infected. Two or more players. P1 holds D-pad Right to start and presses Circle to cancel. Or use /trigger setup set 100.",null));
  record Pack(String id,String name,boolean enabled){}
  private final Path game;
  private final String version;
@@ -107,7 +109,7 @@ final class ProsperoPacks {
    catch(IOException|RuntimeException bad){Files.deleteIfExists(target);throw bad;}
   });
  }
- Object search(String query,int page)throws Exception{
+ ProsperoModrinth.Results search(String query,int page)throws Exception{
   require(query.length()<=80&&page>=0&&page<=500,"Invalid search.");
   var facets=List.of(List.of("project_type:datapack"),List.of("versions:"+version));
   String url=ProsperoModrinth.API+"search?index=downloads&limit="+PAGE+"&offset="+page*PAGE+
@@ -180,9 +182,13 @@ final class ProsperoPacks {
    out.writeByte(0);out.writeShort(0);
   }
  }
- String create(String id,ProsperoWorlds.Entry map)throws IOException{
+ String create(String id,ProsperoWorlds.Entry map)throws Exception{
   var preset=GAMES.stream().filter(g->g.id.equals(id)&&g.version.equals(version)).findFirst()
     .orElseThrow(()->new ProsperoWorlds.Problem("Choose a compatible minigame."));
+  return create(preset,map);
+ }
+ String create(Preset preset,ProsperoWorlds.Entry map)throws Exception{
+  require(preset.version.equals(version)&&version.equals("26.3"),"This preset requires Minecraft 26.3.");
   Path saves=game.resolve("saves");
   ProsperoDownloads.noLinks(saves);Files.createDirectories(saves);
   Path stage=Files.createTempDirectory(game.getParent(),".mcvr-game-");
@@ -191,7 +197,16 @@ final class ProsperoPacks {
    var names=new HashSet<String>();
    for(var e:worlds.list())names.add(e.name());
    for(int i=2;names.contains(name);i++)name=preset.title+" "+i;
-   if(map==null)fresh(stage,name);
+   if(map==null&&preset.map!=null){
+    require(Set.of("SHA-256","SHA-512").contains(preset.map.algorithm()),"Missing map checksum.");
+    Path archive=Files.createTempFile(game.getParent(),".mcvr-map-",".zip");
+    try{
+     downloads.obtain(preset.map,archive,cancel);
+     var meta=ProsperoWorlds.extractZip(archive,stage,cancel);
+     require(meta.version.equals(version),"Map version does not match the instance.");
+     meta.rename(stage,name);
+    }finally{Files.deleteIfExists(archive);}
+   }else if(map==null)fresh(stage,name);
    else{
     require(map.path().getParent().equals(saves)&&new ProsperoWorlds.Metadata(map.path()).version.equals(version),"Open and save the map in this Minecraft version first.");
     Path lock=map.path().resolve("session.lock");ProsperoDownloads.noLinks(lock);
@@ -202,6 +217,8 @@ final class ProsperoPacks {
     }
     new ProsperoWorlds.Metadata(stage).rename(stage,name);
    }
+   for(var other:GAMES)require(!Files.exists(stage.resolve("datapacks/"+other.id+".zip")),
+     "This save already has a minigame. Choose a clean map.");
    Path target=stage.resolve("datapacks/"+preset.id+".zip");
    Files.createDirectories(target.getParent());
    require(!Files.exists(target),"This map already contains the preset.");

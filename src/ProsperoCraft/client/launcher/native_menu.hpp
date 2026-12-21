@@ -449,9 +449,12 @@ inline void compose_content(Canvas& c) noexcept {
 
   if((slot<0||row>=16)&&(!local||mods))title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
  }else if(page==19){
-  title(c,76,176,"Worlds",60,720);
-  title(c,76,248,fields[16].data(),26,1000,0xaac8b2);
-  if(!number(93))title(c,76,338,!std::strcmp(fields[64].data(),"BUSY")?"Reading saves...":"No local worlds found in this instance.",30,1010);
+  const std::string_view pane=fields[82].data();
+  bool games=pane=="GAMES",browse=pane=="BROWSE",packs=pane=="INSTALLED",panel=games||browse||packs;
+  bool wait=!std::strcmp(fields[64].data(),"BUSY");
+  title(c,76,176,panel?fields[83].data():"Worlds",56,1020);
+  title(c,76,248,panel?fields[92].data():fields[16].data(),26,1010,0xaac8b2);
+  if(!number(93))title(c,76,338,wait?"Loading...":games?"No minigames for this version.":browse?"No matching packs. Try a different search.":packs?"No packs installed in this save.":"Select Minigames to create your first world.",28,1010);
   for(int i=0;i<number(93);i++){
    int y=300+84*i;
    if(row==i)selection(c,76,y,1020,76);
@@ -459,13 +462,37 @@ inline void compose_content(Canvas& c) noexcept {
    title(c,100,y+6,fields[32+i].data(),29,970);
    title(c,100,y+42,fields[42+i].data(),22,970,0xc7f4cf);
   }
-  if(number(93)){
-   title(c,1150,224,fields[85].data(),35,690);
-   const char* actions[]={"Rename","Duplicate","Back up","Restore a copy"};
-   for(int i=0;i<4;i++)mod_button(c,{22+i,1150,690},300+i*96,actions[i],row==22+i,false);
-   title(c,1150,714,fields[86].data(),26,690,0xc7f4cf);
-   title(c,1150,764,"Restoring keeps the original world.",24,690);
-   title(c,76,898,fields[87].data(),22,990);
+  if(panel){
+   title(c,1150,180,games?"Starting map":"Destination world",23,690,0xaac8b2);
+   title(c,1150,214,fields[games?86:85].data(),32,690);
+   title(c,1150,258,fields[89].data(),22,690,0xc7f4cf);
+   if(number(93)){
+    bool confirm=fields[90][0]!=0;
+    char text[100];std::snprintf(text,sizeof text,"%s%s",confirm?"Confirm  ·  ":"",fields[88].data());
+    action(c,1150,300,690,text,confirm,true);
+   }
+   action(c,1150,396,690,games?"Previous map":fields[91].data(),false);
+   action(c,1150,492,690,games?"Next map":"Search Modrinth",false);
+   if(browse){
+    action(c,1150,588,690,"Previous page",false);
+    action(c,1150,684,690,"Next page",false);
+   }else{
+    title(c,1150,614,games?"Start a new save or copy a clean map.":"Enable or disable packs for this save.",25,680);
+    title(c,1150,665,games?"Two or more players. Circle cancels the start.":"Only install packs you trust.",23,680,0xc7f4cf);
+   }
+   action(c,1150,780,690,fields[90][0]?"Cancel":"Back to worlds",false);
+   title(c,76,892,fields[87].data(),23,1010,0xc7f4cf);
+  }else{
+   title(c,1150,202,number(93)?fields[85].data():"Start playing",34,690);
+   if(number(93)){
+    const char* actions[]={"Rename","Duplicate","Back up","Restore a copy"};
+    for(int i=0;i<4;i++)mod_button(c,{22+i,1150,690},300+i*96,actions[i],row==22+i,false);
+    title(c,1150,249,fields[86].data(),23,690,0xc7f4cf);
+    title(c,76,890,fields[87].data(),22,990);
+    title(c,1150,890,"Restores create a separate copy.",22,690,0xc7f4cf);
+    action(c,1150,780,690,"Modrinth data packs",row==27);
+   }
+   action(c,1150,number(93)?684:300,690,"Minigames",row==26,true);
   }
  }else if(page==18){
   const bool confirm=!std::strcmp(fields[82].data(),"CONFIRM");
@@ -990,7 +1017,9 @@ inline void pointer_input(int x,int y,bool click)noexcept{
   if(page==2)settings_offset=int(settings_scroll.value(now_ms()));
 #endif
   const std::string_view server_status=page==16?fields[83].data():"";
-  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):(page==12||page==19)?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
+  std::string_view world_mode=page==19?fields[82].data():"";
+  int world_layout=world_mode=="GAMES"?1:world_mode=="BROWSE"?2:world_mode=="INSTALLED"?3:0;
+  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):page==19?world_layout:number(84),page==0?number(13):(page==12||page==19)?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
       server_status=="SELECT"||server_status=="EULA"||server_status=="RUNNING"||server_status=="STOPPED"||server_status=="FAILED",!std::strcmp(fields[103].data(),"VANILLA"),
       !std::strcmp(fields[123].data(),"GRID"),fields[124][0]);
 #ifdef PROSPERO_TOOLKIT

@@ -6,7 +6,9 @@ int main(){
  assert(desktop_hit(5,1400,730,0,0).target==8);
  assert(desktop_hit(19,90,810,0,7).target==6);
  assert(desktop_hit(19,90,810,0,6).kind==-1);
- for(int i=0;i<4;i++)assert(desktop_hit(19,1160,310+i*96,0,1).target==22+i);
+ for(int i=0;i<6;i++)assert(desktop_hit(19,1160,310+i*96,0,1).target==22+i);
+ assert(desktop_hit(19,1160,310,0,0).target==26);
+ assert(desktop_hit(19,1160,598,1,2).kind==-1);
  for(bool local:{true,false})for(bool grid:{true,false})for(bool preset:{true,false}){
   for(auto t:mod_tabs){
    for(int x:{t.x,t.x+t.width-1})assert(content_hit(x,205,4,local,grid,true,preset).target==t.row);

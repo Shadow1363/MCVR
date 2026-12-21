@@ -876,7 +876,7 @@ index d2dd665..5291acd 100644
  };
  }
 diff --git a/client/launcher/desktop_input.hpp b/client/launcher/desktop_input.hpp
-index 10f5791..9d4aef2 100644
+index 10f5791..af824df 100644
 --- a/client/launcher/desktop_input.hpp
 +++ b/client/launcher/desktop_input.hpp
 @@ -46,11 +46,24 @@ inline DesktopHit search_toolbar_hit(bool shader,int x,int y){
@@ -906,7 +906,7 @@ index 10f5791..9d4aef2 100644
    if(x>=1185&&x<1495)return {3,2};
    if(x>=1515&&x<1840)return {3,3};
   }
-@@ -58,12 +71,17 @@ inline DesktopHit content_hit(int x,int y,int count,bool local,bool grid,bool mo
+@@ -58,12 +71,22 @@ inline DesktopHit content_hit(int x,int y,int count,bool local,bool grid,bool mo
    int dx=x-70-(grid?i%4*440:0),dy=y-352-(grid?i/4*184:i*69),w=grid?424:1744;
    if(dx<0||dx>=w||dy<0||dy>=(grid?168:61))continue;
    int ry=dy-(grid?106:7);
@@ -919,13 +919,18 @@ index 10f5791..9d4aef2 100644
   auto box=[&](int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<b+h;};
 + if(page==19){
 +  for(int i=0;i<count;i++)if(box(76,300+i*84,1020,76))return {3,i};
-+  if(count)for(int i=0;i<4;i++)if(box(1150,300+i*96,690,76))return {3,22+i};
++  if(first==0&&!count&&box(1150,300,690,76))return {3,26};
++  if(count||first!=0)for(int i=0;i<6;i++){
++   if(!count&&i==0)continue;
++   if((first==1||first==3)&&(i==3||i==4))continue;
++   if(box(1150,300+i*96,690,76))return {3,22+i};
++  }
 +  return {};
 + }
   if(page==18){
    if(box(136,807,790,76))return {3,0};
    if(box(958,807,822,76))return {3,1};
-@@ -105,7 +123,7 @@ inline DesktopHit desktop_hit(int page,int x,int y,int first,int count,int slide
+@@ -105,7 +128,7 @@ inline DesktopHit desktop_hit(int page,int x,int y,int first,int count,int slide
   }
   if(page==3){for(int i=0;i<(local_profiles?3:1);i++)if(box(1140,366+i*100,700,76))return {3,i};}
   if(page==4){for(int i=0;i<(offline?4:3);i++)if(box(760,505+i*100,1080,76))return {3,i};}
@@ -1192,7 +1197,7 @@ index 0000000..c7addb9
 +    }
 +}
 diff --git a/client/launcher/java/ProsperoLauncher.java b/client/launcher/java/ProsperoLauncher.java
-index 126e4a5..b4c1145 100644
+index 126e4a5..bd78f59 100644
 --- a/client/launcher/java/ProsperoLauncher.java
 +++ b/client/launcher/java/ProsperoLauncher.java
 @@ -4,7 +4,214 @@ import java.util.*;
@@ -1490,7 +1495,7 @@ index 126e4a5..b4c1145 100644
       Path.of("/app0/assets/java25/ports/prosperocraft-controlify-keyboard.jar"));}
   static String selectedRenderSize(){int[]size=ProsperoLibrary.RESOLUTIONS[current.library.settings().resolution];return size[0]+"x"+size[1];}
   static Path selectedWork(){return current.library.game(current.detail);}
-@@ -353,14 +601,91 @@ public final class ProsperoLauncher {
+@@ -353,14 +601,243 @@ public final class ProsperoLauncher {
   static boolean verifySelected()throws Exception{current.installer.verify(current.receipt);return true;}
   public static String[] nativeTick(int buttons){return current.tick(buttons);}
   synchronized void cancel(){generation++;code="";uri="";if(worker!=null&&worker.isAlive()){worker.interrupt();busy=true;task="STOPPING";}else{busy=false;task="";}cached=null;}
@@ -1501,13 +1506,157 @@ index 126e4a5..b4c1145 100644
 + private int worldFirst,worldSelected;
 + private volatile boolean worldCancel;
 + private volatile int sizeEpoch;
++ private enum WorldPane { SAVES, GAMES, BROWSE, INSTALLED }
++ private WorldPane worldPane=WorldPane.SAVES;
++ private int packCursor,packPage,packTotal,mapChoice;
++ private boolean packConfirm;
++ private String packQuery="";
++ private List<ProsperoPacks.Preset> games=List.of();
++ private List<ProsperoModrinth.Hit> packHits=List.of();
++ private List<ProsperoPacks.Pack> worldPacks=List.of();
++ private int panelCount(){
++  return switch(worldPane){
++   case GAMES->games.size();case BROWSE->packHits.size();case INSTALLED->worldPacks.size();default->0;
++  };
++ }
++ private void selectPanel(int index){
++  packConfirm=false;
++  packCursor=Math.clamp(index,0,Math.max(0,panelCount()-1));row=packCursor%7;
++ }
++ private void openGames(){
++  sizeEpoch++;worldPane=WorldPane.GAMES;mapChoice=0;
++  games=ProsperoPacks.GAMES.stream().filter(g->g.version().equals(detail.version)).toList();
++  selectPanel(0);message=games.isEmpty()?"Choose a Minecraft 26.3 instance to play minigames.":"";
++ }
++ private void openPacks(boolean installed,int requested){
++  if(worlds.isEmpty()){message="Create or import a world first.";return;}
++  sizeEpoch++;worldCancel=false;
++  var target=worlds.get(worldSelected);
++  var pane=installed?WorldPane.INSTALLED:WorldPane.BROWSE;
++  worldPane=pane;packHits=List.of();worldPacks=List.of();packPage=requested;packTotal=0;
++  selectPanel(0);String query=packQuery;
++  message=installed?"Reading data packs...":"Searching Modrinth for Minecraft "+detail.version+"...";
++  runTask("WORLDS",attempt->{
++   var packs=packManager(attempt);
++   var results=installed?null:packs.search(query,requested);
++   List<ProsperoPacks.Pack> local=installed?packs.list(target):List.of();
++   synchronized(this){
++    if(cancelled(attempt))return;
++    if(worldCancel){message="Cancelled.";return;}
++    if(results!=null){packHits=results.hits();packTotal=results.total();}
++    worldPacks=local;selectPanel(0);
++    message=panelCount()!=0?"":installed?"No data packs installed for this world.":"No results for this version. Try another search.";
++   }
++  });
++ }
++ private ProsperoPacks packManager(int attempt){
++  return new ProsperoPacks(library.game(detail),detail.version,()->worldCancel||cancelled(attempt),
++    installSource==null?modrinth.download:new ProsperoDownloads(installSource));
++ }
++ private void applyWorldChoice(){
++  if(panelCount()==0)return;
++  var pane=worldPane;
++  int index=packCursor;
++  boolean creating=pane==WorldPane.GAMES;
++  var target=creating?(mapChoice==0?null:worlds.get(mapChoice-1)):worlds.get(worldSelected);
++  packConfirm=false;worldCancel=false;sizeEpoch++;
++  message=creating?"Preparing a new minigame world...":"Checking pack and backing up "+target.name()+"...";
++  runTask("WORLDS",attempt->{
++   var packs=packManager(attempt);
++   String created=null;
++   if(creating)created=packs.create(games.get(index).id(),target);
++   else if(pane==WorldPane.BROWSE){
++    Path game=library.game(detail);
++    ProsperoDownloads.noLinks(game);
++    Path file=Files.createTempFile(game.getParent(),".pack-download-",".zip");
++    try{packs.download(target,packHits.get(index).id(),file);}
++    finally{Files.deleteIfExists(file);}
++   }else{
++    var item=worldPacks.get(index);packs.toggle(target,item.id(),!item.enabled());
++   }
++   var entries=new ProsperoWorlds(library.game(detail)).list();
++   List<ProsperoPacks.Pack> local=creating?List.of():packs.list(target);
++   synchronized(this){
++    if(cancelled(attempt))return;
++    worlds=entries;worldSelected=0;
++    for(int i=0;i<entries.size();i++){
++     var e=entries.get(i);
++     if(creating?e.name().equals(created):e.path().equals(target.path())){worldSelected=i;break;}
++    }
++    worldFirst=worldSelected/7*7;
++    if(creating){
++     worldPane=WorldPane.SAVES;row=worldSelected-worldFirst;
++     message="Created "+created+". Open it in Singleplayer. P1 holds D-pad Right to start.";
++    }else{
++     worldPane=WorldPane.INSTALLED;worldPacks=local;selectPanel(pane==WorldPane.BROWSE?0:index);
++     worldSizes.remove(target.path());
++     message="Saved a backup and updated "+target.name()+". Changes apply next load.";
++    }
++   }
++  });
++ }
++ private void panelInput(int b){
++  if((b&0x2000)!=0){
++   if(packConfirm){packConfirm=false;message="";return;}
++   worldPane=WorldPane.SAVES;row=worlds.isEmpty()?26:worldSelected-worldFirst;message="";return;
++  }
++  if((b&0x4000)!=0){
++   if(panelCount()==0)return;
++   if(packConfirm)applyWorldChoice();else{packConfirm=true;message="X to confirm. Circle to cancel.";}
++   return;
++  }
++  packConfirm=false;message="";
++  int step=(b&0x10)!=0?-1:(b&0x40)!=0?1:0;
++  if(step!=0){selectPanel(packCursor+step);return;}
++  int delta=(b&(0x80|0x400))!=0?-1:(b&(0x20|0x800))!=0?1:0;
++  if(worldPane==WorldPane.GAMES){
++   mapChoice=Math.floorMod(mapChoice+delta,worlds.size()+1);
++   return;
++  }
++  if((b&0x1000)!=0){
++   beginName(19);keyboard=originalText=packQuery;return;
++  }
++  if((b&0x8000)!=0){openPacks(worldPane==WorldPane.BROWSE,packPage);return;}
++  if(worldPane==WorldPane.BROWSE&&delta!=0){
++   int next=packPage+delta;
++   if(next>=0&&next<=500&&next*ProsperoPacks.PAGE<packTotal)openPacks(false,next);
++  }
++ }
++ private void panelState(String[] f){
++  boolean creating=worldPane==WorldPane.GAMES,installed=worldPane==WorldPane.INSTALLED;
++  f[82]=worldPane.name();f[83]=creating?"Minigames":installed?"Installed data packs":"Modrinth data packs";
++  f[85]=creating?detail.name:worlds.get(worldSelected).name();
++  f[86]=creating?(mapChoice==0?"New random world":"Copy of "+worlds.get(mapChoice-1).name()):"Minecraft "+detail.version;
++  f[87]=creating?"Original saves are kept.":installed?"Only this save is affected.":"Only matching data packs are listed.";
++  f[88]=creating?"Create world":installed?"Toggle pack":"Install pack";
++  f[89]=creating?"P1 holds D-pad Right to start.":"Automatic backup before changes.";
++  f[90]=packConfirm?"CONFIRM":"";
++  f[91]=creating?"":installed?"Browse Modrinth":"Installed";
++  f[92]=creating?"Copy a clean map or generate terrain.":installed?"Changes apply on next load":(packQuery.isEmpty()?"Popular":packQuery)+"   /   Page "+(packPage+1)+" of "+Math.max(1,(packTotal+ProsperoPacks.PAGE-1)/ProsperoPacks.PAGE);
++  f[7]=busy?"CIRCLE  Cancel":packConfirm?"X  Confirm     CIRCLE  Cancel":creating?"D-PAD  Choose game     LEFT / RIGHT  Map     X  Create     CIRCLE  Back":"X  Select     TRIANGLE  Search     SQUARE  "+f[91]+"     L1 / R1  Pages     CIRCLE  Back";
++  int first=packCursor/7*7;
++  f[84]=""+(packCursor-first);f[93]=""+Math.min(7,panelCount()-first);
++  for(int i=first;i<Math.min(first+7,panelCount());i++){
++   int pos=32+i-first;
++   if(creating){
++    var preset=games.get(i);f[pos]=preset.title();
++    f[pos+10]=preset.id().equals("lava")?"Gather resources and outrun rising lava.":"Survive together until one player becomes infected.";
++    if(i==packCursor&&mapChoice==0&&preset.map()!=null)f[86]="Download included map";
++   }else if(installed){
++    var item=worldPacks.get(i);f[pos]=item.name();f[pos+10]=item.enabled()?"Enabled":"Disabled";
++    if(i==packCursor)f[88]=item.enabled()?"Disable pack":"Enable pack";
++   }else{
++    var hit=packHits.get(i);f[pos]=hit.title();f[pos+10]=hit.description().replaceAll("[\\p{Cntrl}]"," ");
++   }
++  }
++ }
 + private boolean inWorlds(){return page==19||page==6&&keyboardReturn==19||page==10&&dropdownReturn==19;}
 + private void worldTask(ProsperoWorlds.Action action,Path backup){
 +  if(busy||webMutating||migrationWorker!=null){message="Wait for storage tasks to finish.";return;}
 +  var manager=new ProsperoWorlds(library.game(detail));
 +  var selectedWorld=action==null?null:worlds.get(worldSelected);
 +  String label=keyboard;
-+  page=19;worldCancel=false;int epoch=++sizeEpoch;
++  page=19;worldPane=WorldPane.SAVES;packConfirm=false;worldCancel=false;int epoch=++sizeEpoch;
 +  message=action==null?"Reading worlds...":"Saving changes... Circle to cancel";
 +  runTask("WORLDS",attempt->{
 +   Path target=action==null?null:manager.apply(selectedWorld,action,label,backup,()->worldCancel||cancelled(attempt));
@@ -1516,7 +1665,7 @@ index 126e4a5..b4c1145 100644
 +    if(cancelled(attempt))return;
 +    worlds=entries;worldSizes.clear();worldSelected=0;
 +    for(int i=0;i<entries.size();i++)if(entries.get(i).path().equals(target))worldSelected=i;
-+    worldFirst=worldSelected/7*7;row=worldSelected-worldFirst;
++    worldFirst=worldSelected/7*7;row=worlds.isEmpty()?26:worldSelected-worldFirst;
 +    message=action==null?"":switch(action){
 +     case BACKUP->"Backup verified.";case RESTORE->"Restored as a new world.";
 +     case RENAME->"World renamed.";case DUPLICATE->"Independent copy created.";};
@@ -1536,8 +1685,11 @@ index 126e4a5..b4c1145 100644
 + }
 + private void worldInput(int b)throws Exception{
 +  if(busy){if((b&0x2000)!=0){worldCancel=true;message="Cancelling...";}return;}
++  if(worldPane!=WorldPane.SAVES){panelInput(b);return;}
++  if((b&0x8000)!=0){openGames();return;}
++  if((b&8)!=0){packQuery="";openPacks(false,0);return;}
 +  if((b&0x2000)!=0){
-+   if(row>=22)row=worldSelected-worldFirst;
++   if(row>=22&&!worlds.isEmpty())row=worldSelected-worldFirst;
 +   else{sizeEpoch++;page=5;row=9;message="";worlds=List.of();}
 +   return;
 +  }
@@ -1546,7 +1698,10 @@ index 126e4a5..b4c1145 100644
 +   openWeb(worlds.isEmpty()?"new":ProsperoWeb.worldId(worlds.get(worldSelected).path()));
 +   return;
 +  }
-+  if(worlds.isEmpty())return;
++  if(worlds.isEmpty()){
++   if((b&0x4000)!=0)openGames();
++   return;
++  }
 +  int step=(b&0x10)!=0?-1:(b&0x40)!=0?1:0;
 +  if(row<22){
 +   worldSelected=Math.clamp(worldSelected+step,0,worlds.size()-1);
@@ -1554,11 +1709,13 @@ index 126e4a5..b4c1145 100644
 +   row=(b&0x4020)!=0?22:worldSelected-worldFirst;
 +   return;
 +  }
-+  row=Math.clamp(row+step,22,25);
++  row=Math.clamp(row+step,22,27);
 +  if((b&0x80)!=0){row=worldSelected-worldFirst;return;}
 +  if((b&0x4000)==0)return;
 +  var entry=worlds.get(worldSelected);
 +  switch(row){
++   case 26->openGames();
++   case 27->{packQuery="";openPacks(false,0);}
 +   case 22->{beginName(19);keyboard=originalText=entry.name();}
 +   case 23->worldTask(ProsperoWorlds.Action.DUPLICATE,null);
 +   case 24->worldTask(ProsperoWorlds.Action.BACKUP,null);
@@ -1584,7 +1741,7 @@ index 126e4a5..b4c1145 100644
   private void catalog(){message="Getting available Minecraft versions";runTask("CATALOG",attempt->{var result=installer.catalog(library.settings().snapshots,()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){versions=result;versionChoice=0;if(draftName.isEmpty()&&!versions.isEmpty())draftName=defaultName(versions.get(0).id());message="Choose a version, name and icon.";cached=null;}}});}
   private ProsperoAuth.View accountView(int attempt){return new ProsperoAuth.View(){public void stage(String text){synchronized(ProsperoLauncher.this){if(!cancelled(attempt)){message=text;cached=null;}}}public void code(String value,String address){synchronized(ProsperoLauncher.this){if(!cancelled(attempt)){code=value;uri=address;cached=null;}}}};}
   private void acceptAccount(ProsperoAuth.Session result,int attempt)throws Exception {acceptAccount(result,attempt,true);}
-@@ -385,7 +710,7 @@ public final class ProsperoLauncher {
+@@ -385,7 +862,7 @@ public final class ProsperoLauncher {
     message="Microsoft account selected.";return;
    }
    if(session==null){signIn();return;}
@@ -1593,7 +1750,7 @@ index 126e4a5..b4c1145 100644
   }
   private void restoreAccount(){runTask("ACCOUNT",attempt->{String refresh;try{refresh=accounts.load();}catch(ProsperoAccountStore.SignInRequired changedApp){synchronized(this){if(!cancelled(attempt)){message=changedApp.getMessage();cached=null;}}return;}if(refresh.isEmpty())return;try{acceptAccount(auth.resume(refresh,accountView(attempt),()->cancelled(attempt)),attempt,false);}catch(ProsperoAuth.Failure failure){if(failure.code.equals("DECLINED")||failure.code.equals("REGISTRATION"))accounts.clear();throw failure;}});}
   private void signIn(){if(busy)return;message="Connecting to Microsoft";runTask("AUTH",attempt->acceptAccount(auth.signIn(accountView(attempt),()->cancelled(attempt)),attempt));}
-@@ -420,11 +745,13 @@ public final class ProsperoLauncher {
+@@ -420,11 +897,13 @@ public final class ProsperoLauncher {
    });
   }
   private void installDefaultContent(ProsperoLibrary.Instance instance,int attempt)throws Exception {
@@ -1610,7 +1767,7 @@ index 126e4a5..b4c1145 100644
    }
    ProsperoInstall.active(()->cancelled(attempt));library.defaultContentInstalled(instance);
   }
-@@ -442,7 +769,7 @@ public final class ProsperoLauncher {
+@@ -442,7 +921,7 @@ public final class ProsperoLauncher {
    if(!launchable(instance.version,instance.loader)||!("SDL".equals(installed.window)||(ProsperoGraphics.glfw(instance.version)&&"GLFW".equals(installed.window)))){message="Coming soon for this version. Downloads are kept.";return;}
  
    if("fabric".equals(instance.loader)){var work=library.game(instance);ProsperoDependencies.prepareJavaCompatibility(modrinth.local(work,ProsperoModrinth.Kind.MOD).stream().filter(file->!file.disabled()).map(file->work.resolve("mods").resolve(file.filename())).toList(),work,instance.version);}
@@ -1619,7 +1776,7 @@ index 126e4a5..b4c1145 100644
     Path work = library.game(instance);
     if (modrinth.hasControlify(work)) {
      try { ProsperoControlifyGuidePreset.prepare(work); }
-@@ -457,7 +784,7 @@ public final class ProsperoLauncher {
+@@ -457,7 +936,7 @@ public final class ProsperoLauncher {
   static boolean experimental(String version,String loader){return Prospero121.experimental(version,loader);}
   static boolean developmentTest(String version,String loader){return ProsperoGraphics.zink(version,loader)&&!Prospero121.supported(version,loader);}
   static boolean launchable(String version,String loader){return supported(version,loader)||developmentTest(version,loader);}
@@ -1628,16 +1785,19 @@ index 126e4a5..b4c1145 100644
   private String fabricLabel(){return "Fabric";}
   static boolean selectedZink(){return current.receipt!=null&&ProsperoGraphics.zink(current.receipt.version,current.detail.loader);}
   static boolean configureSelectedSodiumLwjglTest(){return current.receipt!=null&&ProsperoGraphics.configureSodiumLwjglTest(current.receipt.version,current.detail.loader);}
-@@ -497,7 +824,7 @@ public final class ProsperoLauncher {
+@@ -497,7 +976,10 @@ public final class ProsperoLauncher {
  
    if((buttons&0x4000)!=0&&keyboard.length()<keyboardLimit())keyboard+=chars.charAt(key);
    if((buttons&0x1000)!=0&&!keyboard.isEmpty())keyboard=keyboard.substring(0,keyboard.length()-1);
 -  if((buttons&0x8000)!=0){if(keyboardReturn==3){library.localProfile(keyboard,true);message="Offline profile saved. You can download and play without Microsoft sign-in.";}else if(keyboardReturn==12){if(contentInstalled){installedQuery=keyboard.strip();filterInstalled(0);}else{contentQuery=keyboard.strip();contentTotal=0;contentOffset=0;contentHits=List.of();hitStart=0;browse();}}else if(keyboardReturn==5)library.rename(detail,keyboard);else if(keyboardReturn==16){
-+  if((buttons&0x8000)!=0){if(keyboardReturn==3){library.localProfile(keyboard,true);message="Offline profile saved. You can download and play without Microsoft sign-in.";}else if(keyboardReturn==12){if(contentInstalled){installedQuery=keyboard.strip();filterInstalled(0);}else{contentQuery=keyboard.strip();contentTotal=0;contentOffset=0;contentHits=List.of();hitStart=0;browse();}}else if(keyboardReturn==19)worldTask(ProsperoWorlds.Action.RENAME,null);else if(keyboardReturn==5)library.rename(detail,keyboard);else if(keyboardReturn==16){
++  if((buttons&0x8000)!=0){if(keyboardReturn==3){library.localProfile(keyboard,true);message="Offline profile saved. You can download and play without Microsoft sign-in.";}else if(keyboardReturn==12){if(contentInstalled){installedQuery=keyboard.strip();filterInstalled(0);}else{contentQuery=keyboard.strip();contentTotal=0;contentOffset=0;contentHits=List.of();hitStart=0;browse();}}else if(keyboardReturn==19){
++    if(worldPane==WorldPane.SAVES)worldTask(ProsperoWorlds.Action.RENAME,null);
++    else{packQuery=keyboard.strip();openPacks(false,0);}
++   }else if(keyboardReturn==5)library.rename(detail,keyboard);else if(keyboardReturn==16){
     library.addServer(keyboard,draftServerVersion);
     serverMessage="Server instance created.";focusSelectedServer();
    }else if(keyboardReturn==SERVER_SETTINGS_PAGE){
-@@ -505,12 +832,15 @@ public final class ProsperoLauncher {
+@@ -505,12 +987,15 @@ public final class ProsperoLauncher {
    }else{draftName=ProsperoLibrary.clean(keyboard);customName=true;}page=keyboardReturn;}
    if((buttons&0x2000)!=0){keyboard=originalText;page=keyboardReturn;}
   }
@@ -1655,7 +1815,7 @@ index 126e4a5..b4c1145 100644
     public void begin()throws Exception{synchronized(ProsperoLauncher.this){if(page!=15||busy||launch||webMutating)throw new ProsperoWeb.Refused(409,"Instance content is locked by the launcher or game");webMutating=true;cached=null;}}
     public void end(boolean changed){synchronized(ProsperoLauncher.this){webMutating=false;if(changed){localContent=List.of();message="Browser content updated. Reopen Installed to refresh.";}cached=null;}}
    },Integer.getInteger("ps5.launcher.web.port",8092));}catch(java.io.IOException unavailable){webError="Unavailable: port binding failed. Close and reopen to retry.";}
-@@ -661,7 +991,7 @@ public final class ProsperoLauncher {
+@@ -661,7 +1146,7 @@ public final class ProsperoLauncher {
    return !migrationClosed&&!busy&&!webMutating&&web==null&&!launch&&!launchPrepared&&epoch==migrationEpoch;
   }
   private void queueMigration(){
@@ -1664,7 +1824,7 @@ index 126e4a5..b4c1145 100644
        System.nanoTime()<migrationAfter||!migrationAllowed(migrationEpoch))return;
    var instances=library.instances();
    var chosen=detail!=null&&library.usesLegacy(detail)&&!migrationFailed.contains(detail.id)?detail:
-@@ -733,7 +1063,7 @@ public final class ProsperoLauncher {
+@@ -733,7 +1218,7 @@ public final class ProsperoLauncher {
   private int slotTab(int slot){return serverTabVisible()?SERVER_TAB[slot]:slot;}
   private void moveTab(int direction){selectTab(slotTab(Math.floorMod(tabSlot(tab)+direction,serverTabVisible()?4:3)));}
   private void selectTab(int next){
@@ -1673,7 +1833,7 @@ index 126e4a5..b4c1145 100644
    int keep=(page==4||page==5)&&detail!=null?library.instances().indexOf(detail):0;
    tab=next;page=tabPage();
    if(page==2)settingsFirst=0;
-@@ -752,13 +1082,76 @@ public final class ProsperoLauncher {
+@@ -752,13 +1237,76 @@ public final class ProsperoLauncher {
   private void cardPage(int direction){int next=selected/8*8+direction*8;if(next>=0&&next<cardCount()){selected=Math.min(cardCount()-1,next+selected%8);top=false;}}
   private int listFirst=0,listReturnFirst=0;
   private int visibleListFirst(int size){int visible=page==13?7:8;listFirst=Math.max(0,Math.min(Math.min(listFirst,row),Math.max(0,size-visible)));if(row>=listFirst+visible)listFirst=row-visible+1;return listFirst;}
@@ -1753,7 +1913,7 @@ index 126e4a5..b4c1145 100644
   private int hitStart;
   private Thread thumbnails;
   private void stopThumbnails(){
-@@ -787,13 +1180,13 @@ public final class ProsperoLauncher {
+@@ -787,13 +1335,13 @@ public final class ProsperoLauncher {
   private void browse(int offset,int focus){
    if(busy)return;
    stopThumbnails();
@@ -1771,7 +1931,7 @@ index 126e4a5..b4c1145 100644
     var icons=new HashMap<String,String>();
     if(installedView)for(var local:locals){
      if(cancelled(attempt))return;
-@@ -832,8 +1225,202 @@ public final class ProsperoLauncher {
+@@ -832,8 +1380,202 @@ public final class ProsperoLauncher {
    contentOffset=offset;row=focus;
   }
   private static final int SHADOW_BUTTON=16,INSTALLED_BUTTON=17;
@@ -1975,7 +2135,7 @@ index 126e4a5..b4c1145 100644
    allInstalled=localContent=List.of();contentTotal=0;browse();
   }
   private void searchInput(int b)throws Exception{
-@@ -868,6 +1455,10 @@ public final class ProsperoLauncher {
+@@ -868,6 +1610,10 @@ public final class ProsperoLauncher {
    if((b&0x20)!=0&&slot%cols<cols-1&&slot+1<contentRows()){row++;return;}
    if((b&0x4000)==0)return;
    var hit=visibleHit(slot);
@@ -1986,7 +2146,7 @@ index 126e4a5..b4c1145 100644
    var matches=localContent.stream().filter(i->i.project().equals(hit.id())).toList();
    if(matches.size()==1){
     stopThumbnails();pendingUninstall=matches.getFirst();uninstallReturnRow=row;page=14;row=0;return;
-@@ -907,7 +1498,7 @@ public final class ProsperoLauncher {
+@@ -907,7 +1653,7 @@ public final class ProsperoLauncher {
     if(contentTotal>0)moveInstalled(contentOffset+Math.max(0,slot)+((b&0x200)!=0?capacity():-capacity()),false);
     return true;
    }
@@ -1995,7 +2155,7 @@ index 126e4a5..b4c1145 100644
     boolean mods=contentKind==ProsperoModrinth.Kind.MOD;
     if((b&0x80)!=0)row=!mods&&row==2?0:Math.max(0,row-1);
     if((b&0x20)!=0)row=!mods&&row==0?2:Math.min(3,row+1);
-@@ -941,30 +1532,23 @@ public final class ProsperoLauncher {
+@@ -941,30 +1687,23 @@ public final class ProsperoLauncher {
   }
   private int contentRows(){return contentInstalled?Math.min(capacity(),Math.max(0,localContent.size()-contentOffset)):Math.min(capacity(),Math.max(0,hitStart+contentHits.size()-contentOffset));}
   private void contentInput(int buttons)throws Exception {
@@ -2035,21 +2195,36 @@ index 126e4a5..b4c1145 100644
     }
     synchronized(this){if(!cancelled(attempt)){message="Downloads and required dependencies complete.";feedback("success");cached=null;}}
    });
-@@ -984,7 +1568,12 @@ public final class ProsperoLauncher {
+@@ -984,7 +1723,27 @@ public final class ProsperoLauncher {
      if(click&&target==SERVER_START)return tickModel(0x4000);
      return state();
     }
 -   if(kind==0){if(page==STORAGE_PAGE)return state();if(click&&target<(serverTabVisible()?4:3)&&page!=SERVER_SETTINGS_PAGE&&page!=6&&!(page>=7&&page<=11)&&page!=14&&hosted==null&&!serverConsent&&!(page==16&&serverPreparing))selectTab(target);}
 +   if(page==19&&kind==3){
-+    if(busy||worlds.isEmpty())return state();
++    if(busy)return state();
++    if(worldPane!=WorldPane.SAVES){
++     if(target<7){
++      int index=packCursor/7*7+target;
++      if(index>=panelCount())return state();
++      if(packCursor!=index){selectPanel(index);message="";cached=null;}
++      return click?tickModel(0x4000):state();
++     }
++     if(!click)return state();
++     return tickModel(switch(target){
++      case 22->0x4000;case 23->worldPane==WorldPane.GAMES?0x80:0x8000;
++      case 24->worldPane==WorldPane.GAMES?0x20:0x1000;
++      case 25->0x80;case 26->0x20;case 27->0x2000;default->0;
++     });
++    }
++    if(worlds.isEmpty()&&target!=26)return state();
 +    if(target<7&&worldFirst+target<worlds.size())worldSelected=worldFirst+target;
-+    else if(target<22||target>25)return state();
++    else if(target<22||target>27)return state();
 +   }
 +   if(kind==0){if(page==19||page==STORAGE_PAGE)return state();if(click&&target<(serverTabVisible()?4:3)&&page!=SERVER_SETTINGS_PAGE&&page!=6&&!(page>=7&&page<=11)&&page!=14&&hosted==null&&!serverConsent&&!(page==16&&serverPreparing))selectTab(target);}
     else if(kind==1&&page==0&&target>=0&&target<=library.instances().size()){selected=target;top=false;if(click)return tickModel(0x4000);}
     else if(kind==2&&page==6&&!physicalEditing&&target<40){key=target;if(click)return tickModel(0x4000);}
     else if(kind==4&&page==6&&target<5){if(physicalEditing&&target<3)return state();if(!physicalEditing)key=40+target;if(click){int[] actions={0x1000,0x200,0x100,0x2000,0x8000};return tickModel(actions[target]);}}
-@@ -1005,9 +1594,16 @@ public final class ProsperoLauncher {
+@@ -1005,9 +1764,16 @@ public final class ProsperoLauncher {
    cached=null;return state();
   }
   private String[] tickModel(int buttons){
@@ -2066,7 +2241,7 @@ index 126e4a5..b4c1145 100644
     if(page==STORAGE_PAGE){
      if(buttons!=0){storageInput(buttons);cached=null;}
      return state();
-@@ -1024,7 +1620,7 @@ public final class ProsperoLauncher {
+@@ -1024,7 +1790,7 @@ public final class ProsperoLauncher {
      }
     }
     if(page==15){
@@ -2075,7 +2250,7 @@ index 126e4a5..b4c1145 100644
      else if(!webMutating&&web!=null){var status=web.status();if(!status.addresses().isEmpty()&&(buttons&0xa0)!=0)webAddress=Math.floorMod(webAddress+((buttons&0x20)!=0?1:-1),status.addresses().size());}
      if(buttons!=0)cached=null;return state();
     }
-@@ -1034,7 +1630,7 @@ public final class ProsperoLauncher {
+@@ -1034,7 +1800,7 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
      else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
       if((buttons&0x4000)!=0){if(row==0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
@@ -2084,7 +2259,7 @@ index 126e4a5..b4c1145 100644
       }
      }if(buttons!=0)cached=null;return state();
     }
-@@ -1042,25 +1638,28 @@ public final class ProsperoLauncher {
+@@ -1042,25 +1808,28 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=2;row=SETTINGS_CONTROLS;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(22,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(22,row+1);if((buttons&0x4000)!=0){if(row==0){library.settings().controllerKeys=ProsperoInput.DEFAULT.clone();library.save();message="Default controller bindings restored.";}else{bindingIndex=row+7;int choice=ProsperoInput.CODES.indexOf(library.settings().controllerKeys[bindingIndex]);dropdown(7,Math.max(0,choice));}}}if(buttons!=0)cached=null;return state();
     }
     if(page==12){contentInput(buttons);if(buttons!=0)cached=null;return state();}
@@ -2118,7 +2293,7 @@ index 126e4a5..b4c1145 100644
     if((buttons&0xc00)!=0){moveTab((buttons&0x800)!=0?1:-1);return state();}
     if((buttons&0x2000)!=0){if(busy){cancel();message="Cancelled. Verified downloads are kept.";}if(page==5&&detail!=null){page=4;top=false;row=1;cached=null;return state();}int keep=(page==4||page==5)&&detail!=null?library.instances().indexOf(detail):0;page=tabPage();top=false;row=0;selected=Math.max(0,keep);cached=null;return state();}
     if(page==0&&(buttons&0x300)!=0){cardPage((buttons&0x200)!=0?1:-1);cached=null;return state();}
-@@ -1070,22 +1669,22 @@ public final class ProsperoLauncher {
+@@ -1070,22 +1839,22 @@ public final class ProsperoLauncher {
      if(buttons!=0)cached=null;return state();
     }
     if(page==5){
@@ -2150,7 +2325,7 @@ index 126e4a5..b4c1145 100644
     }
     if(buttons!=0)cached=null;
    }catch(Exception error){
-@@ -1116,15 +1715,28 @@ public final class ProsperoLauncher {
+@@ -1116,15 +1885,29 @@ public final class ProsperoLauncher {
   private String[] state(){
    if((page==15||page==16)&&System.currentTimeMillis()-webStateAt>500){cached=null;webStateAt=System.currentTimeMillis();}
    if(cached!=null)return cached;String[] f=new String[FIELD_COUNT];Arrays.fill(f,"");
@@ -2163,8 +2338,9 @@ index 126e4a5..b4c1145 100644
 +  if(page==10){if(dropdownKind==MOD_REQUIREMENTS)f[7]="D-PAD  Read     CIRCLE  Back to mods";if(dropdownKind==MOD_DETAILS)f[7]="X  Select action     CIRCLE  Back";if(dropdownKind==MOD_VERSION_PICKER)f[7]="X  Queue selection     L2 / R2  Jump     CIRCLE  Cancel";List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case MOD_REQUIREMENTS->requirementsTitle;case WORLD_RESTORE->"Restore a new copy";case MOD_DETAILS->modHeading;case MOD_VERSION_PICKER->versionTitle+" / Fabric "+detail.version;case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case LOSSLESS_PICKER->"Offscreen test - trusted DLL only";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
    if(page==14&&pendingUninstall!=null){f[82]="Uninstall this file?";f[85]=pendingUninstall.filename();f[96]=contentIcons.getOrDefault(pendingUninstall.project(),"");f[70]="Only this file is removed. Worlds and settings are kept. Mods that depend on it may stop working.";}
    if(page==13){f[109]=java.util.stream.IntStream.range(0,23).mapToObj(i->i==0?"Restore default controller bindings":ProsperoInput.ACTIONS[i+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[i+7])).max(Comparator.comparingInt(String::length)).orElse("");f[82]="Controller keybinds";int first=visibleListFirst(23);f[107]=first>0?(first-1==0?"Restore default controller bindings":ProsperoInput.ACTIONS[first+6]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+6])):"";f[108]=first+7<23?ProsperoInput.ACTIONS[first+14]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+14]):"";f[83]="23";f[84]=""+first;for(int n=0;n<7&&first+n<23;n++){int index=first+n;f[85+n]=index==0?"Restore default controller bindings":ProsperoInput.ACTIONS[index+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[index+7]);}f[70]="USB keyboard/mouse use Minecraft Controls. Controller menu controls stay available.";}
-+  if(page==19){
-+   f[7]=busy?"CIRCLE  Cancel":"X  Select     TRIANGLE  Data packs and minigames (web)     CIRCLE  Back";
++  if(page==19&&worldPane!=WorldPane.SAVES)panelState(f);
++  else if(page==19){
++   f[7]=busy?"CIRCLE  Cancel":"X  Select     SQUARE  Minigames     OPTIONS  Modrinth     TRIANGLE  Browser     CIRCLE  Back";
 +   f[93]=""+Math.min(7,worlds.size()-worldFirst);f[84]=""+(worldSelected-worldFirst);
 +   for(int i=0;i<7&&worldFirst+i<worlds.size();i++){
 +    var item=worlds.get(worldFirst+i);
@@ -2184,7 +2360,7 @@ index 126e4a5..b4c1145 100644
     if(contentInstalled){
      var item=localContent.get(contentOffset+n);
      f[111+n]=(item.disabled()?"[D] ":"[I] ")+item.title();
-@@ -1135,23 +1747,33 @@ public final class ProsperoLauncher {
+@@ -1135,23 +1918,33 @@ public final class ProsperoLauncher {
      var hit=visibleHit(n);
      boolean queued=contentQueue.stream().anyMatch(q->q.project().equals(hit.id())&&q.kind()==contentKind);
      boolean installed=localContent.stream().anyMatch(i->i.project().equals(hit.id()));
@@ -2224,16 +2400,16 @@ index 126e4a5..b4c1145 100644
    if(page==15){
     f[7]="CIRCLE  Close browser management";f[107]=web==null?webError:web.status().state();f[108]="";f[109]="";f[110]="";
     if(web!=null){var status=web.status();if(!status.addresses().isEmpty()&&status.state().equals("Ready")){
-@@ -1160,7 +1782,7 @@ public final class ProsperoLauncher {
+@@ -1160,7 +1953,7 @@ public final class ProsperoLauncher {
      var qr=ProsperoQrCode.encodeText(address,ProsperoQrCode.Ecc.MEDIUM);StringBuilder matrix=new StringBuilder();int size=qr.size+8;matrix.append(size).append(':');for(int y=-4;y<qr.size+4;y++)for(int x=-4;x<qr.size+4;x++)matrix.append(qr.getModule(x,y)?'1':'0');f[102]=matrix.toString();
     }}
    }
 -  f[105]=physicalEditing?"PHYSICAL":"CONTROLLER";f[106]=keyboardReturn==3?"Offline username":keyboardReturn==12?(contentInstalled?"Search installed":"Search content"):keyboardReturn==5?"Rename instance":keyboardReturn==16?"Server instance name":page==6&&keyboardReturn==SERVER_SETTINGS_PAGE?SERVER_SETTING_ROWS[row].label:"Instance name";
-+  f[105]=physicalEditing?"PHYSICAL":"CONTROLLER";f[106]=keyboardReturn==3?"Offline username":keyboardReturn==12?(contentInstalled?"Search installed":"Search content"):keyboardReturn==19?"Rename world":keyboardReturn==5?"Rename instance":keyboardReturn==16?"Server instance name":page==6&&keyboardReturn==SERVER_SETTINGS_PAGE?SERVER_SETTING_ROWS[row].label:"Instance name";
++  f[105]=physicalEditing?"PHYSICAL":"CONTROLLER";f[106]=keyboardReturn==3?"Offline username":keyboardReturn==12?(contentInstalled?"Search installed":"Search content"):keyboardReturn==19?(worldPane==WorldPane.SAVES?"Rename world":"Search data packs"):keyboardReturn==5?"Rename instance":keyboardReturn==16?"Server instance name":page==6&&keyboardReturn==SERVER_SETTINGS_PAGE?SERVER_SETTING_ROWS[row].label:"Instance name";
    if(page==4&&detail!=null&&lastFailure!=null&&detail.id.equals(lastFailure.instance())){
     f[107]=lastFailure.reason().title;f[108]=lastFailure.reason().action;
    }
-@@ -1179,6 +1801,9 @@ public final class ProsperoLauncher {
+@@ -1179,6 +1972,9 @@ public final class ProsperoLauncher {
     f[7]="L1 / R1  Tabs     X  Select     CIRCLE  Back     OPTIONS  Controls";
     settingsFirst=Math.min(settingsFirst,row);
     if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
@@ -2243,7 +2419,7 @@ index 126e4a5..b4c1145 100644
     f[83]=Integer.toString(SETTINGS_ROWS);f[84]=Integer.toString(settingsFirst);
     f[107]=library.settings().serverBeta?"ON":"OFF";
    }
-@@ -1227,8 +1852,15 @@ public final class ProsperoLauncher {
+@@ -1227,8 +2023,15 @@ public final class ProsperoLauncher {
    }
    f[104]=""+(page==10&&dropdownKind==8?row:library.settings().theme);f[75]=""+library.settings().background;f[76]=BACKGROUNDS[library.settings().background-1];
    f[73]=ProsperoChannel.label();f[74]=page==8?""+guideSection:"";
@@ -2810,10 +2986,10 @@ index c04bc76..b70f685 100644
       if(roots.stream().noneMatch(s->s.project.equals(project)))roots.add(new Selection(project,project,Kind.MOD));rootPins.put(project,latest);changed=true;
 diff --git a/client/launcher/java/ProsperoPacks.java b/client/launcher/java/ProsperoPacks.java
 new file mode 100644
-index 0000000..66310fc
+index 0000000..16d9f37
 --- /dev/null
 +++ b/client/launcher/java/ProsperoPacks.java
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,235 @@
 +/* SPDX-License-Identifier: GPL-3.0-or-later */
 +import com.google.gson.*;
 +import java.io.*;
@@ -2825,9 +3001,11 @@ index 0000000..66310fc
 +final class ProsperoPacks {
 + static final long LIMIT=256L<<20;
 + static final int PAGE=12;
-+ record Preset(String id,String title,String version,String resource,String instructions){}
++ record Preset(String id,String title,String version,String resource,String instructions,ProsperoDownloads.Pin map){}
 + static final List<Preset> GAMES=List.of(new Preset("lava","Lava Rises","26.3","/lava.zip",
-+  "Open the new save, invite everyone, then use /trigger setup to configure the match. Once two players are ready, P1 can hold D-pad Right for 0.6 seconds in Couch Co-op. Circle cancels the countdown. Or use /trigger setup set 20."));
++  "Open the new save, invite everyone, then use /trigger setup to configure the match. Once two players are ready, P1 can hold D-pad Right for 0.6 seconds in Couch Co-op. Circle cancels the countdown. Or use /trigger setup set 20.",null),
++   new Preset("infection","Infection","26.3","/infection.zip",
++    "Gather supplies before one player becomes infected. Two or more players. P1 holds D-pad Right to start and presses Circle to cancel. Or use /trigger setup set 100.",null));
 + record Pack(String id,String name,boolean enabled){}
 + private final Path game;
 + private final String version;
@@ -2923,7 +3101,7 @@ index 0000000..66310fc
 +   catch(IOException|RuntimeException bad){Files.deleteIfExists(target);throw bad;}
 +  });
 + }
-+ Object search(String query,int page)throws Exception{
++ ProsperoModrinth.Results search(String query,int page)throws Exception{
 +  require(query.length()<=80&&page>=0&&page<=500,"Invalid search.");
 +  var facets=List.of(List.of("project_type:datapack"),List.of("versions:"+version));
 +  String url=ProsperoModrinth.API+"search?index=downloads&limit="+PAGE+"&offset="+page*PAGE+
@@ -2996,9 +3174,13 @@ index 0000000..66310fc
 +   out.writeByte(0);out.writeShort(0);
 +  }
 + }
-+ String create(String id,ProsperoWorlds.Entry map)throws IOException{
++ String create(String id,ProsperoWorlds.Entry map)throws Exception{
 +  var preset=GAMES.stream().filter(g->g.id.equals(id)&&g.version.equals(version)).findFirst()
 +    .orElseThrow(()->new ProsperoWorlds.Problem("Choose a compatible minigame."));
++  return create(preset,map);
++ }
++ String create(Preset preset,ProsperoWorlds.Entry map)throws Exception{
++  require(preset.version.equals(version)&&version.equals("26.3"),"This preset requires Minecraft 26.3.");
 +  Path saves=game.resolve("saves");
 +  ProsperoDownloads.noLinks(saves);Files.createDirectories(saves);
 +  Path stage=Files.createTempDirectory(game.getParent(),".mcvr-game-");
@@ -3007,7 +3189,16 @@ index 0000000..66310fc
 +   var names=new HashSet<String>();
 +   for(var e:worlds.list())names.add(e.name());
 +   for(int i=2;names.contains(name);i++)name=preset.title+" "+i;
-+   if(map==null)fresh(stage,name);
++   if(map==null&&preset.map!=null){
++    require(Set.of("SHA-256","SHA-512").contains(preset.map.algorithm()),"Missing map checksum.");
++    Path archive=Files.createTempFile(game.getParent(),".mcvr-map-",".zip");
++    try{
++     downloads.obtain(preset.map,archive,cancel);
++     var meta=ProsperoWorlds.extractZip(archive,stage,cancel);
++     require(meta.version.equals(version),"Map version does not match the instance.");
++     meta.rename(stage,name);
++    }finally{Files.deleteIfExists(archive);}
++   }else if(map==null)fresh(stage,name);
 +   else{
 +    require(map.path().getParent().equals(saves)&&new ProsperoWorlds.Metadata(map.path()).version.equals(version),"Open and save the map in this Minecraft version first.");
 +    Path lock=map.path().resolve("session.lock");ProsperoDownloads.noLinks(lock);
@@ -3018,6 +3209,8 @@ index 0000000..66310fc
 +    }
 +    new ProsperoWorlds.Metadata(stage).rename(stage,name);
 +   }
++   for(var other:GAMES)require(!Files.exists(stage.resolve("datapacks/"+other.id+".zip")),
++     "This save already has a minigame. Choose a clean map.");
 +   Path target=stage.resolve("datapacks/"+preset.id+".zip");
 +   Files.createDirectories(target.getParent());
 +   require(!Files.exists(target),"This map already contains the preset.");
@@ -3303,7 +3496,7 @@ index ac706b8..073ad89 100644
 + }
  }
 diff --git a/client/launcher/java/ProsperoWebPage.java b/client/launcher/java/ProsperoWebPage.java
-index acf31f7..f4c5e1e 100644
+index acf31f7..c8891bc 100644
 --- a/client/launcher/java/ProsperoWebPage.java
 +++ b/client/launcher/java/ProsperoWebPage.java
 @@ -1,10 +1,11 @@
@@ -3316,7 +3509,7 @@ index acf31f7..f4c5e1e 100644
 +<title>MCVR · Local manager</title>
  <style>
 -:root{color-scheme:dark;--bg:#10221c;--panel:#183c2a;--accent:#a9eab6;--text:#eaf0e8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;min-height:100vh}body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 8% 90%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 60%),radial-gradient(ellipse at 92% 4%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 55%);z-index:-1}main{max-width:1140px;margin:auto;padding:32px 28px 60px}header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid color-mix(in srgb,var(--accent) 16%,transparent)}header img{width:56px;height:56px;object-fit:contain}header .brand{font-size:26px;letter-spacing:-1px;font-weight:750}header .badge{margin-left:auto}h1,h2,h3{line-height:1.15;letter-spacing:-.035em}h1{font-size:clamp(34px,6vw,52px);margin:32px 0 12px}h2{font-size:26px}p{max-width:72ch}.subtle{color:color-mix(in srgb,var(--text) 68%,transparent)}.eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:650}.badge{font-size:12px;color:var(--accent);padding:7px 12px;border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:20px}button,input,select,a{font:inherit;min-height:46px}button,input,select{border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:12px;padding:11px 16px;background:color-mix(in srgb,var(--panel) 75%,var(--bg));color:var(--text)}button,a{cursor:pointer}button{font-weight:600;transition:background .15s,transform .15s}button:hover{background:color-mix(in srgb,var(--panel) 75%,var(--accent))}button:disabled{opacity:.5;cursor:wait}button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}a{color:var(--accent);display:inline-flex;align-items:center;text-decoration:none}:focus-visible{outline:3px solid var(--accent);outline-offset:4px}.panel{background:color-mix(in srgb,var(--panel) 70%,var(--bg));padding:24px;margin:20px 0;border:1px solid color-mix(in srgb,var(--accent) 13%,transparent);border-radius:22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:28px}.instance-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:218px;padding:24px;border-radius:22px;background:color-mix(in srgb,var(--panel) 65%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);color:var(--text);transition:transform .16s,border .16s}.instance-card:hover{transform:translateY(-3px);border-color:var(--accent)}.instance-card img{width:72px;height:72px;object-fit:contain;margin-bottom:18px}.instance-card strong{font-size:22px;letter-spacing:-.025em;overflow-wrap:anywhere;max-width:100%}.instance-card small{margin-top:8px;color:color-mix(in srgb,var(--text) 65%,transparent)}.instance-card .arrow{position:absolute;right:24px;top:30px;color:var(--accent);font-size:24px}.instance-heading{display:flex;align-items:center;gap:20px;margin:28px 0}.instance-heading img{width:88px;height:88px;object-fit:contain}.instance-heading h1{margin:4px 0 10px}.instance-heading p{margin:0}.categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}.category{padding:18px 14px;text-align:left;display:flex;align-items:center;gap:12px;background:color-mix(in srgb,var(--panel) 65%,var(--bg));font-weight:650}.category .symbol{font-size:26px;color:var(--accent)}.category[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--panel) 80%,var(--accent));box-shadow:0 0 0 1px var(--accent)}.category small{font-size:12px;font-weight:400;opacity:.7;margin-top:2px}.section-head,.upload-actions{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}.section-head h2{margin:0}.upload-box{border:1px dashed color-mix(in srgb,var(--accent) 50%,transparent);border-radius:16px;padding:24px;margin:20px 0;background:color-mix(in srgb,var(--panel) 25%,var(--bg))}.upload-box label{font-weight:600;margin-top:0}.upload-box input{display:block;width:100%;border:0;background:transparent;padding:14px 0 0;font-size:14px}.upload-box small{margin-top:10px;opacity:.7}.upload-box.drag{border-color:var(--accent);border-style:solid;background:color-mix(in srgb,var(--accent) 12%,var(--bg))}.upload-box .drop-hint{font-size:20px;font-weight:650;margin:0}.queue{margin:6px 0 4px}.queue-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}.queue-row:first-child{border-top:0}.queue-row .qname{overflow-wrap:anywhere;font-weight:600}.queue-row .qstate{font-size:13px;color:color-mix(in srgb,var(--text) 70%,transparent);text-align:right}.queue-row.done .qstate{color:var(--accent)}.queue-row.failed .qstate{color:#ffb4a8}.queue-row progress{grid-column:1/-1;margin:0;height:8px}.file{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid color-mix(in srgb,var(--accent) 17%,transparent);padding:16px 0}.file:first-child{border-top:0}.filename{overflow-wrap:anywhere;min-width:0}.file button{font-size:14px}.empty{padding:24px 0;text-align:center;opacity:.7}label{display:block;margin:12px 0}input,select{max-width:100%}progress{width:100%;height:12px;accent-color:var(--accent);margin-top:16px}#status{min-height:24px;font-size:14px;white-space:pre-wrap;color:var(--accent);margin:18px 0}small{display:block}nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav .spacer{flex:1}nav button{background:transparent;font-size:14px;padding:8px 14px}details{font-size:13px;margin:22px 0;color:color-mix(in srgb,var(--text) 70%,transparent)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.pair-panel{max-width:500px;margin:35px auto}.pair-panel input{width:100%;font-family:ui-monospace,monospace}.pair-panel button{width:100%;margin-top:12px}.state{display:flex;align-items:center;gap:10px;font-weight:650}.dot{width:12px;height:12px;border-radius:6px;background:#829b8e}.dot.on{background:var(--accent);box-shadow:0 0 12px var(--accent)}.address{font:600 24px ui-monospace,monospace;padding:16px 18px;border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,var(--bg));overflow-wrap:anywhere}.address-row{display:flex;gap:10px;align-items:stretch}.address-row .address{flex:1;margin:0}.meta{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 18px}.console{background:#060d0a;color:#cfe3d6;font:13px/1.5 ui-monospace,monospace;border-radius:14px;padding:14px;height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}.console-input{display:flex;gap:10px}.console-input input{flex:1;font-family:ui-monospace,monospace}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chips button{font-size:13px;min-height:36px;padding:6px 12px}.settings-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 18px}.settings-form label{margin:6px 0}.settings-form input,.settings-form select{width:100%}.settings-form .wide{grid-column:1/-1}input:disabled,select:disabled{opacity:.55;cursor:not-allowed}.check{display:flex;gap:10px;align-items:flex-start}.check input{min-height:auto;width:20px;height:20px;margin-top:3px}[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{transition:none!important}}@media(max-width:680px){main{padding:20px 16px 40px}header{gap:9px}header img{width:44px;height:44px}header .brand{font-size:23px}header .badge{font-size:11px}.categories{grid-template-columns:repeat(2,1fr);gap:10px}.category{padding:14px 12px}.instance-heading{gap:14px}.instance-heading img{width:64px;height:64px}.instance-heading h1{font-size:32px}.panel{padding:20px}.file{align-items:flex-start;flex-wrap:wrap}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.instance-card{padding:18px;min-height:200px}.instance-card strong{font-size:18px}.instance-card .arrow{right:15px;top:20px}.upload-actions .primary{flex:1}.section-head h2{font-size:23px}nav{gap:8px}}@media(max-width:360px){.grid{grid-template-columns:1fr}header .badge{display:none}}
-+:root{color-scheme:dark;--bg:#030714;--panel:#0b1b36;--accent:#69c1ff;--text:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;min-height:100vh}body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 8% 90%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 60%),radial-gradient(ellipse at 92% 4%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 55%);z-index:-1}main{max-width:1140px;margin:auto;padding:32px 28px 60px}header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid color-mix(in srgb,var(--accent) 16%,transparent)}header img{width:56px;height:56px;object-fit:contain}header .brand{font-size:26px;letter-spacing:-1px;font-weight:750}header .badge{margin-left:auto}h1,h2,h3{line-height:1.15;letter-spacing:-.035em}h1{font-size:clamp(34px,6vw,52px);margin:32px 0 12px}h2{font-size:26px}p{max-width:72ch}.subtle{color:color-mix(in srgb,var(--text) 68%,transparent)}.eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:650}.badge{font-size:12px;color:var(--accent);padding:7px 12px;border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:20px}button,input,select,a{font:inherit;min-height:46px}button,input,select{border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:12px;padding:11px 16px;background:color-mix(in srgb,var(--panel) 75%,var(--bg));color:var(--text)}button,a{cursor:pointer}button{font-weight:600;transition:background .15s,transform .15s}button:hover{background:color-mix(in srgb,var(--panel) 75%,var(--accent))}button:disabled{opacity:.5;cursor:wait}button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}a{color:var(--accent);display:inline-flex;align-items:center;text-decoration:none}:focus-visible{outline:3px solid var(--accent);outline-offset:4px}.panel{background:color-mix(in srgb,var(--panel) 70%,var(--bg));padding:24px;margin:20px 0;border:1px solid color-mix(in srgb,var(--accent) 13%,transparent);border-radius:22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:28px}.instance-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:218px;padding:24px;border-radius:22px;background:color-mix(in srgb,var(--panel) 65%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);color:var(--text);transition:transform .16s,border .16s}.instance-card:hover{transform:translateY(-3px);border-color:var(--accent)}.instance-card img{width:72px;height:72px;object-fit:contain;margin-bottom:18px}.instance-card strong{font-size:22px;letter-spacing:-.025em;overflow-wrap:anywhere;max-width:100%}.instance-card small{margin-top:8px;color:color-mix(in srgb,var(--text) 65%,transparent)}.instance-card .arrow{position:absolute;right:24px;top:30px;color:var(--accent);font-size:24px}.instance-heading{display:flex;align-items:center;gap:20px;margin:28px 0}.instance-heading img{width:88px;height:88px;object-fit:contain}.instance-heading h1{margin:4px 0 10px}.instance-heading p{margin:0}.categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}.category{padding:18px 14px;text-align:left;display:flex;align-items:center;gap:12px;background:color-mix(in srgb,var(--panel) 65%,var(--bg));font-weight:650}.category .symbol{font-size:26px;color:var(--accent)}.category[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--panel) 80%,var(--accent));box-shadow:0 0 0 1px var(--accent)}.category small{font-size:12px;font-weight:400;opacity:.7;margin-top:2px}.section-head,.upload-actions{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}.section-head h2{margin:0}.upload-box{border:1px dashed color-mix(in srgb,var(--accent) 50%,transparent);border-radius:16px;padding:24px;margin:20px 0;background:color-mix(in srgb,var(--panel) 25%,var(--bg))}.upload-box label{font-weight:600;margin-top:0}.upload-box input{display:block;width:100%;border:0;background:transparent;padding:14px 0 0;font-size:14px}.upload-box small{margin-top:10px;opacity:.7}.upload-box.drag{border-color:var(--accent);border-style:solid;background:color-mix(in srgb,var(--accent) 12%,var(--bg))}.upload-box .drop-hint{font-size:20px;font-weight:650;margin:0}.queue{margin:6px 0 4px}.queue-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}.queue-row:first-child{border-top:0}.queue-row .qname{overflow-wrap:anywhere;font-weight:600}.queue-row .qstate{font-size:13px;color:color-mix(in srgb,var(--text) 70%,transparent);text-align:right}.queue-row.done .qstate{color:var(--accent)}.queue-row.failed .qstate{color:#ffb4a8}.queue-row progress{grid-column:1/-1;margin:0;height:8px}.file{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid color-mix(in srgb,var(--accent) 17%,transparent);padding:16px 0}.file:first-child{border-top:0}.filename{overflow-wrap:anywhere;min-width:0}.file button{font-size:14px}.empty{padding:24px 0;text-align:center;opacity:.7}label{display:block;margin:12px 0}input,select{max-width:100%}progress{width:100%;height:12px;accent-color:var(--accent);margin-top:16px}#status{min-height:24px;font-size:14px;white-space:pre-wrap;color:var(--accent);margin:18px 0}small{display:block}nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav .spacer{flex:1}nav button{background:transparent;font-size:14px;padding:8px 14px}details{font-size:13px;margin:22px 0;color:color-mix(in srgb,var(--text) 70%,transparent)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.pair-panel{max-width:500px;margin:35px auto}.pair-panel input{width:100%;font-family:ui-monospace,monospace}.pair-panel button{width:100%;margin-top:12px}.state{display:flex;align-items:center;gap:10px;font-weight:650}.dot{width:12px;height:12px;border-radius:6px;background:#92accf}.dot.on{background:var(--accent);box-shadow:0 0 12px var(--accent)}.address{font:600 24px ui-monospace,monospace;padding:16px 18px;border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,var(--bg));overflow-wrap:anywhere}.address-row{display:flex;gap:10px;align-items:stretch}.address-row .address{flex:1;margin:0}.meta{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 18px}.console{background:#030714;color:#c8dffa;font:13px/1.5 ui-monospace,monospace;border-radius:14px;padding:14px;height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}.console-input{display:flex;gap:10px}.console-input input{flex:1;font-family:ui-monospace,monospace}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chips button{font-size:13px;min-height:36px;padding:6px 12px}.settings-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 18px}.settings-form label{margin:6px 0}.settings-form input,.settings-form select{width:100%}.settings-form .wide{grid-column:1/-1}input:disabled,select:disabled{opacity:.55;cursor:not-allowed}.check{display:flex;gap:10px;align-items:flex-start}.check input{min-height:auto;width:20px;height:20px;margin-top:3px}[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{transition:none!important}}@media(max-width:680px){main{padding:20px 16px 40px}header{gap:9px}header img{width:44px;height:44px}header .brand{font-size:23px}header .badge{font-size:11px}.categories{grid-template-columns:repeat(2,1fr);gap:10px}.category{padding:14px 12px}.instance-heading{gap:14px}.instance-heading img{width:64px;height:64px}.instance-heading h1{font-size:32px}.panel{padding:20px}.file{align-items:flex-start;flex-wrap:wrap}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.instance-card{padding:18px;min-height:200px}.instance-card strong{font-size:18px}.instance-card .arrow{right:15px;top:20px}.upload-actions .primary{flex:1}.section-head h2{font-size:23px}nav{gap:8px}}@media(max-width:360px){.grid{grid-template-columns:1fr}header .badge{display:none}}
++:root{color-scheme:dark;--bg:#030714;--panel:#0b1b36;--accent:#69c1ff;--text:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Inter,ui-sans-serif,system-ui,sans-serif;min-height:100vh}body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 8% 90%,color-mix(in srgb,var(--accent) 11%,transparent),transparent 60%),radial-gradient(ellipse at 92% 4%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 55%);z-index:-1}main{max-width:1140px;margin:auto;padding:32px 28px 60px}header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid color-mix(in srgb,var(--accent) 16%,transparent)}header img{width:56px;height:56px;object-fit:contain}header .brand{font-size:26px;letter-spacing:-1px;font-weight:750}header .badge{margin-left:auto}h1,h2,h3{line-height:1.15;letter-spacing:-.035em}h1{font-size:clamp(34px,6vw,52px);margin:32px 0 12px}h2{font-size:26px}p{max-width:72ch}.subtle{color:color-mix(in srgb,var(--text) 68%,transparent)}.eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:650}.badge{font-size:12px;color:var(--accent);padding:7px 12px;border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:20px}button,input,select,a{font:inherit;min-height:46px}button,input,select{border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:12px;padding:11px 16px;background:color-mix(in srgb,var(--panel) 75%,var(--bg));color:var(--text)}button,a{cursor:pointer}button{font-weight:600;transition:background .15s,transform .15s}button:hover{background:color-mix(in srgb,var(--panel) 75%,var(--accent))}button:disabled{opacity:.5;cursor:wait}button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}a{color:var(--accent);display:inline-flex;align-items:center;text-decoration:none}:focus-visible{outline:3px solid var(--accent);outline-offset:4px}.panel{background:color-mix(in srgb,var(--panel) 70%,var(--bg));padding:24px;margin:20px 0;border:1px solid color-mix(in srgb,var(--accent) 13%,transparent);border-radius:22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:28px}.instance-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:218px;padding:24px;border-radius:22px;background:color-mix(in srgb,var(--panel) 65%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);color:var(--text);transition:transform .16s,border .16s}.instance-card:hover{transform:translateY(-3px);border-color:var(--accent)}.instance-card img{width:72px;height:72px;object-fit:contain;margin-bottom:18px}.instance-card strong{font-size:22px;letter-spacing:-.025em;overflow-wrap:anywhere;max-width:100%}.instance-card small{margin-top:8px;color:color-mix(in srgb,var(--text) 65%,transparent)}.instance-card .arrow{position:absolute;right:24px;top:30px;color:var(--accent);font-size:24px}.instance-heading{display:flex;align-items:center;gap:20px;margin:28px 0}.instance-heading img{width:88px;height:88px;object-fit:contain}.instance-heading h1{margin:4px 0 10px}.instance-heading p{margin:0}.categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:26px 0}.category{padding:18px 14px;text-align:left;display:flex;align-items:center;gap:12px;background:color-mix(in srgb,var(--panel) 65%,var(--bg));font-weight:650}.category .symbol{font-size:26px;color:var(--accent)}.category[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--panel) 80%,var(--accent));box-shadow:0 0 0 1px var(--accent)}.category small{font-size:12px;font-weight:400;opacity:.7;margin-top:2px}.section-head,.upload-actions{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}.section-head h2{margin:0}.upload-box{border:1px dashed color-mix(in srgb,var(--accent) 50%,transparent);border-radius:16px;padding:24px;margin:20px 0;background:color-mix(in srgb,var(--panel) 25%,var(--bg))}.upload-box label{font-weight:600;margin-top:0}.upload-box input{display:block;width:100%;border:0;background:transparent;padding:14px 0 0;font-size:14px}.upload-box small{margin-top:10px;opacity:.7}.upload-box.drag{border-color:var(--accent);border-style:solid;background:color-mix(in srgb,var(--accent) 12%,var(--bg))}.upload-box .drop-hint{font-size:20px;font-weight:650;margin:0}.queue{margin:6px 0 4px}.queue-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}.queue-row:first-child{border-top:0}.queue-row .qname{overflow-wrap:anywhere;font-weight:600}.queue-row .qstate{font-size:13px;color:color-mix(in srgb,var(--text) 70%,transparent);text-align:right}.queue-row.done .qstate{color:var(--accent)}.queue-row.failed .qstate{color:#ffb4a8}.queue-row progress{grid-column:1/-1;margin:0;height:8px}.file{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid color-mix(in srgb,var(--accent) 17%,transparent);padding:16px 0}.file:first-child{border-top:0}.filename{overflow-wrap:anywhere;min-width:0}.file button{font-size:14px}.empty{padding:24px 0;text-align:center;opacity:.7}label{display:block;margin:12px 0}input,select{max-width:100%}progress{width:100%;height:12px;accent-color:var(--accent);margin-top:16px}#status{min-height:24px;font-size:14px;white-space:pre-wrap;color:var(--accent);margin:18px 0}small{display:block}nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav .spacer{flex:1}nav button{background:transparent;font-size:14px;padding:8px 14px}details{font-size:13px;margin:22px 0;color:color-mix(in srgb,var(--text) 70%,transparent)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.pair-panel{max-width:500px;margin:35px auto}.pair-panel input{width:100%;font-family:ui-monospace,monospace}.pair-panel button{width:100%;margin-top:12px}.state{display:flex;align-items:center;gap:10px;font-weight:650}.dot{width:12px;height:12px;border-radius:6px;background:#92accf}.dot.on{background:var(--accent);box-shadow:0 0 12px var(--accent)}.address{font:600 24px ui-monospace,monospace;padding:16px 18px;border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,var(--bg));overflow-wrap:anywhere}.address-row{display:flex;gap:10px;align-items:stretch}.address-row .address{flex:1;margin:0}.meta{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 18px}.console{background:#030714;color:#c8dffa;font:13px/1.5 ui-monospace,monospace;border-radius:14px;padding:14px;height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}.console-input{display:flex;gap:10px}.console-input input{flex:1;font-family:ui-monospace,monospace}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chips button{font-size:13px;min-height:36px;padding:6px 12px}.settings-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 18px}.settings-form label{margin:6px 0}.settings-form input,.settings-form select{width:100%}.settings-form .wide{grid-column:1/-1}input:disabled,select:disabled{opacity:.55;cursor:not-allowed}.check{display:flex;gap:10px;align-items:flex-start}.check input{min-height:auto;width:20px;height:20px;margin-top:3px}[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{transition:none!important}}@media(max-width:680px){main{padding:20px 16px 40px}header{gap:9px}header img{width:44px;height:44px}header .brand{font-size:23px}header .badge{font-size:11px}.categories{grid-template-columns:repeat(2,1fr);gap:10px}.category{padding:14px 12px}.instance-heading{gap:14px}.instance-heading img{width:64px;height:64px}.instance-heading h1{font-size:32px}.panel{padding:20px}.file{align-items:flex-start;flex-wrap:wrap}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.instance-card{padding:18px;min-height:200px}.instance-card strong{font-size:18px}.instance-card .arrow{right:15px;top:20px}.upload-actions .primary{flex:1}.section-head h2{font-size:23px}nav{gap:8px}}@media(max-width:360px){.grid{grid-template-columns:1fr}header .badge{display:none}}
  
  #instances:empty{display:none}
  .server-heading{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:30px 0 6px}
@@ -3437,7 +3630,7 @@ index acf31f7..f4c5e1e 100644
 + for(let g of games){
 +  let panel=element('article','','game-card'),controls=element('div','','world-actions');
 +  let map=document.createElement('select');map.setAttribute('aria-label','Starting map');
-+  map.add(new Option('New random world',''));
++  map.add(new Option(g.map?'Download included map':'New random world',''));
 +  for(let w of files)map.add(new Option('Copy of '+w.name,w.id));
 +  const message=element('p',g.instructions,'subtle');
 +  let create=actionButton('Create world',async()=>{
@@ -3451,7 +3644,7 @@ index acf31f7..f4c5e1e 100644
 +  });
 +  create.className='primary';controls.append(map,create);
 +  panel.append(element('div','Minigames · '+g.version,'eyebrow'),element('h3',g.title),message,controls);
-+  $('list').prepend(panel)
++  $('list').insertBefore(panel,$('list').querySelector('article:not(.game-card)'))
 + }
 +}
 +let packWorld,packUrl,packBase,packPage,packQuery,packDirty;
@@ -3624,10 +3817,10 @@ index acf31f7..f4c5e1e 100644
  </script></html>
 diff --git a/client/launcher/java/ProsperoWorlds.java b/client/launcher/java/ProsperoWorlds.java
 new file mode 100644
-index 0000000..4727d87
+index 0000000..ff8a509
 --- /dev/null
 +++ b/client/launcher/java/ProsperoWorlds.java
-@@ -0,0 +1,324 @@
+@@ -0,0 +1,329 @@
 +import java.io.*;
 +import java.nio.channels.*;
 +import java.nio.file.*;
@@ -3858,6 +4051,20 @@ index 0000000..4727d87
 +  ProsperoDownloads.noLinks(saves);
 +  Files.createDirectories(saves);
 +  Path stage=Files.createTempDirectory(saves.getParent().getParent(),".mcvr-import-");
++  try{
++   var meta=extractZip(archive,stage,cancel);
++   var names=new HashSet<String>();
++   for(var item:list())names.add(item.name);
++   if(names.contains(meta.name)){
++    String base=meta.name.substring(0,Math.min(100,meta.name.length()))+" (Imported)",label=base;
++    for(int i=2;names.contains(label);i++)label=base+" "+i;
++    meta.rename(stage,label);
++   }
++   Path target=saves.resolve("MCVR-"+UUID.randomUUID());
++   check(cancel);return Files.move(stage,target,StandardCopyOption.ATOMIC_MOVE);
++  }finally{cleanup(stage);}
++ }
++ static Metadata extractZip(Path archive,Path stage,BooleanSupplier cancel)throws IOException{
 +  try(var zip=new ZipFile(archive.toFile())){
 +   if(zip.size()>100000)throw new Problem("Too many files in this world.");
 +   String prefix=null;
@@ -3899,17 +4106,8 @@ index 0000000..4727d87
 +   }
 +   Metadata meta;
 +   try{meta=new Metadata(stage);}catch(IOException bad){throw new Problem("Invalid Minecraft Java level.dat.");}
-+   var names=new HashSet<String>();
-+   for(var item:list())names.add(item.name);
-+   if(names.contains(meta.name)){
-+    String base=meta.name.substring(0,Math.min(100,meta.name.length()))+" (Imported)",label=base;
-+    for(int i=2;names.contains(label);i++)label=base+" "+i;
-+    meta.rename(stage,label);
-+   }
-+   Path target=saves.resolve("MCVR-"+UUID.randomUUID());
-+   check(cancel);return Files.move(stage,target,StandardCopyOption.ATOMIC_MOVE);
++   return meta;
 +  }catch(ZipException|IllegalArgumentException bad){throw new Problem("Invalid world ZIP. Use an unencrypted Java world archive.");}
-+  finally{cleanup(stage);}
 + }
 + void exportZip(Entry entry,Path archive,BooleanSupplier cancel)throws IOException{
 +  Path world=entry.path(),session=world.resolve("session.lock");
@@ -4069,7 +4267,7 @@ index 0000000..608a65c
 +}
 +}
 diff --git a/client/launcher/native_menu.hpp b/client/launcher/native_menu.hpp
-index e4d76c0..6c45e9f 100644
+index e4d76c0..fd1be08 100644
 --- a/client/launcher/native_menu.hpp
 +++ b/client/launcher/native_menu.hpp
 @@ -9,6 +9,10 @@
@@ -4237,16 +4435,19 @@ index e4d76c0..6c45e9f 100644
      }
     }
    }
-@@ -399,7 +447,26 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -399,7 +447,53 @@ inline void compose_content(Canvas& c) noexcept {
    int slot=row>=20?row-20:row-4;
    if(slot>=0&&slot<number(93))title(c,76,914,fields[111+slot].data()+4,22,1210,0x9cb9a7);
  
 -  if(slot<0&&!local)title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
 +  if((slot<0||row>=16)&&(!local||mods))title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
 + }else if(page==19){
-+  title(c,76,176,"Worlds",60,720);
-+  title(c,76,248,fields[16].data(),26,1000,0xaac8b2);
-+  if(!number(93))title(c,76,338,!std::strcmp(fields[64].data(),"BUSY")?"Reading saves...":"No local worlds found in this instance.",30,1010);
++  const std::string_view pane=fields[82].data();
++  bool games=pane=="GAMES",browse=pane=="BROWSE",packs=pane=="INSTALLED",panel=games||browse||packs;
++  bool wait=!std::strcmp(fields[64].data(),"BUSY");
++  title(c,76,176,panel?fields[83].data():"Worlds",56,1020);
++  title(c,76,248,panel?fields[92].data():fields[16].data(),26,1010,0xaac8b2);
++  if(!number(93))title(c,76,338,wait?"Loading...":games?"No minigames for this version.":browse?"No matching packs. Try a different search.":packs?"No packs installed in this save.":"Select Minigames to create your first world.",28,1010);
 +  for(int i=0;i<number(93);i++){
 +   int y=300+84*i;
 +   if(row==i)selection(c,76,y,1020,76);
@@ -4254,18 +4455,42 @@ index e4d76c0..6c45e9f 100644
 +   title(c,100,y+6,fields[32+i].data(),29,970);
 +   title(c,100,y+42,fields[42+i].data(),22,970,0xc7f4cf);
 +  }
-+  if(number(93)){
-+   title(c,1150,224,fields[85].data(),35,690);
-+   const char* actions[]={"Rename","Duplicate","Back up","Restore a copy"};
-+   for(int i=0;i<4;i++)mod_button(c,{22+i,1150,690},300+i*96,actions[i],row==22+i,false);
-+   title(c,1150,714,fields[86].data(),26,690,0xc7f4cf);
-+   title(c,1150,764,"Restoring keeps the original world.",24,690);
-+   title(c,76,898,fields[87].data(),22,990);
++  if(panel){
++   title(c,1150,180,games?"Starting map":"Destination world",23,690,0xaac8b2);
++   title(c,1150,214,fields[games?86:85].data(),32,690);
++   title(c,1150,258,fields[89].data(),22,690,0xc7f4cf);
++   if(number(93)){
++    bool confirm=fields[90][0]!=0;
++    char text[100];std::snprintf(text,sizeof text,"%s%s",confirm?"Confirm  ·  ":"",fields[88].data());
++    action(c,1150,300,690,text,confirm,true);
++   }
++   action(c,1150,396,690,games?"Previous map":fields[91].data(),false);
++   action(c,1150,492,690,games?"Next map":"Search Modrinth",false);
++   if(browse){
++    action(c,1150,588,690,"Previous page",false);
++    action(c,1150,684,690,"Next page",false);
++   }else{
++    title(c,1150,614,games?"Start a new save or copy a clean map.":"Enable or disable packs for this save.",25,680);
++    title(c,1150,665,games?"Two or more players. Circle cancels the start.":"Only install packs you trust.",23,680,0xc7f4cf);
++   }
++   action(c,1150,780,690,fields[90][0]?"Cancel":"Back to worlds",false);
++   title(c,76,892,fields[87].data(),23,1010,0xc7f4cf);
++  }else{
++   title(c,1150,202,number(93)?fields[85].data():"Start playing",34,690);
++   if(number(93)){
++    const char* actions[]={"Rename","Duplicate","Back up","Restore a copy"};
++    for(int i=0;i<4;i++)mod_button(c,{22+i,1150,690},300+i*96,actions[i],row==22+i,false);
++    title(c,1150,249,fields[86].data(),23,690,0xc7f4cf);
++    title(c,76,890,fields[87].data(),22,990);
++    title(c,1150,890,"Restores create a separate copy.",22,690,0xc7f4cf);
++    action(c,1150,780,690,"Modrinth data packs",row==27);
++   }
++   action(c,1150,number(93)?684:300,690,"Minigames",row==26,true);
 +  }
   }else if(page==18){
    const bool confirm=!std::strcmp(fields[82].data(),"CONFIRM");
    const bool ready=confirm||!std::strcmp(fields[82].data(),"READY");
-@@ -427,7 +494,6 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -427,7 +521,6 @@ inline void compose_content(Canvas& c) noexcept {
   }else if(page==2){
    label(c,settings_x,170+slide,"Settings",68);
    title(c,settings_x,251+slide,fields[67].data(),25,settings_width,0x9cb9a7);
@@ -4273,7 +4498,7 @@ index e4d76c0..6c45e9f 100644
    struct Setting {const char* name;const char* detail;const char* value;int toggle=-1;};
    const Setting rows[]={
     {"Game resolution","Sets the resolution Minecraft renders at.",fields[25].data()},
-@@ -435,12 +501,14 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -435,12 +528,14 @@ inline void compose_content(Canvas& c) noexcept {
     {"Reduced motion","Reduces motion in launcher transitions.",fields[30].data(),0},
     {"Show snapshots","Includes preview builds when you create an instance.",fields[27].data(),1},
     {"Server [BETA]","Shows the dedicated Vanilla hosting tab.",fields[107].data(),8},
@@ -4290,7 +4515,7 @@ index e4d76c0..6c45e9f 100644
    };
    constexpr int count=sizeof(rows)/sizeof(rows[0]);
    const int first=std::clamp(number(84),0,count-settings_rows_visible);
-@@ -486,15 +554,18 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -486,15 +581,18 @@ inline void compose_content(Canvas& c) noexcept {
    c.rounded(track_x,settings_top+slide+offset*(settings_height-thumb)/((count-settings_rows_visible)*settings_pitch),6,thumb,3,ink(0x91bb9d));
    control_label(c,settings_x,939+slide,"D-PAD / Right stick / Mouse wheel   Scroll",23,0x9cb9a7);
   }else if(page==3){
@@ -4312,7 +4537,7 @@ index e4d76c0..6c45e9f 100644
    if(local_available){
     action(c,1140,466+slide,700,fields[72][0]?"USE OFFLINE PROFILE":"CREATE OFFLINE PROFILE",row==1,false);
     action(c,1140,566+slide,700,"EDIT OFFLINE USERNAME",row==2,false);
-@@ -510,8 +581,9 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -510,8 +608,9 @@ inline void compose_content(Canvas& c) noexcept {
     wrap(c,790,351+slide,fields[108].data(),1010,2,24);
    }
    label(c,768,441+slide,std::strcmp(fields[69].data(),"DEVELOPMENT")==0?"DEVELOPMENT TEST":std::strcmp(fields[69].data(),"PENDING")==0?"COMING SOON":"JAVA EDITION",24,0x94b69f);
@@ -4324,7 +4549,7 @@ index e4d76c0..6c45e9f 100644
    if(y<920)wrap(c,790,y+8+slide,fields[65].data(),1000,1);
   }else if(page==16){
    constexpr int panel_end=settings_x+settings_width, panel_height=server_bottom-server_top;
-@@ -643,6 +715,12 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -643,6 +742,12 @@ inline void compose_content(Canvas& c) noexcept {
  #endif
   }else if(page==8||page==11){
    const bool essentials=page==11;int section=essentials?0:number(74);
@@ -4337,7 +4562,7 @@ index e4d76c0..6c45e9f 100644
    label(c,70,190,essentials?"Basic controls":"Controller guide",64);
    const char* sections[]={"MOVEMENT & ACTIONS","INVENTORY & MENUS","TEXT KEYBOARD","WORLD SHORTCUTS","TOUCHPAD SHORTCUTS"};
    label(c,78,291,essentials?"THE ESSENTIALS":sections[std::clamp(section,0,4)],30,0xa9eab6);
-@@ -654,8 +732,9 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -654,8 +759,9 @@ inline void compose_content(Canvas& c) noexcept {
    const char* touchpad[]={"Hold touchpad + TRIANGLE   Chat", "Hold touchpad + SQUARE   Command", "Hold touchpad + X   Enter / CIRCLE   Backspace", "Hold touchpad + LEFT   HUD / RIGHT   Screenshot", "Hold touchpad + UP   Debug / DOWN   Advancements", "Hold touchpad + OPTIONS   Fullscreen"};
    const char** lines=essentials?basic:section==0?world:section==1?menus:section==2?typing:section==3?shortcuts:touchpad;
    for(int i=0;i<6;i++){int x=78+(i/3)*900,y=382+(i%3)*122;c.rounded(x-4,y-18,850,96,20,ink(0x10251d));control_label(c,x+26,y+12,lines[i],essentials?30:24);}
@@ -4348,7 +4573,7 @@ index e4d76c0..6c45e9f 100644
     action(c,78,850,330,std::strcmp(fields[95].data(),"READY")==0?"OK":"PREPARING...",row==1,true);
     if(row==0)selection(c,470,850,610,76);c.rounded(470,850,610,76,18,ink(0x142e23));
  #ifdef PROSPERO_TOOLKIT
-@@ -664,7 +743,7 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -664,7 +770,7 @@ inline void compose_content(Canvas& c) noexcept {
     label(c,490,871,std::strcmp(fields[94].data(),"OFF")==0?"[X]":"[ ]",30);
  #endif
     label(c,555,872,"Don't show again",30);
@@ -4357,7 +4582,7 @@ index e4d76c0..6c45e9f 100644
   }else if(page==7){
    c.rounded(170,190,1580,745,32,ink(0x142e23));
    label(c,235,240,"Getting started",64);
-@@ -707,7 +786,7 @@ inline void compose_library_progress(Canvas& c) noexcept {
+@@ -707,7 +813,7 @@ inline void compose_library_progress(Canvas& c) noexcept {
   const bool determinate=std::strcmp(fields[21].data(),"MEASURED")==0;
   const int percent=std::clamp(number(20),0,1000);
   c.rounded(430,337,1060,352,32,ink(0x10251d));
@@ -4366,7 +4591,7 @@ index e4d76c0..6c45e9f 100644
   title(c,490,449,fields[2].data(),46,940);
   if(fields[7][0])label(c,490,507,"Your library only needs to move once.",24,0xaac8b2);
   constexpr int x=490,y=550,width=940,height=18;
-@@ -778,9 +857,15 @@ inline void compose(Canvas& c) noexcept {
+@@ -778,9 +884,15 @@ inline void compose(Canvas& c) noexcept {
   const int page=number(11),tab=number(12);const bool top=std::strcmp(fields[28].data(),"TOP")==0;
   float elapsed=float(now_ms()-transition_start)/180.0f;if(elapsed<0)elapsed=0;if(elapsed>1)elapsed=1;
   const int slide=0;layout_slide=0;(void)slide;(void)elapsed;
@@ -4384,7 +4609,7 @@ index e4d76c0..6c45e9f 100644
   const bool signed_in=fields[81][0]&&std::strcmp(fields[5].data(),"Not signed in")!=0;
   const char* tabs[]={"Instances","Settings",signed_in?fields[81].data():"Accounts","Servers"};
   const bool servers=std::strcmp(fields[1].data(),"ON")==0;
-@@ -794,6 +879,10 @@ inline void compose(Canvas& c) noexcept {
+@@ -794,6 +906,10 @@ inline void compose(Canvas& c) noexcept {
    if(current&&top)selection(c,tx[i],52,tw[i],68);
    c.rounded(tx[i],52,name_width,68,18,ink(current?0x53885c:locked?0x0f1b16:0x14251e));
    auto text=centered_text(tx[i],52,name_width,68,tabs[logical],logical==2?24:30);
@@ -4395,16 +4620,18 @@ index e4d76c0..6c45e9f 100644
    if(account)text.x=std::max(tx[i]+16,text.x);
    title(c,text.x,text.y,tabs[logical],logical==2?24:30,account?name_width-32:tw[i]-45,current?0xc7f4cf:locked?0x50645a:0xb0c4b5);
  
-@@ -901,7 +990,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
+@@ -901,7 +1017,9 @@ inline void pointer_input(int x,int y,bool click)noexcept{
    if(page==2)settings_offset=int(settings_scroll.value(now_ms()));
  #endif
    const std::string_view server_status=page==16?fields[83].data():"";
 -  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):page==12?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,std::strcmp(fields[82].data(),"Shaders")==0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
-+  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):number(84),page==0?number(13):(page==12||page==19)?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
++  std::string_view world_mode=page==19?fields[82].data():"";
++  int world_layout=world_mode=="GAMES"?1:world_mode=="BROWSE"?2:world_mode=="INSTALLED"?3:0;
++  auto hit=desktop_hit(page,x,y,page==0?number(14):page==16?number(91):page==19?world_layout:number(84),page==0?number(13):(page==12||page==19)?number(93):page==16?number(92):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,server_status=="SELECT",
        server_status=="SELECT"||server_status=="EULA"||server_status=="RUNNING"||server_status=="STOPPED"||server_status=="FAILED",!std::strcmp(fields[103].data(),"VANILLA"),
        !std::strcmp(fields[123].data(),"GRID"),fields[124][0]);
  #ifdef PROSPERO_TOOLKIT
-@@ -925,7 +1014,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
+@@ -925,7 +1043,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
  inline bool update() noexcept {
   // The second update follows the initial submit/WaitVblank in run_ui_until.
   if(++updates>=2)visible.store(true,std::memory_order_release);
@@ -4413,7 +4640,7 @@ index e4d76c0..6c45e9f 100644
   const auto current_time=now_ms();bool connection_changed=false;
   const int input_page=number(11);
   const bool page_triggers=input_page==0||input_page==8||input_page==12;
-@@ -945,6 +1034,15 @@ inline bool update() noexcept {
+@@ -945,6 +1063,15 @@ inline bool update() noexcept {
    if(scrolling)scroll_pressed|=settings_stick.sample(0,128,batch[i].ry,pad_connected,current_time);
   }
   unsigned repeated=navigation.repeat(current_time);if(std::strcmp(fields[105].data(),"PHYSICAL")!=0)pressed|=repeated;
@@ -4429,7 +4656,7 @@ index e4d76c0..6c45e9f 100644
   if(scrolling&&!(pressed&0xf0))pressed|=scroll_pressed|settings_stick.repeat(current_time);
  #ifdef PROSPERO_CHUNK_WORKER_TRIAL
   if(chunk_trial_choice.load(std::memory_order_relaxed)==0){
-@@ -956,7 +1054,7 @@ inline bool update() noexcept {
+@@ -956,7 +1083,7 @@ inline bool update() noexcept {
  #endif
   {
    const int hold_row_now=number(15);const char* target=hold_label(input_page,hold_row_now,fields);
@@ -4438,7 +4665,7 @@ index e4d76c0..6c45e9f 100644
    if(target&&(pressed&0x4000)){pressed&=~0x4000u;hold_start=current_time?current_time:1;hold_page=input_page;hold_row=hold_row_now;}
    else if(hold_start&&current_time-hold_start>=hold_ms){pressed|=0x4000;hold_start=0;}
   }
-@@ -1039,7 +1137,7 @@ inline bool update() noexcept {
+@@ -1039,7 +1166,7 @@ inline bool update() noexcept {
  inline bool stop() noexcept{bool value=exit_requested.load(std::memory_order_acquire);if(value)haptics.control(false,now_ms());return value;}
  inline void* ui_main(void*) noexcept {
   pad_connected=false;pad_generation=0;pad_light_theme=-1;pad_light_owned=false;
@@ -4447,7 +4674,7 @@ index e4d76c0..6c45e9f 100644
  #ifdef PROSPERO_TOOLKIT
   extern void initialize_toolkit_graphics();initialize_toolkit_graphics();
   #ifndef PROSPERO_TOOLKIT_FONT_DIR
-@@ -1054,8 +1152,11 @@ inline void* ui_main(void*) noexcept {
+@@ -1054,8 +1181,11 @@ inline void* ui_main(void*) noexcept {
   const bool gpu_closed=true;
  #endif
   desktop.close();haptics.close();
@@ -4460,7 +4687,7 @@ index e4d76c0..6c45e9f 100644
   std::fprintf(stderr,"PS5_UI handoff display_closed=%d gpu_closed=%d\n",int(closed),int(gpu_closed));
   display_ok.store(closed&&gpu_closed,std::memory_order_release);display_done.store(true,std::memory_order_release);return nullptr;
  }
-@@ -1065,13 +1166,18 @@ inline bool start_frontend() noexcept {
+@@ -1065,13 +1195,18 @@ inline bool start_frontend() noexcept {
   hold_start=0;toast_serial=-1;toast_until=0;toast_text[0]=0;selector_depth=0;selector_reveal.snap(1);page_turn={};card_open={};opening_slot=0;card_reverse=false;list_scroll={};tab_x={};tab_w={};tabs_ready=false;library_bar.snap(0);page_direction=1;page_direction_at=0;trigger_held=0;list_page=-1;updates=0;navigation.clear();pressed_at=0;focus={};transition_start=now_ms();animating=false;event_read=event_write=0;fields={};published={};
   const char* boot[]={"Instances","","Starting the Java runtime...","","","Not signed in","","","PREPARING","0","WAIT","0"};
   for(int i=0;i<12;++i)std::snprintf(fields[i].data(),512,"%s",boot[i]);
@@ -5449,7 +5676,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..551d289
+index 0000000..d7e2c1e
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -5482,7 +5709,7 @@ index 0000000..551d289
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T71 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T72 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -5498,7 +5725,7 @@ index 0000000..551d289
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T71 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T72 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -6889,10 +7116,10 @@ index 0000000..99409db
 +}
 diff --git a/tests/psvr2/WorldTest.java b/tests/psvr2/WorldTest.java
 new file mode 100644
-index 0000000..cc8113b
+index 0000000..4a624c5
 --- /dev/null
 +++ b/tests/psvr2/WorldTest.java
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,165 @@
 +import java.io.*;
 +import java.nio.channels.FileChannel;
 +import java.nio.file.*;
@@ -6910,6 +7137,60 @@ index 0000000..cc8113b
 +   d.writeByte(10);d.writeUTF("Version");d.writeByte(8);d.writeUTF("Name");d.writeUTF("26.3");
 +   d.writeByte(0);d.writeByte(0);d.writeByte(0);
 +  }
++ }
++ static void console(Path root,Path sample)throws Exception{
++  var lib=new ProsperoLibrary(root);
++  var instance=lib.add("Test","26.3",32,"fabric",true);
++  var game=lib.game(instance);
++  var manager=new ProsperoWorlds(game);
++  var app=new ProsperoLauncher(null,root,url->{
++   if(url.equals("https://cdn.modrinth.com/test.zip"))return Files.newInputStream(sample);
++   String json;
++   if(url.contains("/search?"))json="""
++    {"total_hits":1,"hits":[{"title":"Demo","project_id":"demo","description":"Example","downloads":17}]}
++    """;
++   else if(url.contains("/project/demo/version?"))json="""
++    [{"id":"v1","project_id":"demo","game_versions":["26.3"],"loaders":["datapack"],"version_type":"release","dependencies":[],
++     "files":[{"primary":true,"filename":"Demo.zip","url":"https://cdn.modrinth.com/test.zip","size":%d,"hashes":{"sha512":"%s"}}]}]
++    """.formatted(Files.size(sample),ProsperoDownloads.hash(sample,"SHA-512"));
++   else throw new IOException(url);
++   return new ByteArrayInputStream(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
++  });
++  ApprovedMenuTest.set(app,"page",5);ApprovedMenuTest.set(app,"row",9);ApprovedMenuTest.set(app,"detail",instance);
++  app.tick(0x4000);ApprovedMenuTest.waitIdle(app);
++  assert app.tick(0x8000)[82].equals("GAMES");
++  app.tick(0x40);assert app.tick(0x4000)[90].equals("CONFIRM");
++  app.tick(0x2000);assert manager.list().isEmpty();
++  app.tick(0x4000);app.tick(0x4000);
++  var f=ApprovedMenuTest.waitIdle(app);
++  assert f[32].equals("Infection"):Arrays.toString(f);
++  assert new ProsperoWorlds.Metadata(manager.list().getFirst().path()).enabled.contains("file/infection.zip");
++  app.tick(8);f=ApprovedMenuTest.waitIdle(app);
++  assert f[82].equals("BROWSE")&&f[32].equals("Demo"):Arrays.toString(f);
++  assert app.tick(0x1000)[106].equals("Search data packs");
++  ApprovedMenuTest.set(app,"keyboard","test");app.tick(0x8000);f=ApprovedMenuTest.waitIdle(app);
++  assert f[92].contains("test"):Arrays.toString(f);
++  app.tick(0x4000);app.tick(0x4000);f=ApprovedMenuTest.waitIdle(app);
++  assert f[82].equals("INSTALLED")&&f[93].equals("2"):Arrays.toString(f);
++  assert manager.list().getFirst().backups().size()==1;
++  app.tick(0x4000);app.tick(0x4000);f=ApprovedMenuTest.waitIdle(app);
++  assert f[88].equals("Enable pack")&&manager.list().getFirst().backups().size()==2;
++  Path dir=Files.createDirectories(game.resolve("saves/template")),archive=root.resolve("map.zip");
++  fixture(dir.resolve("level.dat"),"Arena");Files.writeString(dir.resolve("marker"),"arena");
++  manager.exportZip(manager.list().stream().filter(e->e.path().equals(dir)).findFirst().orElseThrow(),archive,()->false);
++  var packs=new ProsperoPacks(game,"26.3",()->false,new ProsperoDownloads(url->Files.newInputStream(archive)));
++  for(boolean valid:new boolean[]{false,true}){
++   var pin=new ProsperoDownloads.Pin("https://cdn.modrinth.com/world.zip","SHA-256",valid?ProsperoDownloads.hash(archive,"SHA-256"):"0".repeat(64),Files.size(archive));
++   try{
++    packs.create(new ProsperoPacks.Preset("lava","Match","26.3","/lava.zip","",pin),null);
++    assert valid;
++   }catch(IOException e){if(valid)throw e;}
++   assert manager.list().size()==(valid?3:2);
++  }
++  var copy=manager.list().stream().filter(e->e.name().equals("Match")).findFirst().orElseThrow();
++  assert Files.readString(copy.path().resolve("marker")).equals("arena")&&packs.list(copy).getFirst().enabled();
++  assert new ProsperoWorlds.Metadata(dir).name.equals("Arena");
++  System.out.println("PASS console presets, search, install, toggle, backups, verified download and checksum rollback");
 + }
 + public static void main(String[] args)throws Exception{
 +  Path root=Files.createTempDirectory("test60").toRealPath();
@@ -6999,16 +7280,17 @@ index 0000000..cc8113b
 +   assert packs.list(entry).getFirst().enabled()&&packs.list(lava).size()==1;
 +   assert new ProsperoWorlds.Metadata(world).name.equals("Beta");
 +   System.out.println("PASS fresh and custom-map presets, isolated packs, backup and selection");
++   console(Files.createDirectory(root.resolve("console")),lava.path().resolve("datapacks/lava.zip"));
 +   System.out.println("World Manager checks passed");
 +  }finally{try(var files=Files.walk(root)){for(var p:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
 + }
 +}
 diff --git a/tests/psvr2/approved.cpp b/tests/psvr2/approved.cpp
 new file mode 100644
-index 0000000..da31327
+index 0000000..bc7c004
 --- /dev/null
 +++ b/tests/psvr2/approved.cpp
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,28 @@
 +#include "../../client/launcher/desktop_input.hpp"
 +#include <cassert>
 +int main(){
@@ -7017,7 +7299,9 @@ index 0000000..da31327
 + assert(desktop_hit(5,1400,730,0,0).target==8);
 + assert(desktop_hit(19,90,810,0,7).target==6);
 + assert(desktop_hit(19,90,810,0,6).kind==-1);
-+ for(int i=0;i<4;i++)assert(desktop_hit(19,1160,310+i*96,0,1).target==22+i);
++ for(int i=0;i<6;i++)assert(desktop_hit(19,1160,310+i*96,0,1).target==22+i);
++ assert(desktop_hit(19,1160,310,0,0).target==26);
++ assert(desktop_hit(19,1160,598,1,2).kind==-1);
 + for(bool local:{true,false})for(bool grid:{true,false})for(bool preset:{true,false}){
 +  for(auto t:mod_tabs){
 +   for(int x:{t.x,t.x+t.width-1})assert(content_hit(x,205,4,local,grid,true,preset).target==t.row);
@@ -7338,7 +7622,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..36217cf
+index 0000000..a5290b1
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -7363,14 +7647,14 @@ index 0000000..36217cf
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T71 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T72 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T71 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T72 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T71 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T72 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

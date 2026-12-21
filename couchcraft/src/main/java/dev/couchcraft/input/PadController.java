@@ -101,9 +101,18 @@ public final class PadController {
 	private @Nullable LocalPlayer lavaHost;
 	private @Nullable Gamepad lavaPad;
 
-	private java.util.concurrent.@Nullable CompletableFuture<Boolean> lobby;
+	private java.util.concurrent.@Nullable CompletableFuture<Match> lobby;
+	enum Match {
+		NONE("", ""), LAVA("Lava Rises", "trigger setup set 20"), INFECTION("Infection", "trigger setup set 100");
+		final String title, command;
+		Match(String title, String command) { this.title = title; this.command = command; }
+		static Match detect(boolean lava, boolean infection) {
+			if (lava == infection) return NONE;
+			return lava ? LAVA : INFECTION;
+		}
+	}
 
-	private static void displayCountdown(String number) {
+	private void displayCountdown(String number) {
 		for (var seat : Couch.contexts()) {
 			var hud = seat.gui.hud;
 			if (number.isEmpty()) {
@@ -111,7 +120,7 @@ public final class PadController {
 				hud.resetTitleTimes();
 			} else {
 				hud.setTimes(0, 22, 0);
-				hud.setSubtitle(net.minecraft.network.chat.Component.literal("Lava Rises  ·  P1 Circle to cancel"));
+				hud.setSubtitle(net.minecraft.network.chat.Component.literal(lobby.getNow(Match.NONE).title + "  ·  P1 Circle to cancel"));
 				hud.setTitle(net.minecraft.network.chat.Component.literal(number));
 			}
 		}
@@ -134,12 +143,15 @@ public final class PadController {
 			lavaHost = player;
 			lavaPad = pad;
 			lobby = server.submit(() -> {
-				if (server.getFunctions().get(net.minecraft.resources.Identifier.parse("lavarising:start")).isEmpty()) return false;
+				var functions = server.getFunctions();
+				Match game = Match.detect(functions.get(net.minecraft.resources.Identifier.parse("lavarising:start")).isPresent(),
+					functions.get(net.minecraft.resources.Identifier.parse("infection:start")).isPresent());
+				if (game == Match.NONE) return Match.NONE;
 				var board = server.getScoreboard();
 				var objective = board.getObjective("internal");
-				if (objective == null) return false;
+				if (objective == null) return Match.NONE;
 				var period = board.getPlayerScoreInfo(net.minecraft.world.scores.ScoreHolder.forNameOnly("period"), objective);
-				return period != null && period.value() == -1;
+				return period != null && period.value() == -1 ? game : Match.NONE;
 			});
 		}
 		if (lobby == null) return;
@@ -147,7 +159,8 @@ public final class PadController {
 			resetLava();
 			return;
 		}
-		var event = lava.frame(pad, Util.getNanos(), lobby.getNow(false));
+		Match match = lobby.getNow(Match.NONE);
+		var event = lava.frame(pad, Util.getNanos(), match != Match.NONE);
 		switch (event) {
 			case THREE, TWO, ONE -> displayCountdown(event == LavaCountdown.Event.THREE ? "3" :
 				event == LavaCountdown.Event.TWO ? "2" : "1");
@@ -155,11 +168,11 @@ public final class PadController {
 				displayCountdown("");
 				if (event == LavaCountdown.Event.START) {
 					// The pack's normal trigger still enforces the lobby, player-count and team rules.
-					player.connection.sendCommand("trigger setup set 20");
-					ConsolePads.note("Lava lobby start requested");
+					player.connection.sendCommand(match.command);
+					ConsolePads.note(match.title + " lobby start requested");
 				} else {
 					for (var seat : Couch.contexts()) seat.gui.hud.setTitle(net.minecraft.network.chat.Component.literal("Cancelled"));
-					ConsolePads.note("Lava lobby countdown cancelled");
+					ConsolePads.note(match.title + " lobby countdown cancelled");
 				}
 				resetLava();
 			}
@@ -242,7 +255,7 @@ public final class PadController {
 		if (pad.pressed(Gamepad.LB) || pad.pressed(Gamepad.RB)) {
 			int step = pad.pressed(Gamepad.RB) ? 1 : -1;
 			if (player.isSpectator() && !spectatorItems) {
-				spectatorScroll(minecraft.gui.hud.getSpectatorGui(), player.getAbilities(), step);
+				spectatorScroll(minecraft.gui.hud.getSpectatorGui(), step);
 			} else {
 				inventory.setSelectedSlot(Math.floorMod(inventory.getSelectedSlot() + step, Inventory.getSelectionSize()));
 			}
@@ -288,14 +301,12 @@ public final class PadController {
 		this.look(player, pad, dt);
 	}
 
-	// Match vanilla mouse scrolling. The spectator menu is absent until opened and after it fades.
-	static void spectatorScroll(net.minecraft.client.gui.components.spectator.SpectatorGui gui,
-			net.minecraft.world.entity.player.Abilities abilities, int step) {
-		if (gui.isMenuActive()) {
-			gui.onMouseScrolled(-step);
-		} else {
-			abilities.setFlyingSpeed(Math.clamp(abilities.getFlyingSpeed() + step * 0.005F, 0.0F, 0.2F));
-		}
+	// Vanilla drops its menu when it fades. Open it before delivering a bumper step.
+	static void spectatorScroll(net.minecraft.client.gui.components.spectator.SpectatorGui gui, int step) {
+		boolean closed = !gui.isMenuActive();
+		if (closed) gui.onHotbarActionKeyPressed();
+		// A newly opened menu starts at -1. Select the first enabled action with either bumper.
+		if (gui.isMenuActive()) gui.onMouseScrolled(closed ? 1 : step);
 	}
 
 	private static boolean hasHotbarItem(Inventory inventory) {

@@ -1,6 +1,15 @@
-# Data packs and minigames · Test 71
+# Data packs and minigames · Test 72
 
 This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers only.
+
+### On PS5
+
+Open **Worlds** in the instance settings.
+
+- **Square → Minigames** works even with no saves. Choose Lava Rises or Infection on Minecraft 26.3. Left and Right switch between new terrain and copying a save. Press Cross twice to create. Open the new save in Singleplayer and let the other players join.
+- **Options → Modrinth** uses the highlighted save and filters by the instance version. Triangle opens search, L1/R1 change pages and Square switches between browsing and installed packs. Press Cross twice to install, enable or disable a pack. Circle cancels confirmation. Changes include a backup and apply on the next world load.
+- **P1 holds D-pad Right** in either lobby for 0.6 seconds to start. Circle cancels during the countdown. Infection uses `/trigger setup set 100`. Gather supplies before one player becomes infected.
+- **Spectators** can press L1 or R1 to reopen the closed spectator hotbar. Use the bumpers again to scroll. Check both players after elimination and again after the bar fades.
 
 ### Host Lava Rises on Minecraft Java 26.3
 
@@ -36,4 +45,4 @@ During the rising phase, check the local exceptions log for **[Couchcraft] Lava*
 
 ### Adding more minigames
 
-`ProsperoPacks.GAMES` holds the title, ID, version, bundled resource and lobby instructions. The build bundles the source under `minigames/lava` as a ZIP. Register each additional pack and include its ZIP as a classpath resource in both the classes directory and the launcher JAR. Verify distribution terms, map requirements, join rules and the start trigger before adding a preset. Hunger Games and Elytra courses are future candidates.
+`ProsperoPacks.GAMES` holds the title, ID, version, bundled resource and lobby instructions, plus an optional map pin. Leave the pin null for generated terrain. To ship a map, set the final argument to a `ProsperoDownloads.Pin` with an allowed HTTPS URL, SHA-256 or SHA-512 algorithm, hexadecimal digest and exact byte length for a Java world ZIP up to 512 MiB. Check redistribution rights first. Creation verifies the download and matching world version in staging before adding the save. A local copy selection overrides the download. The build bundles separate ZIPs from `minigames/lava` and `minigames/infection`. Register each additional pack and include its ZIP as a classpath resource in both the classes directory and the launcher JAR. Verify distribution terms, map requirements, join rules and the start trigger before adding a preset. Hunger Games and Elytra courses are future candidates.

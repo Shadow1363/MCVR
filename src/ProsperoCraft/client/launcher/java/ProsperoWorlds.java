@@ -228,6 +228,20 @@ final class ProsperoWorlds {
   ProsperoDownloads.noLinks(saves);
   Files.createDirectories(saves);
   Path stage=Files.createTempDirectory(saves.getParent().getParent(),".mcvr-import-");
+  try{
+   var meta=extractZip(archive,stage,cancel);
+   var names=new HashSet<String>();
+   for(var item:list())names.add(item.name);
+   if(names.contains(meta.name)){
+    String base=meta.name.substring(0,Math.min(100,meta.name.length()))+" (Imported)",label=base;
+    for(int i=2;names.contains(label);i++)label=base+" "+i;
+    meta.rename(stage,label);
+   }
+   Path target=saves.resolve("MCVR-"+UUID.randomUUID());
+   check(cancel);return Files.move(stage,target,StandardCopyOption.ATOMIC_MOVE);
+  }finally{cleanup(stage);}
+ }
+ static Metadata extractZip(Path archive,Path stage,BooleanSupplier cancel)throws IOException{
   try(var zip=new ZipFile(archive.toFile())){
    if(zip.size()>100000)throw new Problem("Too many files in this world.");
    String prefix=null;
@@ -269,17 +283,8 @@ final class ProsperoWorlds {
    }
    Metadata meta;
    try{meta=new Metadata(stage);}catch(IOException bad){throw new Problem("Invalid Minecraft Java level.dat.");}
-   var names=new HashSet<String>();
-   for(var item:list())names.add(item.name);
-   if(names.contains(meta.name)){
-    String base=meta.name.substring(0,Math.min(100,meta.name.length()))+" (Imported)",label=base;
-    for(int i=2;names.contains(label);i++)label=base+" "+i;
-    meta.rename(stage,label);
-   }
-   Path target=saves.resolve("MCVR-"+UUID.randomUUID());
-   check(cancel);return Files.move(stage,target,StandardCopyOption.ATOMIC_MOVE);
+   return meta;
   }catch(ZipException|IllegalArgumentException bad){throw new Problem("Invalid world ZIP. Use an unencrypted Java world archive.");}
-  finally{cleanup(stage);}
  }
  void exportZip(Entry entry,Path archive,BooleanSupplier cancel)throws IOException{
   Path world=entry.path(),session=world.resolve("session.lock");

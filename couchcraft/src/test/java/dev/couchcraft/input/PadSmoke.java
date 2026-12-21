@@ -2,16 +2,28 @@ package dev.couchcraft.input;
 
 public final class PadSmoke {
     public static void check() throws Exception {
-        var spectator = new net.minecraft.client.gui.components.spectator.SpectatorGui(null);
-        var abilities = new net.minecraft.world.entity.player.Abilities();
-        float speed = abilities.getFlyingSpeed();
-        PadController.spectatorScroll(spectator, abilities, 1);
-        if (spectator.isMenuActive() || abilities.getFlyingSpeed() <= speed) throw new AssertionError();
-        for (int i = 0; i < 64; i++) PadController.spectatorScroll(spectator, abilities, -1);
-        if (abilities.getFlyingSpeed() != 0F) throw new AssertionError();
-        for (int i = 0; i < 64; i++) PadController.spectatorScroll(spectator, abilities, 1);
-        if (abilities.getFlyingSpeed() != 0.2F) throw new AssertionError();
-        System.out.println("PASS spectator bumpers with closed menu and flight speed bounds");
+        var spectator = new net.minecraft.client.gui.components.spectator.SpectatorGui(null) {
+            boolean open;
+            int last, opens;
+            @Override public void onHotbarActionKeyPressed() { open = true; opens++; }
+            @Override public boolean isMenuActive() { return open; }
+            @Override public void onMouseScrolled(int step) {
+                if (!open) throw new AssertionError("Scroll before opening spectator menu");
+                last = step;
+            }
+        };
+        PadController.spectatorScroll(spectator, -1);
+        assert spectator.last == 1 && spectator.opens == 1;
+        PadController.spectatorScroll(spectator, -1);
+        assert spectator.last == -1 && spectator.opens == 1;
+        spectator.open = false;
+        PadController.spectatorScroll(spectator, 1);
+        assert spectator.last == 1 && spectator.opens == 2;
+        assert PadController.Match.detect(true,false).command.equals("trigger setup set 20");
+        assert PadController.Match.detect(false,true).command.equals("trigger setup set 100");
+        assert PadController.Match.detect(true,true) == PadController.Match.NONE;
+        assert PadController.Match.detect(false,false) == PadController.Match.NONE;
+        System.out.println("PASS spectator bumpers with closed menu, reopen and both lobby commands");
         var field = ConsolePads.class.getDeclaredField("samples");
         var mask = ConsolePads.class.getDeclaredField("mask");
         field.setAccessible(true);
