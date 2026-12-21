@@ -16,7 +16,7 @@ public final class ProsperoLibrary {
  int removed;
  boolean mcvr(){return unified||couch||psvr2;}
  int mode(){return hybrid?3:couch?1:psvr2?2:0;}
- String modeLabel(){return switch(mode()){case 1->"TV";case 2->"PS VR2";case 3->"VR + TV";default->"Fabric only";};}
+ String modeLabel(){return switch(mode()){case 1->"TV";case 2->"PS VR2";case 3->"Auto (TV or VR + TV)";default->"Fabric only";};}
  String loaderLabel(){return mcvr()?"Fabric MCVR":"fabric".equals(loader)?"Fabric":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}

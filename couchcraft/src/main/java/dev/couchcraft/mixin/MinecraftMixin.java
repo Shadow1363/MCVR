@@ -63,7 +63,7 @@ public abstract class MinecraftMixin {
 	@WrapWithCondition(method = "setScreenAndShow", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/Minecraft;renderFrame(Z)V"), require = 1)
 	private boolean couchcraft$allowForcedFrame(Minecraft instance, boolean advanceGameTime) {
-		if (!Hybrid.ENABLED || !Couch.isGuestActive()) return true;
+		if (!Hybrid.usingHeadset() || !Couch.isGuestActive()) return true;
 		dev.couchcraft.input.ConsolePads.note("hybrid deferred guest screen");
 		return false;
 	}
@@ -155,7 +155,7 @@ public abstract class MinecraftMixin {
 		final GameRenderer instance, final DeltaTracker deltaTracker, final boolean advanceGameTime, final Operation<Void> original
 	) {
 		Couch.asPrimary(() -> original.call(instance, deltaTracker, advanceGameTime));
-		if (Hybrid.ENABLED || !Couch.isSplit()) {
+		if (Hybrid.usingHeadset() || !Couch.isSplit()) {
 			return;
 		}
 
@@ -177,7 +177,7 @@ public abstract class MinecraftMixin {
 	@WrapOperation(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V"))
 	private void couchcraft$renderEveryPlayer(final GameRenderer instance, final Operation<Void> original) {
 		Couch.asPrimary(() -> original.call(instance));
-		if (!Hybrid.ENABLED && Couch.isSplit()) {
+		if (!Hybrid.usingHeadset() && Couch.isSplit()) {
 			Couch.forEachGuest(() -> original.call(Minecraft.getInstance().gameRenderer));
 			Compositor.composite(Couch.contexts(), this.window.getWidth(), this.window.getHeight());
 		}
@@ -195,7 +195,7 @@ public abstract class MinecraftMixin {
 	private void couchcraft$presentComposite(
 		final GpuSurface instance, final CommandEncoder encoder, final GpuTextureView texture, final Operation<Void> original
 	) {
-		GpuTextureView composite = !Hybrid.ENABLED && Couch.isSplit() ? Compositor.view() : null;
+		GpuTextureView composite = !Hybrid.usingHeadset() && Couch.isSplit() ? Compositor.view() : null;
 		original.call(instance, encoder, composite != null ? composite : texture);
 	}
 

@@ -54,7 +54,7 @@ public final class CouchHud {
 
 		Minecraft minecraft = Minecraft.getInstance();
 		graphics.nextStratum();
-		if (Couch.isSplit() && (!Hybrid.ENABLED || (!context.primary && Couch.contexts().size() > 2))) {
+		if (Couch.isSplit() && (!Hybrid.usingHeadset() || (!context.primary && Couch.contexts().size() > 2))) {
 			// A permanent hairline in the player's color along the top edge of their view.
 			graphics.fill(0, 0, graphics.guiWidth(), 1, context.color());
 		}
@@ -62,7 +62,7 @@ public final class CouchHud {
 		drawBadge(graphics, minecraft, context);
 		if (context.primary && minecraft.level != null && CouchConfig.get().showJoinHint && Gamepads.anyUnclaimed()) {
 			String online = Couch.onlineHint(minecraft);
-			if (Hybrid.ENABLED) {
+			if (Hybrid.usingHeadset()) {
 				if (Couch.canAddGuest(minecraft)) drawHint(graphics, minecraft, Component.literal("DualSense: Options to join on TV"));
 			} else if (Couch.canAddGuest(minecraft)) {
 				drawHint(graphics, minecraft, Component.translatableWithFallback("couchcraft.hint.join", "P2-P4: Press Options to join"));

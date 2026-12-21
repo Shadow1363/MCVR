@@ -202,6 +202,25 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
                 var bridge = Class.forName("org.vivecraft.client_vr.provider.psvr2.HybridTV");
                 var state = Class.forName("org.vivecraft.client_vr.VRState");
                 var running = state.getField("VR_RUNNING");
+                // Exercise the actual Vivecraft bridge while VR is off. Nonsequential
+                // guest controllers must keep their console seats on the TV.
+                if (Hybrid.refresh() || Hybrid.usingHeadset() || Couch.guestSlot(2) != 1
+                    || Couch.guestSlot(4) != 3) throw new AssertionError("Vivecraft blocked TV seats");
+                var source = Hybrid.class.getDeclaredField("running");
+                source.setAccessible(true);
+                var originalSource = source.get(null);
+                var signal = new java.util.concurrent.atomic.AtomicBoolean(true);
+                source.set(null, (java.util.function.BooleanSupplier) signal::get);
+                try {
+                    if (!Hybrid.refresh() || !Hybrid.usingHeadset() || Hybrid.refresh()
+                        || Couch.guestSlot(4) != 1) throw new AssertionError("headset assignment");
+                    signal.set(false);
+                    if (!Hybrid.refresh() || Hybrid.usingHeadset() || Hybrid.refresh()
+                        || Couch.guestSlot(4) != 3) throw new AssertionError("return to TV");
+                } finally {
+                    source.set(null, originalSource);
+                }
+                System.out.println("PASS Vivecraft loaded, TV seats and headset transitions");
                 running.setBoolean(null, true);
                 for (int guests : new int[]{1, 2, 3, 2, 1}) {
                     var views = Layouts.compute(guests, 1920, 1080, Layouts.TwoPlayer.SIDE_BY_SIDE);

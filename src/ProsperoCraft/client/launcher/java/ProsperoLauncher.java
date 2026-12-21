@@ -549,7 +549,7 @@ public final class ProsperoLauncher {
   }
   if(!current.detail.couch)return;
   System.setProperty("mcvr.minigames","true");
-  if(!current.detail.hybrid)current.publishSeats();
+  current.publishSeats();
   ProsperoVR.prepareCouch(Path.of("/app0/assets/java25/ports/couchcraft-mcvr.jar"),current.detail.hybrid);
   try{
    new ProsperoGuestAccounts(current.library,current.detail).publishNames(current.session==null?"":current.session.id);
@@ -1984,13 +1984,10 @@ public final class ProsperoLauncher {
    if(top){if((buttons&0xa0)!=0){moveTab((buttons&0x20)!=0?1:-1);return state();}if((buttons&0x4040)!=0){top=false;row=0;}cached=null;return state();}
    if(page==4&&detail!=null&&detail.mcvr()&&(buttons&0x8000)!=0){
     if(!busy&&!webMutating&&migrationWorker==null){
-     int next=detail.mode();
-     for(int n=0;n<3;n++){
-      next=switch(next){case 1->3;case 3->2;default->1;};
-      if((next&detail.removed)==0)break;
-     }
-     if((next&detail.removed)!=0||next==detail.mode())message="Restore modules in Mods > Approved to switch modes.";
-     else{library.modules(detail,next,detail.removed);row=0;message=detail.modeLabel()+" selected.";}
+     if(!detail.hybrid){
+      library.modules(detail,3,0);row=0;
+      message="Both mods enabled. Toggle VR inside Minecraft.";
+     }else message="Toggle VR inside Minecraft. Manage each mod under Installed.";
     }else message="Wait for the current task to finish.";
     cached=null;return state();
    }
@@ -2004,13 +2001,13 @@ public final class ProsperoLauncher {
     if((buttons&0x10)!=0){if(row==0)top=true;else row=switch(row){case 1->0;case 2,3->1;case 4->canUseMods()?2:3;case 7->3;case 5->9;case 6->8;case 8->7;case 9->4;default->7;};}
     if((buttons&0x40)!=0)row=switch(row){case 0->1;case 1->canUseMods()?2:3;case 2->4;case 3->canUseMods()?7:4;case 4->9;case 7->8;case 8->6;case 9->5;default->row;};
    }else if((buttons&0x10)!=0){if(row==0)top=true;else row--;}
-   if(page!=5&&(buttons&0x40)!=0)row=Math.min(page==1?4:page==2?SETTINGS_ROWS-1:page==3?sharingRow():page==4?((detail!=null&&detail.couch&&!detail.hybrid)||(ProsperoChannel.offline()&&offlineAccount!=null)?3:2):page==5?6:2,row+1);
+   if(page!=5&&(buttons&0x40)!=0)row=Math.min(page==1?4:page==2?SETTINGS_ROWS-1:page==3?sharingRow():page==4?((detail!=null&&detail.couch)||(ProsperoChannel.offline()&&offlineAccount!=null)?3:2):page==5?6:2,row+1);
    int direction=(buttons&0x80)!=0?-1:(buttons&0x20)!=0?1:0;
    if(!top&&page==1&&direction!=0&&!busy){if(row==0&&draftLoader<FABRIC_MCVR&&!versions.isEmpty()){versionChoice=Math.floorMod(versionChoice+direction,versions.size());if(!customName)draftName=defaultName(versions.get(versionChoice).id());}if(row==3)draftIcon=Math.floorMod(draftIcon+direction,ProsperoLibrary.ICONS.length);}
    if(!top&&page==5&&row==1&&direction!=0)library.icon(detail,Math.floorMod(detail.icon+direction,ProsperoLibrary.ICONS.length));
    if(!top&&page==2&&direction!=0&&(buttons&0x4000)==0)settingsInput(direction,false);
    if((buttons&0x4000)!=0){
-    if(!top&&page==1&&!busy){if(row==0){if(versions.isEmpty())catalog();else{dropdown(0,versionChoice);cached=null;return state();}}if(row==1){dropdown(6,draftLoader);cached=null;return state();}if(row==2)beginName(1);if(row==3){dropdown(1,draftIcon);cached=null;return state();}if(row==4){if(versions.isEmpty())throw new java.io.IOException("Choose a version first");detail=library.add(draftName,versions.get(versionChoice).id(),draftIcon,draftLoader==0?"vanilla":"fabric",false,draftLoader==FABRIC_MCVR,false);selected=library.instances().size()-1;page=4;row=0;install(false);customName=false;draftName=defaultName(versions.get(versionChoice).id());}}
+    if(!top&&page==1&&!busy){if(row==0){if(versions.isEmpty())catalog();else{dropdown(0,versionChoice);cached=null;return state();}}if(row==1){dropdown(6,draftLoader);cached=null;return state();}if(row==2)beginName(1);if(row==3){dropdown(1,draftIcon);cached=null;return state();}if(row==4){if(versions.isEmpty())throw new java.io.IOException("Choose a version first");detail=library.add(draftName,versions.get(versionChoice).id(),draftIcon,draftLoader==0?"vanilla":"fabric",false,draftLoader==FABRIC_MCVR,draftLoader==FABRIC_MCVR);selected=library.instances().size()-1;page=4;row=0;install(false);customName=false;draftName=defaultName(versions.get(versionChoice).id());}}
     else if(page==2)settingsInput(0,true);
     else if(page==3&&!busy){if(row==sharingRow()){previousLinks=library.previousLinks();dropdown(SHARING,0);}else if(row==0)microsoftAccount();else if(ProsperoChannel.tempGameTest()){if(row==1)chooseLocalProfile();else if(row==2)editLocalProfile();}}
     else if(!top&&page==4){if(row==0){play();cached=null;return state();}else if(row==1){page=5;row=0;}else if(row==2&&!busy){dropdown(9,0);cached=null;return state();}else if(row==3&&!busy){if(detail.couch)guestAccounts();else playOffline();}}
@@ -2190,9 +2187,9 @@ public final class ProsperoLauncher {
   }
   f[71]=ProsperoChannel.tempGameTest()?"LOCAL":ProsperoChannel.offline()&&offlineAccount!=null&&offlineAccount.valid(System.currentTimeMillis())?"OFFLINE":"";f[72]=ProsperoChannel.tempGameTest()?library.settings().localPlayer:offlineAccount==null?"":offlineAccount.name;
   if(page==4&&detail!=null&&detail.mcvr()){
-   f[82]=detail.modeLabel()+"    /    SQUARE  Switch mode";
+   f[82]=detail.hybrid?"Auto  /  TV or VR + TV":detail.modeLabel()+"  /  SQUARE  Restore both mods";
    f[83]=library.shareEnabled(detail)?"Public LAN on  /  Accounts":"LAN local  /  Accounts";
-   if(detail.couch&&!detail.hybrid)f[71]="COUCH";
+   if(detail.couch)f[71]="COUCH";
   }
   if(page==3&&guestLogin.isEmpty()){
    f[82]=!library.linked()?"LINK PLAYIT.GG":library.settings().publicLan?"PLAYIT.GG  /  PUBLIC LAN ON":"PLAYIT.GG  /  LAN LOCAL";

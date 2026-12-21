@@ -18,6 +18,20 @@ public final class Hybrid {
 	private static BooleanSupplier running = () -> false;
 	private static Consumer<Boolean> switchView;
 	private static boolean firstFrame;
+	// A guest temporarily masks Vivecraft state. Choose one layout at the host frame boundary.
+	private static boolean headset;
+
+	public static boolean usingHeadset() {
+		return headset;
+	}
+
+	static boolean refresh() {
+		boolean next = active();
+		if (next == headset) return false;
+		headset = next;
+		tv = null;
+		return true;
+	}
 	private static Layout tv;
 
 	private Hybrid() {}
@@ -71,7 +85,7 @@ public final class Hybrid {
 	}
 
 	private static GpuTextureView draw(DeltaTracker delta, boolean advance) {
-		if (!active() || !Couch.isSplit()) return null;
+		if (!headset || !active() || tv == null || !Couch.isSplit()) return null;
 		var players = Couch.contexts();
 		var guests = players.subList(1, players.size());
 		var mc = Minecraft.getInstance();

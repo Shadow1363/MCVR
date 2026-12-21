@@ -89,7 +89,7 @@ public class WorldTest {
    Path saves=library.game(couch).resolve("saves");
    String lava=ProsperoLauncher.createCouchGame("lava");
    assert Files.exists(saves.resolve(lava).resolve("datapacks/lava.zip"));
-   assert app.tick(0x8000)[82].startsWith("VR + TV")&&couch.hybrid;
+   assert app.tick(0x8000)[82].startsWith("Auto")&&couch.hybrid;
    assert new ProsperoLibrary(root).instances().getFirst().hybrid;
    ProsperoLauncher.saveMinigames(false);
    assert !new ProsperoLibrary(root).keepMatches();
@@ -99,11 +99,12 @@ public class WorldTest {
    assert !Files.exists(saves.resolve(lava).resolve(".mcvr-round"));
    assert Files.mismatch(saves.resolve(infection).resolve(".mcvr-round"),library.game(couch).resolve(".temporary-"+infection))==-1;
    assert Files.exists(saves.resolve(infection).resolve("datapacks/infection.zip"));
-   assert app.tick(0x8000)[82].startsWith("PS VR2")&&couch.psvr2;
-   assert app.tick(0x8000)[82].startsWith("TV ")&&!couch.hybrid;
+   assert app.tick(0x8000)[82].startsWith("Auto")&&couch.hybrid;
+   assert app.tick(0)[71].equals("COUCH");
    library.modules(couch,0,3);
    assert new ProsperoLibrary(root).instances().getFirst().mcvr();
-   assert app.tick(0x8000)[82].startsWith("Fabric only");
+   assert app.tick(0x8000)[82].startsWith("Auto")&&couch.hybrid&&couch.removed==0;
+   assert new ProsperoLibrary(root).instances().getFirst().hybrid;
    library.modules(couch,1,0);
    assert app.tick(0x1000)[11].equals("4");
    var plain=library.add("Plain","26.3",1,"fabric",false);
