@@ -19,10 +19,20 @@ public final class PadSmoke {
         spectator.open = false;
         PadController.spectatorScroll(spectator, 1);
         assert spectator.last == 1 && spectator.opens == 2;
-        assert PadController.Match.detect(true,false).command.equals("trigger setup set 20");
-        assert PadController.Match.detect(false,true).command.equals("trigger setup set 100");
-        assert PadController.Match.detect(true,true) == PadController.Match.NONE;
-        assert PadController.Match.detect(false,false) == PadController.Match.NONE;
+        assert PadController.Match.detect("lavarising:start"::equals).command().equals("trigger setup set 20");
+        assert PadController.Match.detect("infection:start"::equals).command().equals("trigger setup set 100");
+        assert PadController.Match.detect("manhunt:start"::equals).command().equals("trigger setup set 101");
+        assert PadController.Match.detect(id -> true)==PadController.Match.NONE;
+        assert PadController.Match.detect(id -> false)==PadController.Match.NONE;
+        for(var game:dev.couchcraft.context.MinigameCatalog.GAMES){
+            for(var preset:game.presets().values())assert game.valid(preset);
+            var dir=java.nio.file.Files.createTempDirectory("settings");
+            var file=dir.resolve("test.json");
+            game.save(file,game.defaults());
+            assert java.util.Arrays.equals(game.read(file),game.defaults());
+            java.nio.file.Files.delete(file);java.nio.file.Files.delete(dir);
+        }
+        System.out.println("PASS three minigame triggers, ambiguous lobby rejection and persistent presets");
         System.out.println("PASS spectator bumpers with closed menu, reopen and both lobby commands");
         var field = ConsolePads.class.getDeclaredField("samples");
         var mask = ConsolePads.class.getDeclaredField("mask");

@@ -21,7 +21,7 @@ Press **Square** on the instance screen to cycle through **TV**, **VR + TV** and
 
 ## Co-op Minigames
 
-- Choose **Fabric MCVR** on Java 26.3. From Minecraft’s title screen, select **Minigames** and pick **Lava Rises** or **Infection**. Join with Options. P1 holds D-pad Right to start and can press Circle during the countdown to cancel.
+- Choose **Fabric MCVR** on Java 26.3. From Minecraft’s title screen, select **Minigames** and pick **Lava Rises**, **Infection** or **Manhunt**. Choose a preset or edit **Minigame settings** before starting. In Manhunt, hold the rabbit foot to run or the sword to hunt. Join with Options. P1 holds D-pad Right to start and can press Circle during the countdown to cancel. [Contribute a minigame](https://github.com/Shadow1363/MCVR-Minigames/blob/main/CONTRIBUTING.md).
 - **Save Worlds** applies to all new Couch matches. Leave it on to keep worlds in Singleplayer. With saving off, a finished match returns to Minigames and removes its temporary world. Quitting early keeps it.
 - Use **Instance Settings → Worlds** to browse Modrinth data packs, manage each save and back up changes. Upload custom ZIPs with the paired browser.
 

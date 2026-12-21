@@ -102,15 +102,18 @@ public final class PadController {
 	private @Nullable Gamepad lavaPad;
 
 	private java.util.concurrent.@Nullable CompletableFuture<Match> lobby;
-	enum Match {
-		NONE("", ""), LAVA("Lava Rises", "trigger setup set 20"), INFECTION("Infection", "trigger setup set 100");
-		final String title, command;
-		Match(String title, String command) { this.title = title; this.command = command; }
-		static Match detect(boolean lava, boolean infection) {
-			if (lava == infection) return NONE;
-			return lava ? LAVA : INFECTION;
-		}
-	}
+    record Match(String title,String command) {
+        static final Match NONE=new Match("","");
+        static Match detect(java.util.function.Predicate<String> present){
+            Match found=NONE;
+            for(var game:dev.couchcraft.context.MinigameCatalog.GAMES){
+                if(!present.test(game.detect()))continue;
+                if(found!=NONE)return NONE;
+                found=new Match(game.title(),"trigger setup set "+game.trigger());
+            }
+            return found;
+        }
+    }
 
 	private void displayCountdown(String number) {
 		for (var seat : Couch.contexts()) {
@@ -144,14 +147,9 @@ public final class PadController {
 			lavaPad = pad;
 			lobby = server.submit(() -> {
 				var functions = server.getFunctions();
-				Match game = Match.detect(functions.get(net.minecraft.resources.Identifier.parse("lavarising:start")).isPresent(),
-					functions.get(net.minecraft.resources.Identifier.parse("infection:start")).isPresent());
-				if (game == Match.NONE) return Match.NONE;
-				var board = server.getScoreboard();
-				var objective = board.getObjective("internal");
-				if (objective == null) return Match.NONE;
-				var period = board.getPlayerScoreInfo(net.minecraft.world.scores.ScoreHolder.forNameOnly("period"), objective);
-				return period != null && period.value() == -1 ? game : Match.NONE;
+				return dev.couchcraft.context.MinigameCatalog.inLobby(server)
+                    ? Match.detect(id -> functions.get(net.minecraft.resources.Identifier.parse(id)).isPresent())
+                    : Match.NONE;
 			});
 		}
 		if (lobby == null) return;

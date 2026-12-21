@@ -9,15 +9,14 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.scores.ScoreHolder;
 
 /** One instance per integrated server. Only an observed active-to-finished transition can close it. */
 public final class MatchReturn {
-    private static final Identifier LAVA = Identifier.parse("lavarising:mcvr_wait");
-    private static final Identifier INFECTION = Identifier.parse("infection:mcvr_wait");
+    private volatile MinigameCatalog.Lobby lobby;
+    public MinigameCatalog.Lobby lobby(){return lobby;}
     private static final ScoreHolder PERIOD = ScoreHolder.forNameOnly("period");
     private static final ScoreHolder FINISH = ScoreHolder.forNameOnly("#mcvr_return");
     private boolean playing, sent;
@@ -41,8 +40,13 @@ public final class MatchReturn {
         if (sent || !Boolean.getBoolean("mcvr.minigames")) return;
         var board = server.getScoreboard();
         var obj = board.getObjective("internal");
-        if (obj == null || (server.getFunctions().get(LAVA).isEmpty()
-                && server.getFunctions().get(INFECTION).isEmpty())) return;
+        if (obj == null) { lobby=null;return; }
+        var game=MinigameCatalog.find(server);
+        if(game==null){lobby=null;return;}
+        if(MinigameCatalog.inLobby(server)){
+            if(lobby==null || server.getTickCount()%10==0)
+                lobby=new MinigameCatalog.Lobby(game,game.scores(server));
+        }else lobby=null;
         var phase = board.getPlayerScoreInfo(PERIOD, obj);
         var finish = board.getPlayerScoreInfo(FINISH, obj);
         if (phase == null || !advance(phase.value(), finish != null && finish.value() == 1,

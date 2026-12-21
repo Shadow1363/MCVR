@@ -7,6 +7,7 @@
 		"LavaLevelMixin",
 		"LavaContactMixin",
 		"MinigamesTitleMixin",
+        "MinigamePauseMixin",
 		"VoiceManagerMixin",
         "VoiceListenerMixin",
         "VoiceHudMixin",

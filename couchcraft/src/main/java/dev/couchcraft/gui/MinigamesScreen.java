@@ -1,5 +1,7 @@
 package dev.couchcraft.gui;
 
+import dev.couchcraft.context.MinigameCatalog.Game;
+import static dev.couchcraft.context.MinigameCatalog.GAMES;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -11,16 +13,9 @@ import net.minecraft.client.renderer.RenderPipelines;
 
 /** The launcher owns the preset files. Only a completed save folder crosses into Fabric. */
 public final class MinigamesScreen extends Screen {
-    private enum Game {
-        LAVA("lava", "Lava Rises", "Gather supplies and outrun the lava."),
-        INFECTION("infection", "Infection", "Survive the infected or join the hunt.");
-        final String id, label, hint;
-        Game(String id, String label, String hint) {
-            this.id = id;
-            this.label = label;
-            this.hint = hint;
-        }
-    }
+    private int page,worldIndex;
+    private int[] settings;
+    private int perPage(){return Math.clamp((height-92)/46,1,5);}
     private final Screen parent;
     private Game choice;
     private CompletableFuture<String> pending;
@@ -52,9 +47,9 @@ public final class MinigamesScreen extends Screen {
         private final Identifier icon;
 
         GameRow(Game game, int x, int y, int w) {
-            super(x, y, w, 42, Component.literal(game.label), button -> choose(game), DEFAULT_NARRATION);
+            super(x, y, w, 42, Component.literal(game.title()), button -> choose(game), DEFAULT_NARRATION);
             this.game = game;
-            var path = Identifier.parse("couchcraft:textures/minigames/" + game.id + "/pack.png");
+            var path = Identifier.parse("couchcraft:textures/minigames/" + game.id() + "/pack.png");
             icon = minecraft.getResourceManager().getResource(path).isPresent() ? path : null;
         }
 
@@ -68,20 +63,23 @@ public final class MinigamesScreen extends Screen {
                 g.blit(RenderPipelines.GUI_TEXTURED, icon, x + 5, y + 5, 0, 0, 32, 32, 32, 32);
                 left = x + 44;
             }
-            g.text(font, game.label, left, y + 6, 0xFFFFFFFF);
-            g.text(font, font.plainSubstrByWidth(game.hint, x + w - left - 6), left, y + 18, 0xFFCCCCCC);
+            g.text(font, game.title(), left, y + 6, 0xFFFFFFFF);
+            g.text(font, font.plainSubstrByWidth(game.hint(), x + w - left - 6), left, y + 18, 0xFFCCCCCC);
             g.text(font, "2-4 players", left, y + 29, 0xFF93CFFF);
         }
     }
 
     private void choose(Game game) {
         choice = game;
+        settings = game.defaults();
+        worldIndex=0;
+        error=null;
         outcome = null;
         rebuildWidgets();
     }
 
     private String saveLabel() {
-        return "Save Worlds: " + (keep ? "ON" : "OFF");
+        return "Save worlds: " + (keep ? "On" : "Off");
     }
 
     private void toggleSaving(Button button) {
@@ -100,30 +98,46 @@ public final class MinigamesScreen extends Screen {
         if (pending != null) return;
         int w = Math.min(width - 20, 306), x = (width - w) / 2, cy = height / 2;
         if (choice == null) {
-            int y = cy - 70;
-            for (var game : Game.values()) {
-                addRenderableWidget(new GameRow(game, x, y, w));
-                y += 46;
+            int count=perPage(),pages=(GAMES.size()+count-1)/count;
+            page=Math.min(page,pages-1);
+            int y=cy-count*23-12;
+            for(int i=page*count;i<Math.min(GAMES.size(),(page+1)*count);i++){
+                addRenderableWidget(new GameRow(GAMES.get(i), x, y, w));y+=46;
             }
-            addRenderableWidget(Button.builder(Component.literal(saveLabel()), this::toggleSaving)
-                .bounds(x, cy + 58, w - 108, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose())
-                .bounds(x + w - 102, cy + 58, 102, 20).build());
+            int bottom=cy+count*23+18;
+            addRenderableWidget(Button.builder(Component.literal(saveLabel()),this::toggleSaving)
+                .bounds(x,bottom,w-112,20).build());
+            addRenderableWidget(Button.builder(Component.literal("Back"),b->onClose())
+                .bounds(x+w-108,bottom,108,20).build());
+            if(pages>1) addRenderableWidget(Button.builder(Component.literal("Next "+(page+1)+"/"+pages),b->{
+                page=(page+1)%pages;rebuildWidgets();
+            }).bounds(x+w-90,cy-count*23-36,90,20).build());
         } else {
+            var world=choice.worlds().get(worldIndex);
+            var maps=addRenderableWidget(Button.builder(Component.literal("Map: "+world.title()),b->{
+                worldIndex=(worldIndex+1)%choice.worlds().size();rebuildWidgets();
+            }).bounds(x,cy-28,w,20).build());
+            maps.active=choice.worlds().size()>1;
+            addRenderableWidget(Button.builder(Component.literal("Minigame settings"),b->{
+                minecraft.gui.setScreen(new MinigameSettingsScreen(this,choice,settings,v->{
+                    settings=v;minecraft.gui.setScreen(this);
+                }));
+            }).bounds(x,cy+12,w,20).build());
             addRenderableWidget(Button.builder(Component.literal("Create world and play"), b -> start())
-                .bounds(width / 2 - 100, cy + 10, 200, 20).build());
+                .bounds(x,cy+36,w,20).build());
             addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose())
-                .bounds(width / 2 - 100, cy + 36, 200, 20).build());
+                .bounds(x,cy+60,w,20).build());
         }
     }
 
     private void start() {
         if (pending != null || choice == null) return;
-        String id = choice.id;
+        String id=choice.id(),map=choice.worlds().get(worldIndex).id();
+        int[] config=settings.clone();
         error = null;
         pending = CompletableFuture.supplyAsync(() -> {
             try {
-                return (String)launcher().getMethod("createCouchGame", String.class).invoke(null, id);
+                return (String)launcher().getMethod("createCouchGame",String.class,String.class,int[].class).invoke(null,id,map,config);
             } catch (ReflectiveOperationException e) {
                 throw new CompletionException(e);
             }
@@ -159,18 +173,23 @@ public final class MinigamesScreen extends Screen {
         super.extractRenderState(g, x, y, delta);
         int cx = width / 2, cy = height / 2;
         if (choice == null) {
-            g.centeredText(font, "Minigames", cx, cy - 92, 0xFFFFFFFF);
+            g.centeredText(font, "Minigames", cx, cy - perPage()*23-31, 0xFFFFFFFF);
             String note = keep ? "All new matches are kept in Singleplayer."
                 : "All new worlds are deleted after the match.";
-            g.centeredText(font, note, cx, cy + 26, keep ? 0xFFCCCCCC : 0xFFFFCC77);
+            g.centeredText(font, note, cx, cy + perPage()*23-6, keep ? 0xFFCCCCCC : 0xFFFFCC77);
             String status = error != null ? error : outcome;
-            if (status != null) g.centeredText(font, status, cx, cy + 41,
+            if (status != null) g.centeredText(font, status, cx, cy + perPage()*23+5,
                 error != null ? 0xFFFF8888 : 0xFFADDDFF);
         } else {
-            g.centeredText(font, choice.label, cx, cy - 56, 0xFFFFFFFF);
-            g.centeredText(font, "Join with Options. P1 holds D-pad Right to start.", cx, cy - 33, 0xFFADDDFF);
+            g.centeredText(font, choice.title(), cx, cy - 83, 0xFFFFFFFF);
+            g.centeredText(font, "Join with Options. P1 holds D-pad Right to start.", cx, cy - 64, 0xFFADDDFF);
             g.centeredText(font, keep ? "This world will be saved." : "This world will be deleted after the match.",
-                cx, cy - 14, keep ? 0xFFCCCCCC : 0xFFFFCC77);
+                cx, cy - 48, keep ? 0xFFCCCCCC : 0xFFFFCC77);
+            var world = choice.worlds().get(worldIndex);
+            String summary=world.points().isEmpty()?choice.hint():world.points().stream()
+                .collect(java.util.stream.Collectors.groupingBy(p->p.kind(),java.util.TreeMap::new,java.util.stream.Collectors.counting()))
+                .entrySet().stream().map(e->e.getKey()+" × "+e.getValue()).collect(java.util.stream.Collectors.joining("   "));
+            g.centeredText(font,font.plainSubstrByWidth(summary,width-18),cx,cy-3,0xFFCCCCCC);
             if (pending != null) g.centeredText(font, "Creating world...", cx, cy + 18, 0xFFFFFFFF);
         }
     }

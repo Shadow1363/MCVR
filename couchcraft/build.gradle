@@ -42,6 +42,10 @@ dependencies {
 
 processResources {
     from('../minigames') {
+        include 'catalog.json', '*/game.json'
+        into 'mcvr-minigames'
+    }
+    from('../minigames') {
         include '*/pack.png'
         into 'assets/couchcraft/textures/minigames'
     }

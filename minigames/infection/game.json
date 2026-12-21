@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "id": "infection",
+  "title": "Infection",
+  "version": "26.3",
+  "hint": "Survive the infected or join the hunt.",
+  "detect": "infection:start",
+  "trigger": 100,
+  "settings": [
+    {
+      "key": "starter_period",
+      "label": "Preparation",
+      "values": [
+        120,
+        240,
+        480,
+        600
+      ],
+      "labels": [
+        "2 min",
+        "4 min",
+        "8 min",
+        "10 min"
+      ],
+      "objective": "internal"
+    },
+    {
+      "key": "infected_speed_boost",
+      "label": "Infected speed",
+      "values": [
+        0,
+        1
+      ],
+      "labels": [
+        "Off",
+        "On"
+      ],
+      "objective": "global"
+    },
+    {
+      "key": "glow_last_survivor",
+      "label": "Last survivor glows",
+      "values": [
+        0,
+        1
+      ],
+      "labels": [
+        "Off",
+        "On"
+      ],
+      "objective": "global"
+    }
+  ],
+  "presets": {
+    "Standard": [
+      480,
+      1,
+      1
+    ],
+    "Quick": [
+      120,
+      1,
+      1
+    ],
+    "Stealth": [
+      240,
+      0,
+      0
+    ]
+  },
+  "worlds": [
+    {
+      "id": "generated",
+      "title": "Generated terrain",
+      "points": []
+    }
+  ]
+}

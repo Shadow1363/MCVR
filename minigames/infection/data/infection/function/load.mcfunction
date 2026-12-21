@@ -36,3 +36,8 @@ execute unless score defaults internal matches 1.. run function infection:defaul
 gamerule immediate_respawn true
 scoreboard objectives add mcvr_wait dummy
 scoreboard players reset #mcvr_return internal
+
+scoreboard objectives add mcvr_x dummy
+scoreboard objectives add mcvr_y dummy
+scoreboard objectives add mcvr_z dummy
+scoreboard objectives add mcvr_dim dummy

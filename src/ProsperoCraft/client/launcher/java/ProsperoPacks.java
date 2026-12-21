@@ -10,10 +10,62 @@ final class ProsperoPacks {
  static final long LIMIT=256L<<20;
  static final int PAGE=12;
  record Preset(String id,String title,String version,String resource,String instructions,ProsperoDownloads.Pin map){}
- static final List<Preset> GAMES=List.of(new Preset("lava","Lava Rises","26.3","/lava.zip",
-  "Open the new save, invite everyone, then use /trigger setup to configure the match. Once two players are ready, P1 can hold D-pad Right for 0.6 seconds in Couch Co-op. Circle cancels the countdown. Or use /trigger setup set 20.",null),
-   new Preset("infection","Infection","26.3","/infection.zip",
-    "Gather supplies before one player becomes infected. Two or more players. P1 holds D-pad Right to start and presses Circle to cancel. Or use /trigger setup set 100.",null));
+ record World(String id,String title,ProsperoDownloads.Pin map,JsonArray points){}
+ record Option(String key,String objective,List<Integer> values){}
+ record Definition(String id,String title,String version,String hint,int trigger,List<World> worlds,List<Option> settings){}
+ static final Gson JSON=new Gson();
+ static final List<Definition> CATALOG=catalog();
+ private static List<Definition> catalog(){
+  try(var in=ProsperoPacks.class.getResourceAsStream("/minigames.json")){
+   if(in==null)return List.of();
+   return List.of(JSON.fromJson(new InputStreamReader(in,java.nio.charset.StandardCharsets.UTF_8),Definition[].class));
+  }catch(IOException ex){throw new UncheckedIOException(ex);}
+ }
+ static final List<Preset> GAMES=CATALOG.stream().map(d->new Preset(d.id,d.title,d.version,"/"+d.id+".zip",
+   d.hint+" P1 holds D-pad Right to start. Circle cancels. Or use /trigger setup set "+d.trigger+".",d.worlds.getFirst().map)).toList();
+ static List<World> maps(String id){
+  return CATALOG.stream().filter(g->g.id.equals(id)).findFirst().orElseThrow().worlds;
+ }
+ static String hint(String id){return CATALOG.stream().filter(g->g.id.equals(id)).findFirst().orElseThrow().hint;}
+ String configured(String id,String world,int[] settings,boolean keep)throws Exception{
+  return createSave(preset(id),null,keep,world,settings).folder();
+ }
+ String createMap(String id,String world,boolean keep)throws Exception{
+  return createSave(preset(id),null,keep,world,null).name();
+ }
+ // Only reviewed pack metadata supplies keys and coordinates. UI values are numeric choices.
+ private static void installGame(Preset preset,World world,int[] settings,Path target)throws Exception{
+  Definition d=CATALOG.stream().filter(g->g.id.equals(preset.id)).findFirst().orElseThrow();
+  StringBuilder init=new StringBuilder("execute if score #mcvr_config internal matches 1 run return 0\n");
+  init.append("data modify storage mcvr:world config set value {id:\"").append(world.id)
+      .append("\",points:").append(world.points).append("}\n");
+  if(settings!=null){
+   require(settings.length==d.settings.size(),"Refresh game settings.");
+   for(int n=0;n<settings.length;n++){
+    var option=d.settings.get(n);
+    require(option.values.contains(settings[n])&&option.key.matches("[a-z][a-z0-9_]{0,31}")&&Set.of("internal","global").contains(option.objective),"Invalid option.");
+    init.append("scoreboard players set ").append(option.key).append(' ').append(option.objective).append(' ').append(settings[n]).append('\n');
+   }
+  }
+  init.append("scoreboard players set #mcvr_config internal 1\n");
+  try(var raw=ProsperoPacks.class.getResourceAsStream(preset.resource)){
+   require(raw!=null,"Missing game resource.");
+   try(var in=new ZipInputStream(raw);var out=new ZipOutputStream(Files.newOutputStream(target,StandardOpenOption.CREATE_NEW))){
+    for(ZipEntry e;(e=in.getNextEntry())!=null;){
+     out.putNextEntry(new ZipEntry(e.getName()));
+     if(e.getName().equals("data/minecraft/tags/function/load.json")){
+      var tag=JsonParser.parseString(new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+      tag.getAsJsonArray("values").add("mcvr:world");
+      out.write(tag.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+     }else in.transferTo(out);
+     out.closeEntry();
+    }
+    out.putNextEntry(new ZipEntry("data/mcvr/function/world.mcfunction"));
+    out.write(init.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    out.closeEntry();
+   }
+  }
+ }
  record Pack(String id,String name,boolean enabled){}
  private final Path game;
  private final String version;
@@ -193,6 +245,13 @@ final class ProsperoPacks {
  }
  String create(Preset preset,ProsperoWorlds.Entry map)throws Exception{return createSave(preset,map,true).name();}
  private Created createSave(Preset preset,ProsperoWorlds.Entry map,boolean keep)throws Exception{
+  return createSave(preset,map,keep,null,null);
+ }
+ private Created createSave(Preset preset,ProsperoWorlds.Entry map,boolean keep,String worldId,int[] settings)throws Exception{
+  var options=maps(preset.id);
+  World world=worldId==null?options.getFirst():options.stream().filter(w->w.id.equals(worldId)).findFirst().orElseThrow();
+  if(map!=null)world=options.stream().filter(w->w.map==null).findFirst().orElseThrow(()->new IOException("Choose one of the included maps."));
+  var pin=worldId==null?preset.map:world.map;
   require(preset.version.equals(version)&&version.equals("26.3"),"This preset requires Minecraft 26.3.");
   Path saves=game.resolve("saves");
   ProsperoDownloads.noLinks(saves);Files.createDirectories(saves);
@@ -202,11 +261,11 @@ final class ProsperoPacks {
    var names=new HashSet<String>();
    for(var e:worlds.list())names.add(e.name());
    for(int i=2;names.contains(name);i++)name=preset.title+" "+i;
-   if(map==null&&preset.map!=null){
-    require(Set.of("SHA-256","SHA-512").contains(preset.map.algorithm()),"Missing map checksum.");
+   if(map==null&&pin!=null){
+    require(Set.of("SHA-256","SHA-512").contains(pin.algorithm()),"Missing map checksum.");
     Path archive=Files.createTempFile(game.getParent(),".mcvr-map-",".zip");
     try{
-     downloads.obtain(preset.map,archive,cancel);
+     downloads.obtain(pin,archive,cancel);
      var meta=ProsperoWorlds.extractZip(archive,stage,cancel);
      require(meta.version.equals(version),"Map version does not match the instance.");
      meta.rename(stage,name);
@@ -228,9 +287,7 @@ final class ProsperoPacks {
    Path target=stage.resolve("datapacks/"+preset.id+".zip");
    Files.createDirectories(target.getParent());
    require(!Files.exists(target),"This map already contains the preset.");
-   try(var input=ProsperoPacks.class.getResourceAsStream(preset.resource)){
-    require(input!=null,"Missing game resource.");Files.copy(input,target);
-   }
+   installGame(preset,world,settings,target);
    validate(target);
    new ProsperoWorlds.Metadata(stage).selection(stage,"file/"+preset.id+".zip",true);
    require(!cancel.getAsBoolean(),"Cancelled.");

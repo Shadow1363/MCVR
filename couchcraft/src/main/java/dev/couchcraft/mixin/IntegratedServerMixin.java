@@ -2,6 +2,7 @@ package dev.couchcraft.mixin;
 
 import dev.couchcraft.CouchConfig;
 import dev.couchcraft.context.MatchReturn;
+import dev.couchcraft.context.MinigameCatalog;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.couchcraft.context.Couch;
@@ -15,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Runs on the server thread. If the world allows commands, couch guests may use them like the host. */
 @Mixin(IntegratedServer.class)
-public abstract class IntegratedServerMixin {
+public abstract class IntegratedServerMixin implements MinigameCatalog.Access {
+    @Override public MinigameCatalog.Lobby mcvr$lobby(){return mcvr$round.lobby();}
     @Unique private final MatchReturn mcvr$round = new MatchReturn();
 
     @Inject(method = "tickServer", at = @At("TAIL"))

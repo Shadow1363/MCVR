@@ -233,8 +233,14 @@ async function renderGames(files,base,generation){
  for(let g of games){
   let panel=element('article','','game-card'),controls=element('div','','world-actions');
   let map=document.createElement('select');map.setAttribute('aria-label','Starting map');
-  map.add(new Option(g.map?'Download included map':'New random world',''));
-  for(let w of files)map.add(new Option('Copy of '+w.name,w.id));
+  for(let w of g.worlds)map.add(new Option(w.title+(w.map?' (download)':''),'map:'+w.id));
+  if(g.worlds.some(w=>!w.map))for(let w of files)map.add(new Option('Copy of '+w.name,w.id));
+  let preview=element('p','','subtle');
+  map.onchange=()=>{
+   let world=g.worlds.find(w=>'map:'+w.id===map.value);
+   preview.textContent=world?.points.map(p=>p.kind+' '+p.id+' ('+[p.x,p.y,p.z].join(', ')+')').join(' · ')||'';
+   preview.hidden=!preview.textContent
+  };map.onchange();
   const message=element('p',g.instructions+(g.temporary?' Save is off. This world will be deleted after the match.':''),'subtle');
   let create=actionButton('Create world',async()=>{
    if(working||refreshing||!panel.isConnected)return;
@@ -246,7 +252,7 @@ async function renderGames(files,base,generation){
    finally{map.disabled=false;create.disabled=false;finishWork()}
   });
   create.className='primary';controls.append(map,create);
-  panel.append(element('div','Minigames · '+g.version,'eyebrow'),element('h3',g.title),message,controls);
+  panel.append(element('div','Minigames · '+g.version,'eyebrow'),element('h3',g.title),message,controls,preview);
   $('list').insertBefore(panel,$('list').querySelector('article:not(.game-card)'))
  }
 }

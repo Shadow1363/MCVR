@@ -132,7 +132,13 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             if (java.util.Arrays.stream(title.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$minigames")))
                 throw new AssertionError("Missing Minigames button");
             Class.forName("dev.couchcraft.gui.MinigamesScreen", false, loader);
-            System.out.println("PASS Minigames title mixin");
+            var pause = Class.forName("net.minecraft.client.gui.screens.PauseScreen", false, loader);
+            if (java.util.Arrays.stream(pause.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$settings")))
+                throw new AssertionError("Missing lobby settings button");
+            if (!Class.forName("dev.couchcraft.context.MinigameCatalog$Access", false, loader)
+                .isAssignableFrom(Class.forName("net.minecraft.client.server.IntegratedServer", false, loader)))
+                throw new AssertionError("Missing lobby access");
+            System.out.println("PASS Minigames title mixin, pause menu and lobby access");
             var border = Class.forName("net.minecraft.client.renderer.WorldBorderRenderer", false, loader);
             if (java.util.Arrays.stream(border.getDeclaredMethods()).noneMatch(m -> m.getName().contains("shareForcefield")))
                 throw new AssertionError("Missing guest border redirect");

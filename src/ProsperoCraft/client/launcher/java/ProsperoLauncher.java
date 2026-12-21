@@ -498,6 +498,11 @@ public final class ProsperoLauncher {
   if(instance==null||!instance.couch)throw new IllegalStateException("Couch instance required");
   return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id,saveMinigames());
  }
+ public static synchronized String createCouchGame(String id,String map,int[] values)throws Exception{
+  var instance=current.detail;
+  if(instance==null||!instance.couch)throw new IllegalStateException("Couch instance required");
+  return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).configured(id,map,values,saveMinigames());
+ }
  static void prepareCouch()throws java.io.IOException{
   System.clearProperty("mcvr.playit.path");
   if(ProsperoLibrary.supportsLan(current.detail)){
@@ -607,7 +612,11 @@ public final class ProsperoLauncher {
    case GAMES->games.size();case BROWSE->packHits.size();case INSTALLED->worldPacks.size();default->0;
   };
  }
+ private List<ProsperoPacks.World> maps(){
+  return games.isEmpty()?List.of():ProsperoPacks.maps(games.get(packCursor).id());
+ }
  private void selectPanel(int index){
+  if(worldPane==WorldPane.GAMES)mapChoice=0;
   packConfirm=false;
   packCursor=Math.clamp(index,0,Math.max(0,panelCount()-1));row=packCursor%7;
  }
@@ -647,13 +656,15 @@ public final class ProsperoLauncher {
   int index=packCursor;
   boolean creating=pane==WorldPane.GAMES;
   boolean keep=!detail.couch||library.keepMatches();
-  var target=creating?(mapChoice==0?null:worlds.get(mapChoice-1)):worlds.get(worldSelected);
+  var included=creating?maps():List.<ProsperoPacks.World>of();
+  String selectedMap=creating&&mapChoice<included.size()?included.get(mapChoice).id():null;
+  var target=creating?(selectedMap!=null?null:worlds.get(mapChoice-included.size())):worlds.get(worldSelected);
   packConfirm=false;worldCancel=false;sizeEpoch++;
   message=creating?"Preparing a new minigame world...":"Checking pack and backing up "+target.name()+"...";
   runTask("WORLDS",attempt->{
    var packs=packManager(attempt);
    String created=null;
-   if(creating)created=packs.create(games.get(index).id(),target,keep);
+   if(creating)created=selectedMap==null?packs.create(games.get(index).id(),target,keep):packs.createMap(games.get(index).id(),selectedMap,keep);
    else if(pane==WorldPane.BROWSE){
     Path game=library.game(detail);
     ProsperoDownloads.noLinks(game);
@@ -700,7 +711,8 @@ public final class ProsperoLauncher {
   int delta=(b&(0x80|0x400))!=0?-1:(b&(0x20|0x800))!=0?1:0;
   if(worldPane==WorldPane.GAMES){
    if((b&0x8000)!=0&&detail.couch)library.keepMatches(!library.keepMatches());
-   mapChoice=Math.floorMod(mapChoice+delta,worlds.size()+1);
+   int choices=maps().size()+(maps().stream().anyMatch(w->w.map()==null)?worlds.size():0);
+   if(choices>0)mapChoice=Math.floorMod(mapChoice+delta,choices);
    return;
   }
   if((b&0x1000)!=0){
@@ -716,7 +728,7 @@ public final class ProsperoLauncher {
   boolean creating=worldPane==WorldPane.GAMES,installed=worldPane==WorldPane.INSTALLED;
   f[82]=worldPane.name();f[83]=creating?"Minigames":installed?"Installed data packs":"Modrinth data packs";
   f[85]=creating?detail.name:worlds.get(worldSelected).name();
-  f[86]=creating?(mapChoice==0?"New random world":"Copy of "+worlds.get(mapChoice-1).name()):"Minecraft "+detail.version;
+  f[86]=creating?(maps().isEmpty()?"No maps":mapChoice<maps().size()?maps().get(mapChoice).title():"Copy of "+worlds.get(mapChoice-maps().size()).name()):"Minecraft "+detail.version;
   boolean keepGame=!detail.couch||library.keepMatches();
   f[87]=creating?(keepGame?"Keep this world after the match.":"Delete the new copy after the match. Originals are kept."):installed?"Only this save is affected.":"Only matching data packs are listed.";
   f[88]=creating?"Create world":installed?"Toggle pack":"Install pack";
@@ -733,8 +745,8 @@ public final class ProsperoLauncher {
     var preset=games.get(i);f[pos]=preset.title();
     int slot=i-first;
     f[slot<6?96+slot:125]=gameIcons.computeIfAbsent(preset.resource(),ProsperoLauncher::gameIcon);
-    f[pos+10]=preset.id().equals("lava")?"Gather resources and outrun rising lava.":"Survive together until one player becomes infected.";
-    if(i==packCursor&&mapChoice==0&&preset.map()!=null)f[86]="Download included map";
+    f[pos+10]=ProsperoPacks.hint(preset.id());
+    if(i==packCursor&&mapChoice<maps().size()&&maps().get(mapChoice).map()!=null)f[86]="Download: "+maps().get(mapChoice).title();
    }else if(installed){
     var item=worldPacks.get(i);f[pos]=item.name();f[pos+10]=item.enabled()?"Enabled":"Disabled";
     if(i==packCursor)f[88]=item.enabled()?"Disable pack":"Enable pack";

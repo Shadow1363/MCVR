@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "id": "manhunt",
+  "title": "Manhunt",
+  "version": "26.3",
+  "hint": "Choose a side. Race to kill the dragon.",
+  "detect": "manhunt:start",
+  "trigger": 101,
+  "settings": [
+    {
+      "key": "mode",
+      "label": "Mode",
+      "values": [
+        0,
+        1,
+        2
+      ],
+      "labels": [
+        "Classic",
+        "Teams",
+        "Infection"
+      ],
+      "objective": "global"
+    },
+    {
+      "key": "lead",
+      "label": "Hunter freeze",
+      "values": [
+        0,
+        10,
+        15,
+        30,
+        60,
+        120
+      ],
+      "labels": [
+        "Off",
+        "10 s",
+        "15 s",
+        "30 s",
+        "60 s",
+        "120 s"
+      ],
+      "objective": "global"
+    },
+    {
+      "key": "shield",
+      "label": "Invincibility",
+      "values": [
+        0,
+        5,
+        10,
+        15,
+        30,
+        60
+      ],
+      "labels": [
+        "Off",
+        "5 s",
+        "10 s",
+        "15 s",
+        "30 s",
+        "60 s"
+      ],
+      "objective": "global"
+    },
+    {
+      "key": "boost",
+      "label": "Runner jump + speed (15 s)",
+      "values": [
+        0,
+        1
+      ],
+      "labels": [
+        "Off",
+        "On"
+      ],
+      "objective": "global"
+    },
+    {
+      "key": "rods",
+      "label": "Blaze rods",
+      "values": [
+        0,
+        1,
+        2
+      ],
+      "labels": [
+        "Normal",
+        "Boosted",
+        "Guaranteed"
+      ],
+      "objective": "global"
+    },
+    {
+      "key": "pearls",
+      "label": "Ender pearls",
+      "values": [
+        0,
+        1,
+        2
+      ],
+      "labels": [
+        "Normal",
+        "Boosted",
+        "Guaranteed"
+      ],
+      "objective": "global"
+    }
+  ],
+  "presets": {
+    "Classic": [
+      0,
+      30,
+      10,
+      0,
+      0,
+      0
+    ],
+    "Fast hunt": [
+      0,
+      15,
+      15,
+      1,
+      2,
+      2
+    ],
+    "Team race": [
+      1,
+      0,
+      10,
+      0,
+      1,
+      1
+    ],
+    "Infection": [
+      2,
+      30,
+      15,
+      1,
+      1,
+      1
+    ]
+  },
+  "worlds": [
+    {
+      "id": "generated",
+      "title": "Generated terrain",
+      "points": []
+    }
+  ]
+}

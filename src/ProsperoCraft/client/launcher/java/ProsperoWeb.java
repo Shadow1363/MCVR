@@ -289,7 +289,7 @@ final class ProsperoWeb implements AutoCloseable {
     if(method.equals("GET")&&op.equals("games")){
      json(out,ProsperoPacks.GAMES.stream().filter(g->g.version().equals(instance.version)).map(g->{
       var item=new Gson().toJsonTree(g).getAsJsonObject();
-      item.addProperty("temporary",instance.couch&&!library.keepMatches());return item;
+      item.add("worlds",new Gson().toJsonTree(ProsperoPacks.maps(g.id())));item.addProperty("temporary",instance.couch&&!library.keepMatches());return item;
      }).toList());return;
     }
     if(method.equals("POST")&&op.startsWith("search.")){
@@ -301,9 +301,11 @@ final class ProsperoWeb implements AutoCloseable {
     }
     if(method.equals("POST")&&op.startsWith("create.")){
      String id=smallBody(in,length);
-     var map=id.isEmpty()?null:entries.stream().filter(e->worldId(e.path()).equals(id)).findFirst()
+     boolean included=id.startsWith("map:");
+     var map=id.isEmpty()||included?null:entries.stream().filter(e->worldId(e.path()).equals(id)).findFirst()
        .orElseThrow(()->new Refused(404,"Choose an available map."));
-     String name=packs.create(op.substring(7),map,!instance.couch||library.keepMatches());
+     boolean keep=!instance.couch||library.keepMatches();
+     String name=included?packs.createMap(op.substring(7),id.substring(4),keep):packs.create(op.substring(7),map,keep);
      changed=true;json(out,Map.of("name",name));return;
     }
 
