@@ -97,6 +97,34 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             life.close();
             if (!events.equals(java.util.List.of(1234,-1234,5678,-5678,5678,-5678))) throw new AssertionError(events);
             System.out.println("PASS LAN lifecycle and mixin");
+            var host = Class.forName("net.minecraft.client.server.IntegratedServer", false, loader);
+            var options = Class.forName("net.minecraft.client.gui.screens.WorldOptionsScreen", false, loader);
+            var lanListener = Class.forName("net.minecraft.server.network.ServerConnectionListener", false, loader);
+            if (java.util.Arrays.stream(host.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$bindLan"))
+                || java.util.Arrays.stream(options.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$publishedPort"))
+                || java.util.Arrays.stream(lanListener.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$listeners")))
+                throw new AssertionError("Missing LAN port hooks");
+            if (dev.mcvr.lan.LanBinding.start(25565, n -> n) != 25565) throw new AssertionError();
+            try (var socket = java.nio.channels.ServerSocketChannel.open()) {
+                int actual = dev.mcvr.lan.LanBinding.start(54321, n -> {
+                    if (n == 54321) throw new java.net.BindException("Permission denied");
+                    if (n != 0) throw new AssertionError();
+                    socket.bind(new java.net.InetSocketAddress("127.0.0.1", n));
+                    return socket.socket().getLocalPort();
+                });
+                if (actual <= 0 || actual != socket.socket().getLocalPort()) throw new AssertionError();
+                try (var local = new java.net.Socket("127.0.0.1", actual); var accepted = socket.accept()) {
+                    if (!accepted.isConnected()) throw new AssertionError();
+                }
+            }
+            int[] retries = {0};
+            try {
+                dev.mcvr.lan.LanBinding.start(54321, n -> { retries[0]++; throw new java.net.BindException(); });
+                throw new AssertionError();
+            } catch (java.net.BindException expected) {
+                if (retries[0] != 2) throw new AssertionError();
+            }
+            System.out.println("PASS LAN port fallback and loopback");
             matchChecks(loader);
             floodedArena(loader);
             if (Boolean.getBoolean("mcvr.floodTest")) FloodSmoke.run();

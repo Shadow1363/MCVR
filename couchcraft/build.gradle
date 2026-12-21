@@ -131,7 +131,7 @@ if (project.hasProperty('couchTestMods')) {
     }
 }
 
-// The launcher loads this separate mod only for instances opted into LAN sharing.
+// MCVR instances use the LAN binding fix. Only opted-in instances start the public agent.
 sourceSets.main.java.srcDir 'src/playit/java'
 tasks.named('jar') {
     exclude 'gg/playit/**', 'dev/mcvr/lan/**'

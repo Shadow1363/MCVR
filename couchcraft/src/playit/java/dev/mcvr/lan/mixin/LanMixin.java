@@ -13,10 +13,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public abstract class LanMixin {
+    @Unique private final boolean mcvr$publicLan = System.getProperty("mcvr.playit.path") != null;
     @Unique private final LanLifetime mcvr$sharing = new LanLifetime();
 
     @Inject(method = "runTick", at = @At("HEAD"))
     private void mcvr$watchLan(boolean render, CallbackInfo ci) {
+        if (!mcvr$publicLan) return;
         var mc = (Minecraft)(Object)this;
         var server = mc.getSingleplayerServer();
         int port = server != null && server.isRunning() && server.getMultiplayerScope() == MultiplayerScope.LAN
@@ -26,6 +28,7 @@ public abstract class LanMixin {
 
     @Inject(method = {"close", "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V"}, at = @At("TAIL"))
     private void mcvr$stopLan(CallbackInfo ci) {
+        if (!mcvr$publicLan) return;
         var mc = (Minecraft)(Object)this;
         if (mc.getSingleplayerServer() == null || !mc.isRunning()) mcvr$sharing.close();
     }

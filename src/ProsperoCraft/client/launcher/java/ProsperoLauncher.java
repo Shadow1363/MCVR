@@ -540,9 +540,12 @@ public final class ProsperoLauncher {
   return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).createGameFolder(id,saveMinigames());
  }
  static void prepareCouch()throws java.io.IOException{
-  if(current.detail.mcvr()&&current.detail.playit&&Files.isRegularFile(current.shareKey(),LinkOption.NOFOLLOW_LINKS)){
+  System.clearProperty("mcvr.playit.path");
+  if(current.detail.mcvr()){
+   // The integrated server port fallback also applies to local-only LAN games.
    ProsperoVR.addMod(Path.of("/app0/assets/java25/ports/mcvr-playit.jar"));
-   System.setProperty("mcvr.playit.path",current.shareKey().toString());
+   if(current.detail.playit&&Files.isRegularFile(current.shareKey(),LinkOption.NOFOLLOW_LINKS))
+    System.setProperty("mcvr.playit.path",current.shareKey().toString());
   }
   if(!current.detail.couch)return;
   System.setProperty("mcvr.minigames","true");
