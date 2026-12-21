@@ -1152,6 +1152,9 @@ inline bool update() noexcept {
    else if(serial!=toast_serial){
     toast_serial=serial;const bool error=std::strcmp(fields[78].data(),"error")==0;
     const char* text=number(11)==16&&fields[87][0]?fields[87].data():fields[2].data();
+#ifdef MCVR_HOME_NOTICE
+    if(error&&std::strncmp(text,"Home launch stopped.",20)==0)MCVR_HOME_NOTICE(text);
+#endif
     if((error||std::strcmp(fields[78].data(),"success")==0)&&text[0]){std::snprintf(toast_text,sizeof(toast_text),"%s",text);toast_error=error;toast_start=current_time;toast_until=current_time+(error?7000:3500);}
    }
   }

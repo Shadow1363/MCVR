@@ -134,6 +134,13 @@ final class ProsperoWeb implements AutoCloseable {
    String[] route=path.split("/");require(route.length==5&&route[1].equals("content"),404,"Page unavailable");
    var instance=library.instances().stream().filter(i->i.id.equals(route[2])).findFirst().orElseThrow(()->new Refused(404,"Instance unavailable"));
    String kind=route[3];
+   if(kind.equals("home")&&method.equals("GET")&&route[4].equals("tile")){
+    ProsperoTile.Plan plan;
+    try{plan=ProsperoTile.load(library.root,instance.id);}catch(Exception missing){throw new Refused(409,"On the PS5, select the instance and press Triangle to save a shortcut first.");}
+    var files=ProsperoTile.files(ProsperoTile.APP,instance,plan);
+    String suffix="";
+    respondBytes(out,200,"application/zip",ProsperoTile.archive(plan.title(),files),"Content-Disposition: attachment; filename=\""+plan.title()+suffix+".zip\"\r\n");return;
+   }
    if(kind.equals("worlds")){worlds(socket,in,out,instance,method,route[4],length,headers);return;}
    require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
    boolean mutate=!method.equals("GET");boolean entered=false,changed=false;

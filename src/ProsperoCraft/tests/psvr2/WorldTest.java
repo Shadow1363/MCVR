@@ -106,7 +106,9 @@ public class WorldTest {
    assert app.tick(0x8000)[82].startsWith("Auto")&&couch.hybrid&&couch.removed==0;
    assert new ProsperoLibrary(root).instances().getFirst().hybrid;
    library.modules(couch,1,0);
-   assert app.tick(0x1000)[11].equals("4");
+   var menu=app.tick(0x1000);
+   assert menu[11].equals("10")&&menu[82].contains("PS5 Home");
+   assert app.tick(0x2000)[11].equals("4");
    var plain=library.add("Plain","26.3",1,"fabric",false);
    var vanilla=library.add("Vanilla","26.3",1,"vanilla",false);
    Path fixture=Files.writeString(root.resolve(".playit-"+couch.id),"test-only");
