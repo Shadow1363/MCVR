@@ -16,6 +16,26 @@ final class ProsperoTile {
   if(id==null||!id.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))throw new IOException("Invalid instance ID");
   return root.resolve(".home-"+id+".json");
  }
+ // Only offer a local handoff for an already saved instance. Shared storage
+ // cannot trigger account verification until the user explicitly confirms it.
+ static String consumeRequest(Path home,ProsperoLibrary lib,long now){
+  String newest=null;long stamp=0;
+  for(var instance:lib.instances()){
+   try{
+    if(!Files.isRegularFile(file(lib.root,instance.id),LinkOption.NOFOLLOW_LINKS))continue;
+    var f=home.resolve(".mcvr-next-"+instance.id);
+    var attr=Files.readAttributes(f,java.nio.file.attribute.BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+    if(!attr.isRegularFile()||attr.size()!=4)continue;
+    try(var in=Files.newInputStream(f,LinkOption.NOFOLLOW_LINKS)){
+     if(!Arrays.equals(in.readNBytes(5),new byte[]{77,67,86,82}))continue;
+    }
+    if(!Files.deleteIfExists(f))continue;
+    long when=attr.lastModifiedTime().toMillis();
+    if(when>stamp&&when<=now+2000&&when>=now-120000){newest=instance.id;stamp=when;}
+   }catch(IOException|UnsupportedOperationException ignored){}
+  }
+  return newest;
+ }
  static Plan load(Path root,String id)throws IOException{
   Path f=file(root,id);
   if(!Files.isRegularFile(f,LinkOption.NOFOLLOW_LINKS)||Files.size(f)>4096)throw new IOException("Save the shortcut in MCVR first");

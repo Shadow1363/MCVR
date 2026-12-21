@@ -41,7 +41,26 @@ public class HomeTileTest {
    assert !next.title().equals(retry.title())&&next.guests().equals(plan.guests());
    System.out.println("PASS legacy tile recreation and repeated new IDs with saved guest seats");
    try{ProsperoTile.load(root,"../not-an-instance");throw new AssertionError();}catch(IOException expected){}
+   var requests=Files.createDirectory(root.resolve("requests"));
+   var marker=requests.resolve(".mcvr-next-"+i.id);
+   Files.writeString(marker,"MCVR");
+   Files.setLastModifiedTime(marker,java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis()-125000));
+   assert ProsperoTile.consumeRequest(requests,lib,System.currentTimeMillis())==null&&!Files.exists(marker);
+   Files.writeString(marker,"MCVR");
+   assert i.id.equals(ProsperoTile.consumeRequest(requests,lib,System.currentTimeMillis()));
+   assert ProsperoTile.consumeRequest(requests,lib,System.currentTimeMillis())==null;
+   var unrelated=Files.writeString(root.resolve("keep"),"MCVR");
+   Files.createSymbolicLink(marker,unrelated);
+   assert ProsperoTile.consumeRequest(requests,lib,System.currentTimeMillis())==null&&Files.isSymbolicLink(marker);
    choose(app,2);
+   GuestAccountTest.set(app,"tileConfirm",true);
+   GuestAccountTest.set(app,"cached",null);
+   assert app.tick(0)[107].contains("Open Family")&&fake.refreshes==0;
+   app.tick(0x2000);assert fake.refreshes==0;
+   choose(app,2);
+   GuestAccountTest.set(app,"tileConfirm",true);
+   app.tick(0x4000);
+   System.out.println("PASS single-use home handoff, expiry, symlink rejection, confirm and cancel");
    app.tick(0);
    var end=GuestAccountTest.waitFor(app,false);
    assert fake.devices==0&&fake.refreshes==1:fake.refreshes;

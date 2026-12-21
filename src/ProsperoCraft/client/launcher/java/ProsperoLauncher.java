@@ -74,13 +74,13 @@ public final class ProsperoLauncher {
  private ProsperoTile.Plan tilePlan;
  private volatile String tileStage="";
  private String tileError="",tileNotice="";
- private boolean tilePending;
+ private boolean tilePending,tileConfirm;
  private String tileHost(){
   return localProfileSelected()?"local/"+library.settings().localPlayer:
    session!=null&&session.valid(System.currentTimeMillis())?"java/"+session.id:"";
  }
  private void tileFailed(String stage){
-  tilePending=false;tilePlan=null;launch=launchPrepared=awaitingTutorial=false;
+  tilePending=false;tileConfirm=false;tilePlan=null;launch=launchPrepared=awaitingTutorial=false;
   disarmGuest();tileError=stage;
   message="Home launch stopped. Check "+stage+" in MCVR.";feedback("error");
   System.err.println("MCVR_HOME result=FAILED stage="+stage);
@@ -393,7 +393,17 @@ public final class ProsperoLauncher {
   if(reportRoot!=null)current.lastFailure=ProsperoFailure.read(Path.of(reportRoot));
   String serving=System.getenv("PROSPERO_SERVER_VERSION");
   String shortcut=System.getenv("MCVR_HOME_INSTANCE");
-  if(serving==null&&shortcut!=null)synchronized(current){current.startTile(shortcut);}
+  if(serving==null&&!Boolean.getBoolean("ps5.launcher.resume")){
+   String request=ProsperoTile.consumeRequest(ProsperoTile.HOME,current.library,System.currentTimeMillis());
+   synchronized(current){
+    if(shortcut!=null)current.startTile(shortcut);
+    else if(request!=null){
+     current.startTile(request);
+     current.tileConfirm=current.tilePlan!=null;
+     System.err.println("MCVR_HOME result=CONFIRM_REQUEST");
+    }
+   }
+  }
   if(serverBeta()&&serving!=null){
    var release=ProsperoDedicatedServer.release(serving);
    String id=System.getenv("PROSPERO_SERVER_INSTANCE");
@@ -2014,7 +2024,9 @@ public final class ProsperoLauncher {
  private String[] tickModel(int buttons){
   if(tilePlan!=null){
    if((buttons>>>28)==0&&(buttons&0x2000)!=0){cancel();tileFailed("cancelled");}
-   else if(tilePending&&!busy)verifyTile();
+   else if(tileConfirm){
+    if((buttons>>>28)==0&&(buttons&0x4000)!=0){tileConfirm=false;cached=null;}
+   }else if(tilePending&&!busy)verifyTile();
    return state();
   }
   if(busy&&"PLAYIT".equals(task)){
@@ -2305,7 +2317,8 @@ public final class ProsperoLauncher {
   }
   if(page==4&&detail!=null){
    f[7]="X  Select     TRIANGLE  PS5 Home     CIRCLE  Back";
-   if(tilePlan!=null){f[107]="Starting "+detail.name;f[108]="Checking "+tileStage+". Circle cancels.";}
+   if(tileConfirm){f[107]="Open "+detail.name+"?";f[108]="X  Verify saved accounts and play       Circle  Cancel";f[7]="X  Continue      CIRCLE  Cancel";}
+   else if(tilePlan!=null){f[107]="Starting "+detail.name;f[108]="Checking "+tileStage+". Circle cancels.";}
    else if(!tileError.isEmpty()){f[107]="PS5 debug / "+tileError;f[108]="Launch stopped. Check Accounts and Guest Accounts, then save the shortcut again.";}
    else if(!tileNotice.isEmpty()){f[107]="PS5 Home";f[108]=tileNotice;}
   }
