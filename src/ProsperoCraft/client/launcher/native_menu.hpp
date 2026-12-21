@@ -457,7 +457,7 @@ inline void compose_content(Canvas& c) noexcept {
   if(!number(93))title(c,76,338,wait?"Loading...":games?"No minigames for this version.":browse?"No matching packs. Try a different search.":packs?"No packs installed in this save.":"Select Minigames to create your first world.",28,1010);
   for(int i=0;i<number(93);i++){
    int y=300+84*i;
-   if(row==i)selection(c,76,y,1020,76);
+   if(row==i&&!(panel&&fields[90][0]))selection(c,76,y,1020,76);
    c.rounded(76,y,1020,76,16,ink(i==number(84)?0x355c48:0x14251e));
    title(c,100,y+6,fields[32+i].data(),29,970);
    title(c,100,y+42,fields[42+i].data(),22,970,0xc7f4cf);
@@ -601,7 +601,8 @@ inline void compose_content(Canvas& c) noexcept {
  }else if(page==4){
   title(c,70,185+slide,fields[16].data(),64,1770);
   c.rounded(70,330+slide,620,560,28,ink(0x10221c));block(c,245,385+slide,270,number(18));
-  title(c,109,721+slide,fields[17].data(),42,540);
+  title(c,109,721+slide,fields[17].data(),36,540);
+  if(fields[82][0])title(c,109,797+slide,fields[82].data(),26,540,0xc7f4cf);
   if(fields[107][0]){
    c.rounded(760,277+slide,1080,152,22,ink(0x142b24));
    title(c,789,297+slide,fields[107].data(),32,1020);

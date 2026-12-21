@@ -32,7 +32,10 @@ public class LauncherTest {
     assert saved.stream().anyMatch(i->i.name.equals("Sky")&&i.psvr2);
     var hybrid=library.add("Hybrid","26.3",32,"fabric",false,true,true);
     assert hybrid.hybrid&&hybrid.couch&&!hybrid.psvr2&&!hybrid.defaultContentPending;
-    assert hybrid.loaderLabel().equals("Fabric Hybrid VR + TV");
+    assert hybrid.loaderLabel().equals("Fabric Couch Co-op");
+    library.changeMode(hybrid,false);
+    assert new ProsperoLibrary(root).instances().stream().noneMatch(i->i.hybrid);
+    library.changeMode(hybrid,true);
     assert library.duplicate(hybrid,(text,done,size)->{},()->false).hybrid;
     assert new ProsperoLibrary(root).instances().stream().filter(i->i.hybrid).count()==2;
     Path file=root.resolve("library.json");

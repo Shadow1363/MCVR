@@ -1,8 +1,14 @@
-# Data packs and minigames · Test 72
+# Data packs and minigames · Test 73
 
 This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers only.
 
-### On PS5
+### Play from Minecraft
+
+1. Choose **Fabric Couch Co-op** on Minecraft 26.3. On the instance screen, press **Square** to switch between TV and VR + TV before launching. New instances start in TV mode. Existing Hybrid and Couch instances retain their last mode. Each instance keeps its own worlds, mods and profiles across switches. Separate existing instances stay separate. Use TV mode for online guest accounts.
+2. Select **Minigames** beside **Singleplayer** on the Minecraft title screen. Pick **Lava Rises** or **Infection** and select **Create world and play**. Each match gets a new generated save. To resume a previous match choose Singleplayer.
+3. Join with Options. Once everyone is ready, P1 holds D-pad Right. Press Circle during the countdown to cancel. Test the lobby and start shortcut on TV first. Check the headset and TV views separately in VR + TV.
+
+### Launcher world tools
 
 Open **Worlds** in the instance settings.
 

@@ -17,6 +17,11 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Bootstrap.bootStrap();
             var loader = CreativeSmoke.class.getClassLoader();
             Class.forName("net.minecraft.client.Minecraft",false,loader);
+            var title = Class.forName("net.minecraft.client.gui.screens.TitleScreen", false, loader);
+            if (java.util.Arrays.stream(title.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$minigames")))
+                throw new AssertionError("Missing Minigames button");
+            Class.forName("dev.couchcraft.gui.MinigamesScreen", false, loader);
+            System.out.println("PASS Minigames title mixin");
             var border = Class.forName("net.minecraft.client.renderer.WorldBorderRenderer", false, loader);
             if (java.util.Arrays.stream(border.getDeclaredMethods()).noneMatch(m -> m.getName().contains("shareForcefield")))
                 throw new AssertionError("Missing guest border redirect");

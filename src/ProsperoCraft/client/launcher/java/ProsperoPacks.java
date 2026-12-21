@@ -182,12 +182,16 @@ final class ProsperoPacks {
    out.writeByte(0);out.writeShort(0);
   }
  }
- String create(String id,ProsperoWorlds.Entry map)throws Exception{
+ private record Created(String name,String folder){}
+ String createGameFolder(String id)throws Exception{return createSave(preset(id),null).folder();}
+ String create(String id,ProsperoWorlds.Entry map)throws Exception{return create(preset(id),map);}
+ private Preset preset(String id)throws Exception{
   var preset=GAMES.stream().filter(g->g.id.equals(id)&&g.version.equals(version)).findFirst()
     .orElseThrow(()->new ProsperoWorlds.Problem("Choose a compatible minigame."));
-  return create(preset,map);
+  return preset;
  }
- String create(Preset preset,ProsperoWorlds.Entry map)throws Exception{
+ String create(Preset preset,ProsperoWorlds.Entry map)throws Exception{return createSave(preset,map).name();}
+ private Created createSave(Preset preset,ProsperoWorlds.Entry map)throws Exception{
   require(preset.version.equals(version)&&version.equals("26.3"),"This preset requires Minecraft 26.3.");
   Path saves=game.resolve("saves");
   ProsperoDownloads.noLinks(saves);Files.createDirectories(saves);
@@ -228,8 +232,9 @@ final class ProsperoPacks {
    validate(target);
    new ProsperoWorlds.Metadata(stage).selection(stage,"file/"+preset.id+".zip",true);
    require(!cancel.getAsBoolean(),"Cancelled.");
-   Files.move(stage,saves.resolve("MCVR-"+UUID.randomUUID()),StandardCopyOption.ATOMIC_MOVE);
-   return name;
+   String folder="MCVR-"+UUID.randomUUID();
+   Files.move(stage,saves.resolve(folder),StandardCopyOption.ATOMIC_MOVE);
+   return new Created(name,folder);
   }finally{ProsperoWorlds.cleanup(stage);}
  }
 }

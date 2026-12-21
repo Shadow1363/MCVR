@@ -70,6 +70,32 @@ public class WorldTest {
   assert new ProsperoWorlds.Metadata(dir).name.equals("Arena");
   System.out.println("PASS console presets, search, install, toggle, backups, verified download and checksum rollback");
  }
+ static void modes(Path root)throws Exception{
+  var app=new ProsperoLauncher(null,root,null);
+  var field=ProsperoLauncher.class.getDeclaredField("library");
+  field.setAccessible(true);
+  var library=(ProsperoLibrary)field.get(app);
+  var couch=library.add("Shared","26.3",32,"fabric",false,true);
+  ApprovedMenuTest.set(app,"current",app);
+  try{
+   ApprovedMenuTest.set(app,"detail",couch);
+   ApprovedMenuTest.set(app,"page",4);
+   ApprovedMenuTest.set(app,"top",false);
+   assert app.tick(0)[82].startsWith("TV ");
+   Path saves=library.game(couch).resolve("saves");
+   String lava=ProsperoLauncher.createCouchGame("lava");
+   assert Files.exists(saves.resolve(lava).resolve("datapacks/lava.zip"));
+   assert app.tick(0x8000)[82].startsWith("VR + TV")&&couch.hybrid;
+   assert new ProsperoLibrary(root).instances().getFirst().hybrid;
+   String infection=ProsperoLauncher.createCouchGame("infection");
+   assert Files.exists(saves.resolve(infection).resolve("datapacks/infection.zip"));
+   assert app.tick(0x8000)[82].startsWith("TV ")&&!couch.hybrid;
+   assert Files.exists(saves.resolve(lava).resolve("level.dat"));
+   try{ProsperoLauncher.createCouchGame("other");throw new AssertionError();}catch(ProsperoWorlds.Problem expected){}
+   assert new ProsperoWorlds(library.game(couch)).list().size()==2;
+   System.out.println("PASS shared TV and VR instance, mode persistence and in-game preset bridge");
+  }finally{ApprovedMenuTest.set(app,"current",null);}
+ }
  public static void main(String[] args)throws Exception{
   Path root=Files.createTempDirectory("test60").toRealPath();
   try{
@@ -158,6 +184,7 @@ public class WorldTest {
    assert packs.list(entry).getFirst().enabled()&&packs.list(lava).size()==1;
    assert new ProsperoWorlds.Metadata(world).name.equals("Beta");
    System.out.println("PASS fresh and custom-map presets, isolated packs, backup and selection");
+   modes(Files.createDirectory(root.resolve("modes")));
    console(Files.createDirectory(root.resolve("console")),lava.path().resolve("datapacks/lava.zip"));
    System.out.println("World Manager checks passed");
   }finally{try(var files=Files.walk(root)){for(var p:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}}
