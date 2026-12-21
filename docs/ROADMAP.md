@@ -1,18 +1,11 @@
 # MCVR roadmap
 
-**Current release · [v0.8.4](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.4)** adds browser world management and cross-instance ZIP transfers, tested on PS5.
-
-## Next up • Data packs and minigames
-
-[Test 76 guide and console checks](DATA-PACKS.md) · Awaiting PS5 validation.
-
-Browse Modrinth for the instance version, upload a custom ZIP and manage packs independently for each world. Back up saves automatically before changes. Switch a single Couch Co-op instance between TV and VR + TV before launch. Start a fresh minigame directly from Minecraft’s title screen. On PS5, choose Minigames for Lava Rises and Infection or Modrinth to manage packs on a save. Both presets generate terrain or copy an existing world. Future presets can download a verified map ZIP.
+**Current release · [v0.8.5](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.5)** includes [Co-op Minigames](DATA-PACKS.md), per-world data packs and TV or VR + TV in a single Couch instance.
 
 [Launcher plan and acceptance tests](LAUNCHER-PLAN.md) · [Interactive menu preview](launcher-preview.html) (download and open in a browser)
 
 | Proposed version | Player-facing change | First hardware check |
 | --- | --- | --- |
-| v0.8.5 | Per-world data pack downloads and management | Install a pack in one of two worlds, verify the other is unchanged, then roll back. |
 | v0.8.6 | Bring the same navigation to shaders, resource packs and settings | Complete the setup from the sofa with DualSense and Sense, then repeat with a mouse. |
 | v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
 | v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |

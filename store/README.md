@@ -1,13 +1,13 @@
 # ProsperoStore preparation
 
-The [listing](apps/PPSA73642.json) targets v0.8.4. Verify installation on PS5 before catalog submission.
+The [listing](apps/PPSA73642.json) targets v0.8.5. Verify installation on PS5 before catalog submission.
 
 | Field | Candidate |
 | --- | --- |
 | Name | MCVR |
 | Title ID | PPSA73642 |
-| contentVersion | 00.008.068 |
-| Release tag | v0.8.4 |
+| contentVersion | 00.008.076 |
+| Release tag | v0.8.5 |
 | Release asset | PPSA73642.zip |
 | Catalog section | Games / PC ports |
 
@@ -19,7 +19,7 @@ From the project root, after packaging, run the following. The last command expe
 
 ```sh
 python3 store/prepare.py
-(cd PSVR2-test-68 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-76 && shasum -a 256 -c SHA256SUMS)
 (cd build-display/catalog && python3 -m catalog check --apps-dir ../../store/apps)
 ```
 

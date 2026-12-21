@@ -1,6 +1,6 @@
 # Data packs and minigames · Test 76
 
-This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers only.
+MCVR v0.8.5 · Co-op Minigames for Minecraft Java 26.3.
 
 ### Match settings
 
