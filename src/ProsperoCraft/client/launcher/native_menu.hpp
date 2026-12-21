@@ -592,9 +592,14 @@ inline void compose_content(Canvas& c) noexcept {
   const bool guest_link=std::strcmp(fields[71].data(),"GUEST")==0;
   const bool local_profile=std::strcmp(fields[5].data(),"Offline profile")==0;
   const bool local_available=std::strcmp(fields[71].data(),"LOCAL")==0;
-  label(c,70,185+slide,guest_link?"Guest account":"Accounts",64);label(c,75,270+slide,guest_link?"Use a separate Microsoft account that owns Minecraft Java.":"Choose a Microsoft account or a local offline profile.",24,0x91ad9b);
+  label(c,70,185+slide,guest_link?"Guest account":"Accounts",64);label(c,75,270+slide,guest_link?"Use a separate Microsoft account that owns Minecraft Java.":"Manage your player profile and playit.gg hosting.",24,0x91ad9b);
   c.rounded(70,340+slide,1000,548,28,ink(0x10221c));label(c,116,391+slide,guest_link?"COUCH PROFILE":local_profile?"OFFLINE PROFILE":"MICROSOFT ACCOUNT",24,0x8fbb9b);title(c,116,447+slide,local_profile?fields[81].data():fields[5].data(),42,750);if(signed_in&&!local_profile&&!guest_link)player_head(c,929,389+slide,96);
-  if(fields[3][0]){login_qr(c,747,514+slide,7);label(c,116,539+slide,"ENTER THIS CODE",24,0x8eaf9a);label(c,115,584+slide,fields[3].data(),64,0xc9f5cd);wrap(c,117,699+slide,"https://www.microsoft.com/link",600,2);}
+  if(!guest_link&&fields[107][0]){
+   label(c,116,535+slide,"OPEN THIS PRIVATE LINK ON YOUR PHONE",23,0x91ad9b);
+   title(c,116,595+slide,fields[107].data(),40,874,0xc9f5cd);
+   wrap(c,117,689+slide,"Sign in to playit.gg and approve the link. Press Circle to cancel.",850,3);
+  }
+  else if(fields[3][0]){login_qr(c,747,514+slide,7);label(c,116,539+slide,"ENTER THIS CODE",24,0x8eaf9a);label(c,115,584+slide,fields[3].data(),64,0xc9f5cd);wrap(c,117,699+slide,"https://www.microsoft.com/link",600,2);}
   else if(guest_link)wrap(c,117,547+slide,"Verifying the guest account. The host stays signed in.",850,5);
   else wrap(c,117,547+slide,local_profile
       ?"Download and play singleplayer or join servers configured for offline mode. Changing your offline username creates a different player identity."
@@ -605,7 +610,8 @@ inline void compose_content(Canvas& c) noexcept {
    action(c,1140,466+slide,700,fields[72][0]?"USE OFFLINE PROFILE":"CREATE OFFLINE PROFILE",row==1,false);
    action(c,1140,566+slide,700,"EDIT OFFLINE USERNAME",row==2,false);
   }
-  wrap(c,1167,690+slide,fields[2].data(),620,4);
+  if(!guest_link)action(c,1140,(local_available?666:466)+slide,700,fields[82].data(),row==(local_available?3:1),false);
+  wrap(c,1167,(local_available?762:690)+slide,fields[2].data(),640,4);
  }else if(page==4){
   title(c,70,185+slide,fields[16].data(),64,1770);
   c.rounded(70,330+slide,620,560,28,ink(0x10221c));block(c,245,385+slide,270,number(18));

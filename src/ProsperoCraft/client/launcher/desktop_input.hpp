@@ -126,7 +126,7 @@ inline DesktopHit desktop_hit(int page,int x,int y,int first,int count,int slide
   if(local>=0&&local/settings_pitch<count&&local%settings_pitch<settings_row_height)return {3,local/settings_pitch};
   return {};
  }
- if(page==3){for(int i=0;i<(local_profiles?3:1);i++)if(box(1140,366+i*100,700,76))return {3,i};}
+ if(page==3){for(int i=0;i<(local_profiles?4:2);i++)if(box(1140,366+i*100,700,76))return {3,i};}
  if(page==4){for(int i=0;i<(offline?4:3);i++)if(box(760,505+i*100,1080,76))return {3,i};}
  if(page==5){if(box(760,310,1080,96))return {3,0};if(box(760,420,1080,96))return {3,1};if(vanilla&&box(760,535,1080,76))return {3,3};int rows[]={2,3,4,7};for(int i=0;i<4;i++)if(box(760+i%2*560,535+i/2*95,520,76))return {3,rows[i]};if(box(760,725,520,76))return {3,9};if(box(1320,725,520,76))return {3,8};if(box(760,820,520,76))return {3,5};if(box(1320,820,520,76))return {3,6};}
  if(page==7){if(box(240,773,330,76))return {3,1};if(box(680,773,430,76))return {3,0};}

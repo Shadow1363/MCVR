@@ -12,7 +12,7 @@ public final class ProsperoLibrary {
  static final int[][] RESOLUTIONS={{1280,720},{1600,900},{1920,1080},{2560,1440},{3840,2160}};
  static String resolutionLabel(int i){return RESOLUTIONS[i][0]+" x "+RESOLUTIONS[i][1];}
  static final class Instance {String id=UUID.randomUUID().toString(),name,version,loader="vanilla";int icon;boolean ready,defaultContentPending,psvr2,couch,hybrid;
- boolean unified,playit;
+ boolean unified;
  int removed;
  boolean mcvr(){return unified||couch||psvr2;}
  int mode(){return hybrid?3:couch?1:psvr2?2:0;}
@@ -20,7 +20,7 @@ public final class ProsperoLibrary {
  String loaderLabel(){return mcvr()?"Fabric MCVR":"fabric".equals(loader)?"Fabric":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}
- static final class Settings {boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,serverBeta=false,showIntro=true,showControls=true;}
+ static final class Settings {boolean publicLan,playitMigrated;boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,serverBeta=false,showIntro=true,showControls=true;}
  static record ServerInstance(String id,String name,String version){boolean legacy(){return id.equals(version);}}
  static final class State {int schema=1;ArrayList<Instance> instances=new ArrayList<>();Settings settings=new Settings();ArrayList<Favorite> favorites=new ArrayList<>();ArrayList<ServerInstance> serverInstances=new ArrayList<>();String selectedServer="";}
  final Path root,legacy;private State state;
@@ -56,6 +56,15 @@ public final class ProsperoLibrary {
   }
   // Apply the requested Waves default once, including existing libraries.
   if(state.settings.backgroundDefaultsRevision<1){state.settings.background=5;state.settings.backgroundDefaultsRevision=1;save();}
+  if(!state.settings.playitMigrated){
+   // Never expand an old instance's consent to other worlds during migration.
+   state.settings.publicLan=false;
+   var previous=previousLinks();
+   if(previous.size()==1&&!Files.exists(shareKey(),LinkOption.NOFOLLOW_LINKS))
+    Files.move(previousKey(previous.getFirst()),shareKey());
+   state.settings.playitMigrated=true;
+   save();
+  }
 
  }
  static String clean(String name){String value=name==null?"":name.strip();if(value.isEmpty()||value.length()>40||!value.matches("[A-Za-z0-9 ._()!+-]+"))throw new IllegalArgumentException("Use1-40 letters, numbers, spaces or ._()!+-");return value;}
@@ -304,9 +313,23 @@ public final class ProsperoLibrary {
    i.unified=merged;i.removed=deleted;i.couch=(before&1)!=0;i.hybrid=before==3;i.psvr2=before==2;throw failure;
   }
  }
- synchronized void shareLan(Instance i,boolean enabled)throws Exception{
-  boolean before=i.playit;i.playit=enabled;
-  try{save();}catch(Exception failure){i.playit=before;throw failure;}
+ Path shareKey(){return root.resolve(".playit-account");}
+ private Path previousKey(Instance i){return root.resolve(".playit-"+i.id);}
+ synchronized List<Instance> previousLinks(){
+  return state.instances.stream().filter(i->Files.isRegularFile(previousKey(i),LinkOption.NOFOLLOW_LINKS)).toList();
+ }
+ synchronized void importLink(Instance i)throws Exception{
+  if(!previousLinks().contains(i))throw new IOException("Missing previous link");
+  shareLan(false);
+  Files.move(previousKey(i),shareKey());
+ }
+ boolean linked(){return Files.isRegularFile(shareKey(),LinkOption.NOFOLLOW_LINKS);}
+ static boolean supportsLan(Instance i){return i!=null&&"fabric".equals(i.loader)&&VR_VERSION.equals(i.version);}
+ synchronized boolean shareEnabled(Instance i){return supportsLan(i)&&state.settings.publicLan&&linked();}
+ synchronized void shareLan(boolean enabled)throws Exception{
+  if(enabled&&!linked())throw new IOException("Link playit.gg in Accounts first.");
+  boolean before=state.settings.publicLan;state.settings.publicLan=enabled;
+  try{save();}catch(Exception failure){state.settings.publicLan=before;throw failure;}
  }
  synchronized void changeMode(Instance i,boolean hybrid)throws Exception{
   if(!i.couch||!state.instances.contains(i))throw new IOException("Choose a Couch Co-op instance.");

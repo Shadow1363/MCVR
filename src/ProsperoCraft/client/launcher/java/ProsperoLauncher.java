@@ -541,11 +541,11 @@ public final class ProsperoLauncher {
  }
  static void prepareCouch()throws java.io.IOException{
   System.clearProperty("mcvr.playit.path");
-  if(current.detail.mcvr()){
+  if(ProsperoLibrary.supportsLan(current.detail)){
    // The integrated server port fallback also applies to local-only LAN games.
    ProsperoVR.addMod(Path.of("/app0/assets/java25/ports/mcvr-playit.jar"));
-   if(current.detail.playit&&Files.isRegularFile(current.shareKey(),LinkOption.NOFOLLOW_LINKS))
-    System.setProperty("mcvr.playit.path",current.shareKey().toString());
+   if(current.library.shareEnabled(current.detail))
+    System.setProperty("mcvr.playit.path",current.library.shareKey().toString());
   }
   if(!current.detail.couch)return;
   System.setProperty("mcvr.minigames","true");
@@ -1464,10 +1464,13 @@ public final class ProsperoLauncher {
   browse();
  }
  private String claimUrl="";
- private Path shareKey(){return library.root.resolve(".playit-"+detail.id);}
+ private int sharingRow(){return ProsperoChannel.tempGameTest()?3:1;}
+ private List<ProsperoLibrary.Instance> previousLinks=List.of();
  private List<String> shareOptions(){
-  if(!Files.isRegularFile(shareKey(),LinkOption.NOFOLLOW_LINKS))return List.of("Cancel","Link playit.gg account on your phone");
-  return List.of("Cancel",detail.playit?"Stop sharing LAN online":"Make Open to LAN public for this instance","Unlink this instance");
+  if(library.linked())return List.of("Cancel",library.settings().publicLan?"Stop public sharing for all instances":"Make Open to LAN public for all Fabric 26.3 worlds","Unlink playit.gg");
+  var options=new ArrayList<>(List.of("Cancel","Link playit.gg account on your phone"));
+  for(var old:previousLinks)options.add("Use link from "+old.name);
+  return options;
  }
  private static com.google.gson.JsonElement claimPost(String endpoint,Map<String,String> values)throws Exception{
   var connection=(javax.net.ssl.HttpsURLConnection)java.net.URI.create("https://api.playit.gg/claim/"+endpoint).toURL().openConnection();
@@ -1487,12 +1490,14 @@ public final class ProsperoLauncher {
  }
  private void chooseSharing(int action)throws Exception{
   if(action==0||busy)return;
-  var instance=detail;Path path=shareKey();
-  if(action==2){library.shareLan(instance,false);Files.deleteIfExists(path);message="Unlinked locally. Manage the agent on playit.gg.";return;}
-  if(Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)){
-   library.shareLan(instance,!instance.playit);
-   message=instance.playit?"Open to LAN will share this world publicly via playit.gg.":"LAN stays local.";return;
+  Path path=library.shareKey();
+  if(library.linked()){
+   if(action==2){library.shareLan(false);Files.deleteIfExists(path);message="Unlinked locally. Manage the agent on playit.gg.";return;}
+   library.shareLan(!library.settings().publicLan);
+   message=library.settings().publicLan?"Open to LAN is public for all Fabric 26.3 instances.":"LAN stays local for all instances.";return;
   }
+  if(action>=2){library.importLink(previousLinks.get(action-2));message="Linked. Enable public sharing when ready.";return;}
+  library.shareLan(false);
   claimUrl="";message="Connecting to playit.gg...";
   runTask("PLAYIT",attempt->{
    String alphabet="0123456789abcdefghjkmnpqrstvwxyz";
@@ -1507,13 +1512,13 @@ public final class ProsperoLauncher {
       String key=claimPost("exchange",Map.of("code",code)).getAsJsonObject().get("secret_key").getAsString();
       if(key.isBlank()||key.length()>4096||key.chars().anyMatch(v->v<33||v>126))throw new java.io.IOException();
       synchronized(this){
-       if(cancelled(attempt)||detail!=instance)return;
+       if(cancelled(attempt)||page!=3)return;
        var permissions=java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
        try(var out=Files.newByteChannel(path,Set.of(StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE),permissions)){
         var bytes=java.nio.charset.StandardCharsets.UTF_8.encode(key);
         while(bytes.hasRemaining())out.write(bytes);
        }
-       message="Linked. Press Triangle to enable public LAN sharing.";
+       message="Linked. Select playit.gg again to enable public LAN sharing.";
       }
       return;
      }
@@ -1903,6 +1908,10 @@ public final class ProsperoLauncher {
   cached=null;return state();
  }
  private String[] tickModel(int buttons){
+  if(busy&&"PLAYIT".equals(task)){
+   if((buttons>>>28)==0&&(buttons&0x2000)!=0){cancel();message="Link cancelled.";}
+   return state();
+  }
   if(!guestLogin.isEmpty()){
    if((buttons>>>28)==0&&(buttons&0x2000)!=0){
     cancel();finishGuestLogin();message="Guest sign-in cancelled.";
@@ -1973,9 +1982,6 @@ public final class ProsperoLauncher {
    if((buttons&0x2000)!=0){if(busy){cancel();message="Cancelled. Verified downloads are kept.";}if(page==5&&detail!=null){page=4;top=false;row=1;cached=null;return state();}int keep=(page==4||page==5)&&detail!=null?library.instances().indexOf(detail):0;page=tabPage();top=false;row=0;selected=Math.max(0,keep);cached=null;return state();}
    if(page==0&&(buttons&0x300)!=0){cardPage((buttons&0x200)!=0?1:-1);cached=null;return state();}
    if(top){if((buttons&0xa0)!=0){moveTab((buttons&0x20)!=0?1:-1);return state();}if((buttons&0x4040)!=0){top=false;row=0;}cached=null;return state();}
-   if(page==4&&detail!=null&&detail.mcvr()&&!busy&&(buttons&0x1000)!=0){
-    dropdown(SHARING,0);cached=null;return state();
-   }
    if(page==4&&detail!=null&&detail.mcvr()&&(buttons&0x8000)!=0){
     if(!busy&&!webMutating&&migrationWorker==null){
      int next=detail.mode();
@@ -1998,7 +2004,7 @@ public final class ProsperoLauncher {
     if((buttons&0x10)!=0){if(row==0)top=true;else row=switch(row){case 1->0;case 2,3->1;case 4->canUseMods()?2:3;case 7->3;case 5->9;case 6->8;case 8->7;case 9->4;default->7;};}
     if((buttons&0x40)!=0)row=switch(row){case 0->1;case 1->canUseMods()?2:3;case 2->4;case 3->canUseMods()?7:4;case 4->9;case 7->8;case 8->6;case 9->5;default->row;};
    }else if((buttons&0x10)!=0){if(row==0)top=true;else row--;}
-   if(page!=5&&(buttons&0x40)!=0)row=Math.min(page==1?4:page==2?SETTINGS_ROWS-1:page==3?(ProsperoChannel.tempGameTest()?2:0):page==4?((detail!=null&&detail.couch&&!detail.hybrid)||(ProsperoChannel.offline()&&offlineAccount!=null)?3:2):page==5?6:2,row+1);
+   if(page!=5&&(buttons&0x40)!=0)row=Math.min(page==1?4:page==2?SETTINGS_ROWS-1:page==3?sharingRow():page==4?((detail!=null&&detail.couch&&!detail.hybrid)||(ProsperoChannel.offline()&&offlineAccount!=null)?3:2):page==5?6:2,row+1);
    int direction=(buttons&0x80)!=0?-1:(buttons&0x20)!=0?1:0;
    if(!top&&page==1&&direction!=0&&!busy){if(row==0&&draftLoader<FABRIC_MCVR&&!versions.isEmpty()){versionChoice=Math.floorMod(versionChoice+direction,versions.size());if(!customName)draftName=defaultName(versions.get(versionChoice).id());}if(row==3)draftIcon=Math.floorMod(draftIcon+direction,ProsperoLibrary.ICONS.length);}
    if(!top&&page==5&&row==1&&direction!=0)library.icon(detail,Math.floorMod(detail.icon+direction,ProsperoLibrary.ICONS.length));
@@ -2006,7 +2012,7 @@ public final class ProsperoLauncher {
    if((buttons&0x4000)!=0){
     if(!top&&page==1&&!busy){if(row==0){if(versions.isEmpty())catalog();else{dropdown(0,versionChoice);cached=null;return state();}}if(row==1){dropdown(6,draftLoader);cached=null;return state();}if(row==2)beginName(1);if(row==3){dropdown(1,draftIcon);cached=null;return state();}if(row==4){if(versions.isEmpty())throw new java.io.IOException("Choose a version first");detail=library.add(draftName,versions.get(versionChoice).id(),draftIcon,draftLoader==0?"vanilla":"fabric",false,draftLoader==FABRIC_MCVR,false);selected=library.instances().size()-1;page=4;row=0;install(false);customName=false;draftName=defaultName(versions.get(versionChoice).id());}}
     else if(page==2)settingsInput(0,true);
-    else if(page==3&&!busy){if(row==0)microsoftAccount();else if(ProsperoChannel.tempGameTest()){if(row==1)chooseLocalProfile();else if(row==2)editLocalProfile();}}
+    else if(page==3&&!busy){if(row==sharingRow()){previousLinks=library.previousLinks();dropdown(SHARING,0);}else if(row==0)microsoftAccount();else if(ProsperoChannel.tempGameTest()){if(row==1)chooseLocalProfile();else if(row==2)editLocalProfile();}}
     else if(!top&&page==4){if(row==0){play();cached=null;return state();}else if(row==1){page=5;row=0;}else if(row==2&&!busy){dropdown(9,0);cached=null;return state();}else if(row==3&&!busy){if(detail.couch)guestAccounts();else playOffline();}}
     else if(page==5){if(row==9){worldTask(null,null);cached=null;return state();}if(row==8){openWeb();return state();}if(row==7){duplicateInstance();cached=null;return state();}if(row>=2&&row<=4&&!busy){openContent(ProsperoModrinth.Kind.values()[row-2]);cached=null;return state();}if(row==0)beginName(5);if(row==1){dropdown(2,detail.icon);cached=null;return state();}if(row==5){page=4;row=0;}if(row==6){if(busy){message="Wait for the current task before deleting an instance.";feedback("error");}else{page=9;row=0;}}}
    }
@@ -2185,9 +2191,12 @@ public final class ProsperoLauncher {
   f[71]=ProsperoChannel.tempGameTest()?"LOCAL":ProsperoChannel.offline()&&offlineAccount!=null&&offlineAccount.valid(System.currentTimeMillis())?"OFFLINE":"";f[72]=ProsperoChannel.tempGameTest()?library.settings().localPlayer:offlineAccount==null?"":offlineAccount.name;
   if(page==4&&detail!=null&&detail.mcvr()){
    f[82]=detail.modeLabel()+"    /    SQUARE  Switch mode";
-   f[83]="TRIANGLE  playit.gg    "+(detail.playit?"ON":"OFF");
-   if(busy&&"PLAYIT".equals(task)&&!claimUrl.isEmpty()){f[107]=claimUrl;f[108]="Open this private link on your phone. Circle cancels.";}
+   f[83]=library.shareEnabled(detail)?"Public LAN on  /  Accounts":"LAN local  /  Accounts";
    if(detail.couch&&!detail.hybrid)f[71]="COUCH";
+  }
+  if(page==3&&guestLogin.isEmpty()){
+   f[82]=!library.linked()?"LINK PLAYIT.GG":library.settings().publicLan?"PLAYIT.GG  /  PUBLIC LAN ON":"PLAYIT.GG  /  LAN LOCAL";
+   if(busy&&"PLAYIT".equals(task))f[107]=claimUrl;
   }
   if(!guestLogin.isEmpty()){f[71]="GUEST";f[5]=guestLogin;f[80]="";f[8]="GUEST SIGN-IN";}
   f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";if(page==1&&draftLoader==FABRIC_MCVR)f[70]="26.3 / TV, PS VR2 or VR + TV / Switch with Square before launch";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;return cached=f;
