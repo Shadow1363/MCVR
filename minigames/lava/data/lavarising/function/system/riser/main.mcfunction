@@ -1,3 +1,6 @@
+# Modified for MCVR. Use vanilla pack behavior for other hazards and very fast intervals.
+execute if score hazard global matches 0 if score rise_ticks global matches 16.. run return run function mcvr_lava:main
+
 # LAVARISING riser
 ## main loop
 

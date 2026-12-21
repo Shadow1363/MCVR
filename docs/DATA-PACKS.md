@@ -1,4 +1,4 @@
-# Data packs and minigames · Test 70
+# Data packs and minigames · Test 71
 
 This is a local v0.8.5 candidate. The public v0.8.4 package has world transfers only.
 
@@ -18,6 +18,14 @@ Open **Worlds → Data packs** next to the save. Modrinth results use the instan
 For custom packs, upload a trusted ZIP containing `pack.mcmeta` and `data/` at its root. The ZIP limit is 256 MiB. Minecraft 26.3 requires the declared range to include 121.0. A matching version cannot guarantee compatibility with other installed content.
 
 MCVR backs up the closed world before installing, enabling or disabling. Leave space for a full copy per change. **Disable** keeps the file. Changes apply on next load. Disabling generation packs can prevent worlds from loading. Use **Restore copy** and select the pre-change backup if needed.
+
+### Test 71 · Lava performance
+
+New Lava Rises saves use staggered layers. For an older save, duplicate it first and upload `MCVR-Lava-Smooth-26.3.zip` to the copy using **Worlds → Data packs**. Leave the original `lava.zip` enabled. Apply or remove the add-on between matches. Existing saves never change automatically.
+
+At intervals of 16 ticks or longer, lava fills the center first, then the outer tiles. The 161 × 161 area and height interval stay the same. A layer now takes 16 ticks to complete. Water and plant cleanup checks one tile per tick, so water may persist for up to one sweep. Other hazards and faster intervals keep their old behavior.
+
+During the rising phase, check the local exceptions log for **[Couchcraft] Lava**. It includes frame timing over five seconds and server timing from Minecraft's tick history. Compare similar match heights and player counts. After elimination, test L1/R1 with the spectator menu closed and open.
 
 ### Console checks
 

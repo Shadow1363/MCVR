@@ -2,6 +2,16 @@ package dev.couchcraft.input;
 
 public final class PadSmoke {
     public static void check() throws Exception {
+        var spectator = new net.minecraft.client.gui.components.spectator.SpectatorGui(null);
+        var abilities = new net.minecraft.world.entity.player.Abilities();
+        float speed = abilities.getFlyingSpeed();
+        PadController.spectatorScroll(spectator, abilities, 1);
+        if (spectator.isMenuActive() || abilities.getFlyingSpeed() <= speed) throw new AssertionError();
+        for (int i = 0; i < 64; i++) PadController.spectatorScroll(spectator, abilities, -1);
+        if (abilities.getFlyingSpeed() != 0F) throw new AssertionError();
+        for (int i = 0; i < 64; i++) PadController.spectatorScroll(spectator, abilities, 1);
+        if (abilities.getFlyingSpeed() != 0.2F) throw new AssertionError();
+        System.out.println("PASS spectator bumpers with closed menu and flight speed bounds");
         var field = ConsolePads.class.getDeclaredField("samples");
         var mask = ConsolePads.class.getDeclaredField("mask");
         field.setAccessible(true);

@@ -71,6 +71,55 @@ public final class Couch {
 		return !CONTEXTS.isEmpty();
 	}
 
+	// The launcher's detailed frame sampler expires long before the default lava phase.
+	// Keep one aggregate per five seconds, and never block rendering on the server.
+	private static long sampleStart, lastFrame, longestFrame;
+	private static int frameCount;
+	private static final java.util.concurrent.atomic.AtomicBoolean samplePending = new java.util.concurrent.atomic.AtomicBoolean();
+
+	private static void sampleLocalMatch(Minecraft minecraft) {
+		var server = minecraft.getSingleplayerServer();
+		if (server == null || minecraft.level == null || minecraft.isPaused()) {
+			sampleStart = 0;
+			return;
+		}
+		long now = System.nanoTime();
+		if (sampleStart == 0) {
+			lastFrame = sampleStart = now;
+			longestFrame = frameCount = 0;
+			return;
+		}
+		longestFrame = Math.max(longestFrame, now - lastFrame);
+		lastFrame = now;
+		frameCount++;
+		long elapsed = now - sampleStart;
+		if (elapsed < 5_000_000_000L) return;
+		long fps = frameCount * 1_000_000_000L / elapsed;
+		long worst = longestFrame / 1_000_000;
+		sampleStart = now;
+		longestFrame = frameCount = 0;
+		if (!samplePending.compareAndSet(false, true)) return;
+		server.submit(() -> {
+			if (server.getFunctions().get(net.minecraft.resources.Identifier.parse("lavarising:start")).isEmpty()) return;
+			var board = server.getScoreboard();
+			var internal = board.getObjective("internal");
+			if (internal == null) return;
+			var period = board.getPlayerScoreInfo(net.minecraft.world.scores.ScoreHolder.forNameOnly("period"), internal);
+			if (period == null || period.value() != 2) return;
+			var height = board.getPlayerScoreInfo(net.minecraft.world.scores.ScoreHolder.forNameOnly("riser_height"), internal);
+			var tile = board.getPlayerScoreInfo(net.minecraft.world.scores.ScoreHolder.forNameOnly("#tile"), internal);
+			long max = 0;
+			int late = 0;
+			for (long ns : server.getTickTimesNanos()) {
+				max = Math.max(max, ns);
+				if (ns > 50_000_000L) late++;
+			}
+			LOGGER.info("[Couchcraft] Lava y={} tile={} fps={} maxFrameMs={} avgTickMs={} maxTickMs={} ticksOver50ms={}",
+				height == null ? "?" : height.value(), tile == null ? "original" : tile.value(), fps, worst,
+				server.getAverageTickTimeNanos() / 1_000_000, max / 1_000_000, late);
+		}).whenComplete((result, failure) -> samplePending.set(false));
+	}
+
 	/** Called at the top of every frame, in the resting state. */
 	public static void frameStart(final Minecraft minecraft) {
 		if (!ready()) {
@@ -87,6 +136,7 @@ public final class Couch {
 			LOGGER.info("[Couchcraft] Ready. Press Options on a guest controller in a singleplayer world to join.");
 		}
 
+		sampleLocalMatch(minecraft);
 		if (Hybrid.ENABLED && isSplit() && !Hybrid.active()) {
 			ConsolePads.note("hybrid VR stopped");
 			removeAllGuests(minecraft);

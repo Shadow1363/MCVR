@@ -242,7 +242,7 @@ public final class PadController {
 		if (pad.pressed(Gamepad.LB) || pad.pressed(Gamepad.RB)) {
 			int step = pad.pressed(Gamepad.RB) ? 1 : -1;
 			if (player.isSpectator() && !spectatorItems) {
-				minecraft.gui.hud.getSpectatorGui().onMouseScrolled(-step);
+				spectatorScroll(minecraft.gui.hud.getSpectatorGui(), player.getAbilities(), step);
 			} else {
 				inventory.setSelectedSlot(Math.floorMod(inventory.getSelectedSlot() + step, Inventory.getSelectionSize()));
 			}
@@ -286,6 +286,16 @@ public final class PadController {
 		}
 
 		this.look(player, pad, dt);
+	}
+
+	// Match vanilla mouse scrolling. The spectator menu is absent until opened and after it fades.
+	static void spectatorScroll(net.minecraft.client.gui.components.spectator.SpectatorGui gui,
+			net.minecraft.world.entity.player.Abilities abilities, int step) {
+		if (gui.isMenuActive()) {
+			gui.onMouseScrolled(-step);
+		} else {
+			abilities.setFlyingSpeed(Math.clamp(abilities.getFlyingSpeed() + step * 0.005F, 0.0F, 0.2F));
+		}
 	}
 
 	private static boolean hasHotbarItem(Inventory inventory) {
