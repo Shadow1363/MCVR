@@ -185,10 +185,10 @@ index 0000000..d10150e
 +}
 diff --git a/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java
 new file mode 100644
-index 0000000..87fab20
+index 0000000..dfb9341
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client/gui/settings/GuiPSVRSettings.java
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,43 @@
 +package org.vivecraft.client.gui.settings;
 +
 +import org.vivecraft.client.gui.framework.VROptionLayout;
@@ -206,7 +206,7 @@ index 0000000..87fab20
 +                VrOptions.PSVR_INVENTORY, VrOptions.PSVR_REACH,
 +                VrOptions.HUD_WRIST_OFFSET, VrOptions.TOUCH_HOTBAR,
 +                VrOptions.PSVR_DEADZONE,
-+                VrOptions.PSVR_RUMBLE, VrOptions.PSVR_FPS
++                VrOptions.PSVR_RUMBLE, VrOptions.PSVR_FPS, VrOptions.PSVR_SEATED, VrOptions.PSVR_GRIP_HOTBAR
 +            }, true);
 +            super.addDefaultButtons();
 +            return;
@@ -225,7 +225,9 @@ index 0000000..87fab20
 +                "vivecraft.options.screen.psfeedback.button"),
 +            new VROptionLayout(VrOptions.PSVR_BATCH, VROptionLayout.Position.POS_RIGHT, 4f, true, null),
 +            new VROptionLayout(GuiPSDisplay.class, VROptionLayout.Position.POS_LEFT, 5f, true,
-+                "vivecraft.options.screen.psdisplay.button")
++                "vivecraft.options.screen.psdisplay.button"),
++            new VROptionLayout(VrOptions.PSVR_SEATED, VROptionLayout.Position.POS_RIGHT, 5f, true, null),
++            new VROptionLayout(VrOptions.PSVR_GRIP_HOTBAR, VROptionLayout.Position.POS_CENTER, 6f, true, null)
 +        }, false);
 +        super.addDefaultButtons();
 +    }
@@ -270,6 +272,70 @@ index d215efd..7cb1f18 100644
          float u = tex.x;
          float v = tex.y;
  
+diff --git a/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/JumpTracker.java b/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/JumpTracker.java
+index 7d5c4df..bd2054b 100644
+--- a/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/JumpTracker.java
++++ b/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/JumpTracker.java
+@@ -53,7 +53,7 @@ public class JumpTracker implements Tracker {
+ 
+     @Override
+     public boolean isActive(LocalPlayer player) {
+-        if (this.dh.vrSettings.seated) {
++        if (this.dh.vrSettings.buttonOnlyMovement()) {
+             return false;
+         } else if (!this.dh.vrPlayer.getFreeMove() && !this.dh.vrSettings.simulateFalling) {
+             return false;
+diff --git a/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/SneakTracker.java b/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/SneakTracker.java
+index cc17e88..b57e59b 100644
+--- a/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/SneakTracker.java
++++ b/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/SneakTracker.java
+@@ -20,7 +20,7 @@ public class SneakTracker implements Tracker {
+ 
+     @Override
+     public boolean isActive(LocalPlayer player) {
+-        if (this.dh.vrSettings.seated) {
++        if (this.dh.vrSettings.buttonOnlyMovement()) {
+             return false;
+         } else if (!this.dh.vrPlayer.getFreeMove() && !this.dh.vrSettings.simulateFalling) {
+             return false;
+diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/VRRenderer.java b/common/src/main/java/org/vivecraft/client_vr/provider/VRRenderer.java
+index 2646392..9a6a551 100644
+--- a/common/src/main/java/org/vivecraft/client_vr/provider/VRRenderer.java
++++ b/common/src/main/java/org/vivecraft/client_vr/provider/VRRenderer.java
+@@ -83,6 +83,7 @@ public abstract class VRRenderer {
+     public int mirrorFBWidth;
+     protected boolean reinitFrameBuffers = true;
+     protected boolean resizeFrameBuffers = false;
++    private boolean matchVitrailScope;
+     public float renderScale;
+ 
+     // render resolution set by the VR runtime, includes the supersampling factor
+@@ -498,7 +499,7 @@ public abstract class VRRenderer {
+         int telescopeFBwidth = 720;
+         int telescopeFBheight = 720;
+ 
+-        if (ShadersHelper.needsSameSizeBuffers()) {
++        if (matchVitrailScope || ShadersHelper.needsSameSizeBuffers()) {
+             telescopeFBwidth = eyeFBWidth;
+             telescopeFBheight = eyeFBHeight;
+         }
+@@ -595,6 +596,16 @@ public abstract class VRRenderer {
+         Minecraft minecraft = Minecraft.getInstance();
+         ClientDataHolderVR dataholder = ClientDataHolderVR.getInstance();
+ 
++        // Vitrail owns one set of pack targets sized to the current pass.
++        // Switching between eye size and 720 square every frame reallocates
++        // the whole chain. Match both scopes while a pack is drawing.
++        boolean matchScope = dataholder.vr instanceof org.vivecraft.client_vr.provider.psvr2.PSVR2 &&
++            org.vivecraft.client_vr.provider.psvr2.VitrailGui.active();
++        if (matchScope != this.matchVitrailScope) {
++            this.matchVitrailScope = matchScope;
++            this.resizeFrameBuffers("Vitrail scope size changed");
++        }
++
+         // check if window is still the same
+         if (minecraft.getWindow().handle() != this.lastWindow) {
+             this.lastWindow = minecraft.getWindow().handle();
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/openvr_lwjgl/VRInputAction.java b/common/src/main/java/org/vivecraft/client_vr/provider/openvr_lwjgl/VRInputAction.java
 index 312d975..a6e0323 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/provider/openvr_lwjgl/VRInputAction.java
@@ -548,12 +614,88 @@ index 0000000..fd711b7
 +    private void disable() { disabled = true; armed = false; }
 +    void close() { if (pool != null) pool.close(); }
 +}
+diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/HybridTV.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/HybridTV.java
+new file mode 100644
+index 0000000..dbd308b
+--- /dev/null
++++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/HybridTV.java
+@@ -0,0 +1,70 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package org.vivecraft.client_vr.provider.psvr2;
++
++import com.mojang.renderpearl.api.textures.GpuTextureView;
++import java.util.function.BiFunction;
++import java.util.function.BooleanSupplier;
++import java.util.function.Consumer;
++import net.minecraft.client.DeltaTracker;
++import org.vivecraft.api.client.data.RenderPass;
++import org.vivecraft.client_vr.ClientDataHolderVR;
++import org.vivecraft.client_vr.VRState;
++import org.vivecraft.client_xr.render_pass.RenderPassManager;
++import org.vivecraft.client_xr.render_pass.RenderPassType;
++import org.vivecraft.client_xr.render_pass.WorldRenderPass;
++
++/** Optional render-thread bridge. The guest owns a different GameRenderer and main target. */
++public final class HybridTV {
++    private HybridTV() {}
++    private static Thread client;
++    private static BiFunction<DeltaTracker, Boolean, GpuTextureView> renderer;
++    private static boolean guest, running, initialized, enabled;
++    private static RenderPass previous;
++    private static RenderPassType type;
++    private static WorldRenderPass world;
++
++    public static BooleanSupplier bind(BiFunction<DeltaTracker, Boolean, GpuTextureView> draw,
++                                       Consumer<Consumer<Boolean>> receiver) {
++        if (!Boolean.getBoolean("mcvr.hybrid") || client != null) throw new IllegalStateException();
++        client = Thread.currentThread();
++        renderer = draw;
++        receiver.accept(HybridTV::switchView);
++        return () -> (guest ? running : VRState.VR_RUNNING)
++            && ClientDataHolderVR.getInstance().vr instanceof PSVR2;
++    }
++
++    public static boolean guest() {
++        return client == Thread.currentThread() && guest;
++    }
++
++    private static void switchView(boolean television) {
++        if (Thread.currentThread() != client) throw new IllegalStateException("Hybrid context outside client thread");
++        if (guest == television) return;
++        if (television) {
++            running = VRState.VR_RUNNING;
++            initialized = VRState.VR_INITIALIZED;
++            enabled = VRState.VR_ENABLED;
++            if (initialized) previous = ClientDataHolderVR.getInstance().currentPass;
++            type = RenderPassManager.RENDER_PASS_TYPE;
++            world = RenderPassManager.WRP;
++            // Do not call setVanillaRenderPass here. It binds the host's MainTarget.
++            VRState.VR_RUNNING = VRState.VR_INITIALIZED = VRState.VR_ENABLED = false;
++            RenderPassManager.WRP = null;
++            RenderPassManager.RENDER_PASS_TYPE = RenderPassType.VANILLA;
++            if (initialized) ClientDataHolderVR.getInstance().currentPass = RenderPass.VANILLA;
++        } else {
++            if (initialized) ClientDataHolderVR.getInstance().currentPass = previous;
++            RenderPassManager.RENDER_PASS_TYPE = type;
++            RenderPassManager.WRP = world;
++            world = null;
++            VRState.VR_ENABLED = enabled;
++            VRState.VR_INITIALIZED = initialized;
++            VRState.VR_RUNNING = running;
++        }
++        guest = television;
++    }
++
++    public static GpuTextureView render(DeltaTracker delta, boolean renderLevel) {
++        return renderer == null ? null : renderer.apply(delta, renderLevel);
++    }
++}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 new file mode 100644
-index 0000000..d0c77fd
+index 0000000..90f198d
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
-@@ -0,0 +1,555 @@
+@@ -0,0 +1,579 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +import java.lang.Math;
 +
@@ -596,6 +738,24 @@ index 0000000..d0c77fd
 +    private StereoBuffers output;
 +    private boolean opened, lossless, activeFour;
 +    private boolean pendingCapture;
++    private static MethodHandle questProbe;
++    public static boolean questReady() {
++        if (!quest()) return false;
++        try {
++            if (questProbe == null) {
++                Class<?> startup = Class.forName("ClientStartup25", false, ClassLoader.getSystemClassLoader());
++                questProbe = MethodHandles.publicLookup().findStatic(startup, "psvr2",
++                    MethodType.methodType(int.class, int.class, float[].class, ByteBuffer.class,
++                        ByteBuffer.class, ByteBuffer.class));
++            }
++            return (int) questProbe.invokeExact(47, (float[]) null, (ByteBuffer) null,
++                (ByteBuffer) null, (ByteBuffer) null) == 1;
++        } catch (Throwable error) {
++            if (error instanceof Error fatal) throw fatal;
++            throw new IllegalStateException("Quest connection check failed", error);
++        }
++    }
++
 +    public static boolean quest() { return Boolean.getBoolean("mcvr.quest"); }
 +    private int streamRate;
 +    private QuestControls touch = new QuestControls();
@@ -758,7 +918,10 @@ index 0000000..d0c77fd
 +        }
 +        if (status != 0) {
 +            if (quest()) {
-+                initStatus = "Quest unavailable (" + status + "). Open Ghost VR Wireless and reconnect.";
++                output.close();
++                output = null;
++                initStatus = status == -5 ? "Quest video could not start. Close other apps and retry VR."
++                    : "Quest unavailable (" + status + "). Connect in Ghost VR Wireless and retry VR.";
 +                return false;
 +            }
 +            initStatus = "PS VR2 initialization failed (" + status + ")";
@@ -1005,13 +1168,16 @@ index 0000000..d0c77fd
 +        }
 +    }
 +
-+    private void grip(SenseHand hand, boolean world, boolean arrow) {
++    private boolean grip(SenseHand hand, boolean world, boolean arrow) {
 +        hand.routeArrow(arrow);
 +        boolean climb = getInputAction(MOD.keyClimbeyGrab).isEnabledRaw(logical(hand));
-+        button(MOD.keyClimbeyGrab, hand, world && climb, hand.down(GRIP));
-+        button(MOD.keyVRInteract, hand, world && !climb, hand.down(arrow ? GRIP | TRIGGER : GRIP));
++        boolean cycle = hand.routeGrip(world, dh.vrSettings.psGripHotbar, climb || arrow ||
++            getInputAction(MOD.keyVRInteract).isEnabledRaw(logical(hand)));
++        button(MOD.keyClimbeyGrab, hand, world && climb && !cycle, hand.down(GRIP));
++        button(MOD.keyVRInteract, hand, world && !climb && !cycle, hand.down(arrow ? GRIP | TRIGGER : GRIP));
 +        button(GuiHandler.KEY_KEYBOARD_CLICK, hand, context == 2, hand.down(TRIGGER));
 +        button(GuiHandler.KEY_KEYBOARD_SHIFT, hand, context == 2, hand.down(GRIP));
++        return cycle;
 +    }
 +
 +    @Override public void processInputs() {
@@ -1026,12 +1192,12 @@ index 0000000..d0c77fd
 +
 +            boolean bow = world && effects.bowInput();
 +            boolean arrowOff = bow && effects.arrowOffhand();
-+            grip(main, world, bow && !arrowOff);
-+            grip(off, world, arrowOff);
++            boolean next = grip(right, world, bow && (right == off ? arrowOff : !arrowOff));
++            boolean previous = grip(left, world, bow && (left == off ? arrowOff : !arrowOff));
 +            bind(MOD.keyFreeMoveStrafe, move, world, move.x, move.y);
 +            bind(MOD.keyRotateAxis, turn, world, turn.x, 0);
-+            button(MOD.keyHotbarNext, turn, world, turn.y > .7f);
-+            button(MOD.keyHotbarPrev, turn, world, turn.y < -.7f);
++            button(MOD.keyHotbarNext, next ? right : turn, world, next || turn.y > .7f);
++            button(MOD.keyHotbarPrev, previous ? left : turn, world, previous || turn.y < -.7f);
 +            button(mc.options.keyAttack, main, world && (!bow || arrowOff), main.down(TRIGGER));
 +            button(mc.options.keyUse, off, world && !arrowOff, off.down(TRIGGER));
 +            button(mc.options.keyJump, right, world, right.down(CROSS));
@@ -1503,10 +1669,10 @@ index 0000000..c544ace
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/SenseHand.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/SenseHand.java
 new file mode 100644
-index 0000000..fdafa0a
+index 0000000..e1403a5
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/SenseHand.java
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,66 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +
 +/** Physical Sense state. The JNI array has the head followed by left and right hands. */
@@ -1531,6 +1697,7 @@ index 0000000..fdafa0a
 +        if (!tracked || !valid || context != mode || suppress) {
 +            // Never turn a held trigger into a new click when a menu opens or tracking resumes.
 +            blocked = raw;
++            gripHeld = slotGrip = false;
 +            centered = false;
 +        }
 +        tracked = valid;
@@ -1544,6 +1711,17 @@ index 0000000..fdafa0a
 +        float scale = centered && radius > deadzone ? Math.min(1f, (radius - deadzone) / (1f - deadzone)) / radius : 0;
 +        x = sx * scale;
 +        y = sy * scale;
++    }
++
++    private boolean gripHeld, slotGrip;
++
++    // Choose once per squeeze. Moving over the wrist or a ladder while
++    // cycling slots must not turn the same squeeze into an interaction.
++    boolean routeGrip(boolean world, boolean enabled, boolean reserved) {
++        boolean held = world && down(GRIP);
++        if (!held || !gripHeld) slotGrip = held && enabled && !reserved;
++        gripHeld = held;
++        return slotGrip;
 +    }
 +
 +    private boolean arrowTrigger;
@@ -1876,10 +2054,10 @@ index 6b01e7d..cd2651c 100644
          if (mc.level == null) {
              this.uiRenderMode = UiMode.MENU;
 diff --git a/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java b/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
-index 5c872e4..09793a7 100644
+index 5c872e4..c674a33 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
 +++ b/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
-@@ -130,6 +130,62 @@ public class VRSettings {
+@@ -130,6 +130,71 @@ public class VRSettings {
          SEPARATE
      }
  
@@ -1909,6 +2087,15 @@ index 5c872e4..09793a7 100644
 +    public boolean psSlowTV = true;
 +    @SettingField(VrOptions.PSVR_GPU)
 +    public boolean psGpuTiming = false;
++    @SettingField(VrOptions.PSVR_GRIP_HOTBAR)
++    public boolean psGripHotbar = true;
++    @SettingField(VrOptions.PSVR_SEATED)
++    public boolean psSeated = false;
++
++    public boolean buttonOnlyMovement() {
++        return seated || (psSeated && standingOnly());
++    }
++
 +    @SettingField(VrOptions.PSVR_INVENTORY)
 +    public boolean psSwapInventory = false;
 +    @SettingField(VrOptions.PSVR_REACH)
@@ -1942,7 +2129,7 @@ index 5c872e4..09793a7 100644
      public enum HUDLock implements OptionEnum<HUDLock> {
          WRIST,
          HAND,
-@@ -179,7 +235,8 @@ public class VRSettings {
+@@ -179,7 +244,8 @@ public class VRSettings {
  
      public enum VRProvider implements OptionEnum<VRProvider> {
          OPENVR,
@@ -1952,7 +2139,7 @@ index 5c872e4..09793a7 100644
      }
  
      public enum ChatServerMessage implements OptionEnum<ChatServerMessage>, BooleanSupplier {
-@@ -242,7 +299,8 @@ public class VRSettings {
+@@ -242,7 +308,8 @@ public class VRSettings {
      public int version = UNKNOWN_VERSION;
  
      @SettingField(VrOptions.VR_PLUGIN)
@@ -1962,7 +2149,7 @@ index 5c872e4..09793a7 100644
      public boolean storeDebugAim = false;
      @SettingField
      public int smoothRunTickCount = 20;
-@@ -1214,9 +1272,11 @@ public class VRSettings {
+@@ -1214,9 +1281,11 @@ public class VRSettings {
          return data;
      }
  
@@ -1977,7 +2164,7 @@ index 5c872e4..09793a7 100644
      public void loadOptions() {
          Map<String, String> settings = loadSettingsFile();
  
-@@ -1268,12 +1328,15 @@ public class VRSettings {
+@@ -1268,12 +1337,15 @@ public class VRSettings {
          }
  
          this.preservedSettingMap = settings;
@@ -1993,7 +2180,7 @@ index 5c872e4..09793a7 100644
          Map<String, String> data = new HashMap<>();
          saveOptions(data);
  
-@@ -1380,6 +1443,14 @@ public class VRSettings {
+@@ -1380,6 +1452,14 @@ public class VRSettings {
                  obj = this.overrides.getSetting(vrOption).getValue();
              }
  
@@ -2008,7 +2195,7 @@ index 5c872e4..09793a7 100644
              String str = vrOption.getDisplayString(label, obj);
              if (str != null) {
                  return str;
-@@ -1448,6 +1519,10 @@ public class VRSettings {
+@@ -1448,6 +1528,10 @@ public class VRSettings {
       * @param newValue value to set
       */
      public void setOptionValue(VrOptions vrOption, @Nullable Object newValue) {
@@ -2019,7 +2206,7 @@ index 5c872e4..09793a7 100644
          try {
              var mapping = this.fieldEnumMap.get(vrOption);
              if (mapping != null) {
-@@ -1578,6 +1653,59 @@ public class VRSettings {
+@@ -1578,6 +1662,61 @@ public class VRSettings {
                  return prefix + String.format("%.2f", (float) value) + "m";
              }
          },
@@ -2071,6 +2258,8 @@ index 5c872e4..09793a7 100644
 +        },
 +        PSVR_SLOW_TV(OptionType.BOOLEAN),
 +        PSVR_GPU(OptionType.BOOLEAN),
++        PSVR_GRIP_HOTBAR(OptionType.BOOLEAN),
++        PSVR_SEATED(OptionType.BOOLEAN),
 +        PSVR_INVENTORY(OptionType.BOOLEAN),
 +        PSVR_REACH(4f, 12f, 1f, 0),
 +        PSVR_PITCH(0f, 60f, 1f, 0),
@@ -2094,19 +2283,65 @@ index 6cedc35..42416f1 100644
                  ClientDataHolderVR.getInstance().vrSettings.rememberVr)
              {
                  VRState.VR_ENABLED = true;
+diff --git a/common/src/main/java/org/vivecraft/mixin/client/gui/screens/TitleScreenMixin.java b/common/src/main/java/org/vivecraft/mixin/client/gui/screens/TitleScreenMixin.java
+index 05f6906..591af0b 100644
+--- a/common/src/main/java/org/vivecraft/mixin/client/gui/screens/TitleScreenMixin.java
++++ b/common/src/main/java/org/vivecraft/mixin/client/gui/screens/TitleScreenMixin.java
+@@ -25,6 +25,26 @@ public abstract class TitleScreenMixin extends Screen {
+ 
+     @Unique
+     private Button vivecraft$vrModeButton;
++    @Unique private static boolean mcvr$questHandled;
++    @Unique private int mcvr$questTicks;
++
++    @Inject(method = "tick", at = @At("TAIL"))
++    private void mcvr$questReady(CallbackInfo ci) {
++        if (mcvr$questHandled || !org.vivecraft.client_vr.provider.psvr2.PSVR2.quest() ||
++            vivecraft$vrModeButton == null || ++mcvr$questTicks % 10 != 0) return;
++        if (VRState.VR_ENABLED || VRState.VR_RUNNING) {
++            mcvr$questHandled = true;
++            return;
++        }
++        if (!org.vivecraft.client_vr.provider.psvr2.PSVR2.questReady()) {
++            vivecraft$vrModeButton.setMessage(Component.literal("Quest…"));
++            return;
++        }
++        // One automatic attempt per launch. Never turn VR back on after a manual exit.
++        mcvr$questHandled = true;
++        VRState.VR_ENABLED = true;
++        vivecraft$vrModeButton.setMessage(Component.translatable("vivecraft.gui.vr", CommonComponents.OPTION_ON));
++    }
+     @Unique
+     private Button vivecraft$updateButton;
+ 
+@@ -49,6 +69,13 @@ public abstract class TitleScreenMixin extends Screen {
+     private void vivecraft$addVRModeButton() {
+         this.vivecraft$vrModeButton = new Button.Builder(Component.translatable("vivecraft.gui.vr",
+             VRState.VR_ENABLED ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF), (button) -> {
++            if (org.vivecraft.client_vr.provider.psvr2.PSVR2.quest()) {
++                if (!VRState.VR_ENABLED && !org.vivecraft.client_vr.provider.psvr2.PSVR2.questReady()) {
++                    button.setMessage(Component.literal("Connect"));
++                    return;
++                }
++                mcvr$questHandled = true;
++            }
+             VRState.VR_ENABLED = !VRState.VR_ENABLED;
+             ClientDataHolderVR.getInstance().vrSettings.vrEnabled = VRState.VR_ENABLED;
+             ClientDataHolderVR.getInstance().vrSettings.saveOptions();
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
-index d6bd456..ab0e5d4 100644
+index d6bd456..1c06cbc 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
 +++ b/common/src/main/java/org/vivecraft/mixin/client_vr/MinecraftVRMixin.java
-@@ -68,6 +68,7 @@ import org.vivecraft.client.utils.UpdateChecker;
+@@ -68,6 +68,8 @@ import org.vivecraft.client.utils.UpdateChecker;
  import org.vivecraft.client_vr.ClientDataHolderVR;
  import org.vivecraft.client_vr.MethodHolder;
  import org.vivecraft.client_vr.VRState;
++import org.vivecraft.client_vr.provider.psvr2.HybridTV;
 +import org.vivecraft.client_vr.provider.psvr2.PSVR2;
  import org.vivecraft.client_vr.extensions.GameRendererExtension;
  import org.vivecraft.client_vr.extensions.MinecraftExtension;
  import org.vivecraft.client_vr.extensions.WindowExtension;
-@@ -194,6 +195,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -194,6 +196,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
  
      @Inject(method = "runTick", at = @At("HEAD"))
      private void vivecraft$toggleVRState(CallbackInfo callback) {
@@ -2117,12 +2352,15 @@ index d6bd456..ab0e5d4 100644
          if (ClientDataHolderVR.getInstance().completelyDisabled) {
              VRState.VR_ENABLED = false;
          }
-@@ -262,8 +267,56 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -262,8 +268,60 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          }
      }
  
 +    @Unique
 +    private boolean vivecraft$skippedTV;
++
++    @Unique
++    private GpuTextureView vivecraft$guestTV;
 +
 +    @Unique
 +    private static PSVR2 vivecraft$psvr2Timing() {
@@ -2171,10 +2409,11 @@ index d6bd456..ab0e5d4 100644
      @Inject(method = "renderFrame", at = @At("HEAD"))
      private void vivecraft$backupPoll(CallbackInfo ci) {
 +        this.vivecraft$skippedTV = false;
++        this.vivecraft$guestTV = null;
          if (VRState.VR_RUNNING) {
              // do a backup polling, in case the frame is not rendered through runTick
              this.vivecraft$poll();
-@@ -362,7 +415,10 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -362,7 +420,14 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          boolean renderLevel, CallbackInfo ci)
      {
          if (VRState.VR_RUNNING) {
@@ -2182,13 +2421,22 @@ index d6bd456..ab0e5d4 100644
 +                ps.startGpuTiming();
              VRPassHelper.renderAndSubmit(renderLevel, this.deltaTracker);
 +            if (this.vivecraft$skippedTV) RenderPassManager.setGUIRenderPass();
++            else if (Boolean.getBoolean("mcvr.hybrid")) {
++                RenderPassManager.setGUIRenderPass();
++                this.vivecraft$guestTV = HybridTV.render(this.deltaTracker, renderLevel);
++            }
          }
      }
  
-@@ -371,12 +427,15 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+@@ -371,12 +436,20 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
          GpuSurface instance, CommandEncoder commandEncoder, GpuTextureView textureView, Operation<Void> original)
      {
          if (VRState.VR_RUNNING) {
++            if (this.vivecraft$guestTV != null) {
++                original.call(instance, commandEncoder, this.vivecraft$guestTV);
++                this.vivecraft$guestTV = null;
++                return;
++            }
 +            long mirrorStart = System.nanoTime();
              Profiler.get().popPush("vrMirror");
              RenderPassManager.setMirrorRenderPass();
@@ -2201,6 +2449,14 @@ index d6bd456..ab0e5d4 100644
          } else {
              if (VRState.VR_ENABLED && !VRState.VR_INITIALIZED) {
                  // show message that the game is connecting to the vr runtime
+@@ -558,6 +631,7 @@ public abstract class MinecraftVRMixin implements MinecraftExtension {
+ 
+     @Inject(method = "tick", at = @At("HEAD"))
+     private void vivecraft$vrTick(CallbackInfo ci) {
++        if (HybridTV.guest()) return;
+         ClientDataHolderVR dataHolder = ClientDataHolderVR.getInstance();
+         dataHolder.tickCounter++;
+ 
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
 index 1a4eec8..3543192 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/HudVRMixin.java
@@ -2240,7 +2496,7 @@ index 1a4eec8..3543192 100644
      public boolean vivecraft$showPlayerList;
  
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
-index 710c6c2..223045f 100644
+index 710c6c2..4de606d 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
 +++ b/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
 @@ -1,6 +1,9 @@
@@ -2253,7 +2509,39 @@ index 710c6c2..223045f 100644
  import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
  import net.minecraft.client.multiplayer.ClientPacketListener;
  import net.minecraft.client.multiplayer.CommonListenerCookie;
-@@ -111,9 +114,23 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
+@@ -17,6 +20,7 @@ import org.vivecraft.client.network.ClientNetworking;
+ import org.vivecraft.client.utils.ClientUtils;
+ import org.vivecraft.client_vr.ClientDataHolderVR;
+ import org.vivecraft.client_vr.VRState;
++import org.vivecraft.client_vr.provider.psvr2.HybridTV;
+ import org.vivecraft.client_vr.gameplay.screenhandlers.GuiHandler;
+ 
+ @Mixin(ClientPacketListener.class)
+@@ -33,6 +37,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
+ 
+     @Inject(method = "<init>", at = @At("TAIL"))
+     private void vivecraft$init(CallbackInfo ci) {
++        if (HybridTV.guest()) return;
+         if (ClientNetworking.NEEDS_RESET) {
+             ClientNetworking.resetServerSettings();
+             ClientNetworking.resetOnceServerSettings();
+@@ -52,6 +57,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
+ 
+     @Unique
+     private void vivecraft$resetServerState() {
++        if (HybridTV.guest()) return;
+         // clear old data
+         ClientNetworking.resetServerSettings();
+ 
+@@ -69,6 +75,7 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
+ 
+     @Inject(method = "close", at = @At("TAIL"))
+     private void vivecraft$cleanup(CallbackInfo ci) {
++        if (HybridTV.guest()) return;
+         ClientNetworking.resetServerSettings();
+         ClientNetworking.resetOnceServerSettings();
+         ClientNetworking.NEEDS_RESET = true;
+@@ -111,9 +118,23 @@ public abstract class ClientPacketListenerVRMixin extends ClientCommonPacketList
          GuiHandler.GUI_APPEAR_OVER_BLOCK_ACTIVE = true;
      }
  
@@ -2337,10 +2625,10 @@ index e8ecf94..68b20ac 100644
                  MCVR.get().triggerHapticPulse(
                      player.getMainHandItem().getItem() instanceof FishingRodItem ? ControllerType.RIGHT :
 diff --git a/common/src/main/resources/assets/vivecraft/lang/en_us.json b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-index e353190..e93bbbd 100644
+index e353190..9e0ab2b 100644
 --- a/common/src/main/resources/assets/vivecraft/lang/en_us.json
 +++ b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-@@ -1,4 +1,73 @@
+@@ -1,4 +1,77 @@
  {
 +  "vivecraft.options.psbite": "Fish on! Reel in",
 +  "vivecraft.options.psleft": "Test L2 resistance",
@@ -2401,6 +2689,10 @@ index e353190..e93bbbd 100644
 +  "vivecraft.options.PSVR_BATCH.tooltip": "Experimental. Send eye rendering and copies together. Applies immediately. Turn off for the original v0.3.1 submission path.",
 +  "vivecraft.options.PSVR_EYE": "Eye size",
 +  "vivecraft.options.PSVR_EYE.tooltip": "Applies on next VR start. Keep Resolution at its default to compare. Choose 1024 for the original beta quality.",
++  "vivecraft.options.PSVR_GRIP_HOTBAR": "L1 / R1 hotbar",
++  "vivecraft.options.PSVR_GRIP_HOTBAR.tooltip": "L1 selects the previous slot and R1 selects the next. Grabbing, bow handling and wrist selection take priority. Turn off to cycle slots only with the stick.",
++  "vivecraft.options.PSVR_SEATED": "Seated controls",
++  "vivecraft.options.PSVR_SEATED.tooltip": "Keep both Sense controllers and the menu pointer active. Use Cross to jump and Circle to crouch. Moving your head up or down no longer triggers these actions.",
 +  "vivecraft.options.PSVR_INVENTORY": "Swap Square / Triangle",
 +  "vivecraft.options.PSVR_INVENTORY.tooltip": "Off opens inventory with Square. On opens it with Triangle. The other button swaps hands.",
 +  "vivecraft.options.PSVR_REACH": "Hotbar reach (cm)",
@@ -2414,7 +2706,7 @@ index e353190..e93bbbd 100644
    "_comment0": "Key bindings",
    "vivecraft.key.hotbarNext": "Hotbar Next",
    "vivecraft.key.hotbarPrev": "Hotbar Previous",
-@@ -564,6 +633,7 @@
+@@ -564,6 +637,7 @@
    "vivecraft.options.menuworldfallback.panorama": "Panorama",
    "vivecraft.options.vrprovider.openvr": "OpenVR/SteamVR",
    "vivecraft.options.vrprovider.nullvr": "NullVR",
@@ -2422,7 +2714,7 @@ index e353190..e93bbbd 100644
    "vivecraft.options.realisticjump.auto": "Auto",
    "vivecraft.options.autoopenkeyboard.chat": "Chat",
    "vivecraft.options.disableshaderoptimization.auto": "Auto",
-@@ -678,7 +748,7 @@
+@@ -678,7 +752,7 @@
    "vivecraft.options.GUI_ANISOTROPIC_FILTERING.tooltip": "Anisotropic Filtering reduces the blurriness of mipmaps at shallow angles.\nOnly active if 'Use Mipmaps' is enabled.",
    "vivecraft.options.VR_ENABLED.tooltip": "Change between VR/NONVR",
    "vivecraft.options.VR_REMEMBER_ENABLED.tooltip": "Activates VR on startup, if it was enabled the last time.",
@@ -2572,10 +2864,10 @@ index 0000000..c4735a1
 +}
 diff --git a/tests/psvr2/SenseHandTest.java b/tests/psvr2/SenseHandTest.java
 new file mode 100644
-index 0000000..fccc292
+index 0000000..d3ee943
 --- /dev/null
 +++ b/tests/psvr2/SenseHandTest.java
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,100 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +
 +import static org.vivecraft.client_vr.provider.psvr2.SenseHand.*;
@@ -2643,6 +2935,36 @@ index 0000000..fccc292
 +        assert !left.down(SQUARE) && left.x == 0;
 +        left.update(frame, false, 0, false);
 +        assert !left.tracked && !left.down(GRIP);
++        frame[26] = 0;
++        right.update(frame, true, 0, false);
++        frame[26] = GRIP;
++        right.update(frame, true, 0, false);
++        assert right.routeGrip(true, true, false);
++        assert right.routeGrip(true, true, true);
++        right.update(frame, true, 1, false);
++        assert !right.routeGrip(false, true, false);
++        right.update(frame, true, 0, false);
++        assert !right.routeGrip(true, true, false);
++        frame[26] = 0;
++        right.update(frame, true, 0, false);
++        assert !right.routeGrip(true, true, false);
++        frame[26] = GRIP;
++        right.update(frame, true, 0, false);
++        assert !right.routeGrip(true, true, true);
++        assert !right.routeGrip(true, true, false);
++        frame[26] = 0;
++        right.update(frame, true, 0, false);
++        assert !right.routeGrip(true, false, false);
++        frame[26] = GRIP;
++        right.update(frame, true, 0, false);
++        assert !right.routeGrip(true, false, false) && right.down(GRIP);
++        assert !right.routeGrip(true, true, false);
++        frame[26] = 0;
++        right.update(frame, true, 0, false);
++        assert !right.routeGrip(true, true, false);
++        frame[26] = GRIP;
++        right.update(frame, true, 0, false);
++        assert right.routeGrip(true, true, false);
 +        System.out.println("Sense hand input tests passed");
 +    }
 +}

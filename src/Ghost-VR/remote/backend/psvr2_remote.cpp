@@ -207,7 +207,7 @@ config config_load()
 	c.eye_h = 1080;
 	c.foveation = false;
 	c.max_fps = 60;
-	c.wait_ms = 45000;
+	c.wait_ms = 0; // Quest readiness is polled from the title screen.
 	c.name = "MCVR Quest";
 #endif
 	return c;
@@ -738,6 +738,7 @@ void accept_loop(std::stop_token st)
 		b.status.write();
 		return;
 	}
+	QUEST_NOTE("listening", 1);
 	mdns_publisher mdns({
 	        .instance = b.cfg.name,
 	        .hostname = "ghostvr-ps5",
@@ -792,6 +793,7 @@ void accept_loop(std::stop_token st)
 			continue;
 		}
 		auto [tcp, peer] = listener->accept();
+		QUEST_NOTE("client.accept", 1);
 		char who[INET6_ADDRSTRLEN];
 		inet_ntop(AF_INET6, &peer.sin6_addr, who, sizeof who);
 		auto l = std::make_shared<link>();
@@ -1034,6 +1036,23 @@ void start()
 	b.acceptor = small_jthread(accept_loop);
 }
 
+// A capture helper only timestamps the already presented TV frame. Its submit
+// does no encoding or I/O, so the PS5 can record this on the submitting thread.
+void record_capture(backend & b, const backend::job & j, frame_encoder::picture & p)
+{
+	// capture encoder: record what is shown from when; captures are paired later
+	XrTime shown = b.enc->submit(p, 0, false) + b.cfg.show_delay;
+	// VideoOut flips FIFO, one refresh each: a frame presented while one is still
+	// waiting for its refresh shows a refresh after it
+	if (b.enc->tv_fifo() && b.last_shown && shown < b.last_shown + b.cfg.tv_period)
+		shown = b.last_shown + b.cfg.tv_period;
+	b.last_shown = shown;
+	{
+		std::lock_guard lock(b.shown_mutex);
+		b.shown_ring[b.shown_next++ % b.shown_ring.size()] = {shown, j.frame, j.vi};
+	}
+}
+
 void encode_loop(std::stop_token st)
 {
 	auto & b = B();
@@ -1060,17 +1079,7 @@ void encode_loop(std::stop_token st)
 		};
 		if (!b.enc->exact_keys())
 		{
-			// capture encoder: record what is shown from when; captures are paired later
-			XrTime shown = b.enc->submit(p, 0, false) + b.cfg.show_delay;
-			// VideoOut flips FIFO, one refresh each: a frame presented while one is still
-			// waiting for its refresh shows a refresh after it
-			if (b.enc->tv_fifo() && b.last_shown && shown < b.last_shown + b.cfg.tv_period)
-				shown = b.last_shown + b.cfg.tv_period;
-			b.last_shown = shown;
-			{
-				std::lock_guard lock(b.shown_mutex);
-				b.shown_ring[b.shown_next++ % b.shown_ring.size()] = {shown, j.frame, j.vi};
-			}
+			record_capture(b, j, p);
 			continue;
 		}
 		const uint64_t index = ++b.stream_index;
@@ -1227,6 +1236,10 @@ extern "C" {
 
 #ifdef MCVR_QUEST
 // Start discovery during game startup. The later init call waits for pairing.
+int mcvr_quest_connected(void) {
+    auto l = B().get();
+    return l && l->sess->connected();
+}
 int mcvr_start_wireless(void) {
 	try {
 		start();
@@ -1313,7 +1326,7 @@ void psvr2_get_info(psvr2_info * info)
 	info->status = l ? 0 : 1;
 }
 
-int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void * const * buffers, int count, int mode)
+int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void * const * buffers, int count, int mode) try
 {
 	auto & b = B();
 	psvr2_output_stop();
@@ -1336,7 +1349,8 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void * const * buffers, i
 	o.fovea_x = fv[0][0];
 	o.fovea_y = fv[0][1];
 	std::string err;
-	auto enc = make_frame_encoder(o, err);
+	QUEST_NOTE("capture.begin", 1);
+    auto enc = make_frame_encoder(o, err);
 	if (!enc)
 	{
 		XRLOG("remote: encoder %ux%u: %s", o.width, o.height, err.c_str());
@@ -1378,10 +1392,23 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void * const * buffers, i
 	}
 	b.output_on = true;
 	b.enc_right = std::move(enc_right);
-	b.encoder = small_jthread(encode_loop);
+	if (b.enc->exact_keys())
+        b.encoder = small_jthread(encode_loop);
+    QUEST_NOTE("capture.ready", 1);
 	XRLOG("remote: output %ux%u per eye, %s %ux%u at %.0f fps, %u Mbps, %s", eye_w, eye_h, o.hevc ? "HEVC" : "H.264", o.width, o.height,
 	      o.fps, o.bitrate_bps / 1'000'000, b.enc->exact_keys() ? "encoded per frame" : "captured (frames paired by time)");
 	return 0;
+}
+
+catch (const std::system_error &e) {
+    QUEST_NOTE("capture.thread.error", e.code().value());
+    psvr2_output_stop();
+    return -1;
+}
+catch (...) {
+    QUEST_NOTE("capture.error", -1);
+    psvr2_output_stop();
+    return -1;
 }
 
 // The console's direct memory, as psvr2.c reads it: a streamed game renders on this console's GPU too, so PS5XR's
@@ -1459,6 +1486,7 @@ void psvr2_output_stop(void)
 	b.enc_right.reset();
 	std::lock_guard lock(b.m);
 	b.pending.reset();
+	b.last_shown = 0;
 }
 
 int psvr2_output_mode(void) { return B().mode; }
@@ -1563,7 +1591,12 @@ int psvr2_submit(int buf, uint64_t frame, uint64_t display_us, const psvr2_pose 
 		j.vi.foveation[e] = {.x = fv[e][0], .y = fv[e][1]};
 	}
 	if (fl.owns_lock())
-		fl.unlock();
+        fl.unlock();
+    if (!b.enc->exact_keys()) {
+        frame_encoder::picture picture{.presented = at};
+        record_capture(b, j, picture);
+        return 0;
+    }
 	{
 		std::lock_guard lock(b.m);
 		if (b.pending)

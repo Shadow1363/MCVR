@@ -1,0 +1,15 @@
+{
+  "id": "courtyard",
+  "title": "Courtyard",
+  "map": {
+    "url": "https://cdn.modrinth.com/data/REPLACE/versions/REPLACE/courtyard.zip",
+    "algorithm": "SHA-256",
+    "hash": "REPLACE_WITH_REAL_LOWERCASE_DIGEST",
+    "size": 0
+  },
+  "points": [
+    {"kind":"spawn","id":"red","dimension":"overworld","x":12,"y":68,"z":14},
+    {"kind":"chest","id":"central","dimension":"overworld","x":0,"y":70,"z":0},
+    {"kind":"spawner","id":"iron","dimension":"overworld","x":9,"y":68,"z":8}
+  ]
+}

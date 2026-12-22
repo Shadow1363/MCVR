@@ -7,7 +7,7 @@ const nodes=Object.fromEntries([...html.matchAll(/id="([\w-]+)"/g)].map(([,id])=
  [id,{value:'',setAttribute(){},checkValidity:()=>true}]));
 let opened, saved;
 const document={getElementById:id=>nodes[id],createElement:()=>({click(){saved=this.href}})};
-const lines=Array.from({length:44},(_,i)=>'PSVR2 T53 S00 trigger.apply '+i+' (0x00000000)');
+const lines=Array.from({length:44},(_,i)=>'PSVR2 T101 S00 trigger.apply '+i+' (0x00000000)');
 const context={URL,Blob,document,window:{open:(link)=>{opened=new URL(link)}},setTimeout:()=>{},
  fetch:async path=>{assert.equal(path,'/psvr2.log');return {ok:true,text:async()=>[...lines,'PSVR2 T15 S00 firmware 7 (0x00000007)','username: Secret','token=12345'].join('\n')}}};
 runInNewContext(html.split('<script>')[1].split('</script>')[0],context);
@@ -20,7 +20,7 @@ assert((await (await fetch(saved)).text()).includes('trigger.apply 43'));
 nodes.open.onclick();
 assert.equal(opened.searchParams.get('title'),'[Bug] R2 & L2');
 assert(!opened.href.includes('trigger.apply'));
-assert.equal(opened.pathname,'/Shadow1363/MCVR/issues/new');
+assert.equal(opened.pathname,'/Shadow1363/ProsperoCraft-PSVR2/issues/new');
 nodes.mod.onclick();
 assert.equal(nodes.logs.value,'');assert.equal(nodes.details.value,'');
 nodes.title.value='Example';nodes.version.value='3';nodes.url.value='https://example.org/mod';

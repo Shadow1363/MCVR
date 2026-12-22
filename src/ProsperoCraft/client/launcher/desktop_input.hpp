@@ -46,12 +46,24 @@ inline DesktopHit search_toolbar_hit(bool shader,int x,int y){
   if(x>=item.x&&x<item.x+item.width)return {3,item.row};
  return {};
 }
+// The Mods toolbar shares geometry between painting and desktop picking.
+inline constexpr SearchButton mod_tabs[]={{18,460,180},{16,650,205},{17,865,195},{32,1070,220}};
+inline constexpr SearchButton mod_tools[]={{0,70,495},{1,580,335},{3,930,225},{2,1170,240},{19,1425,415}};
+inline bool mod_tool_visible(int row,bool installed,bool preset){
+ return (row!=2||installed)&&(row!=19||preset);
+}
 inline DesktopHit content_hit(int x,int y,int count,bool local,bool grid,bool mods,bool shader){
+ if(mods&&y>=173&&y<241){
+  for(auto item:mod_tabs)if(x>=item.x&&x<item.x+item.width)return {3,item.row};
+  return {};
+ }
  if(y>=258&&y<334){
+  if(mods){
+   for(auto item:mod_tools)if(mod_tool_visible(item.row,local,shader)&&x>=item.x&&x<item.x+item.width)return {3,item.row};
+   return {};
+  }
   if(!local)return search_toolbar_hit(shader,x,y);
-  if(mods&&shader&&x>=535&&x<835)return {3,16};
-  if(x>=70&&x<(mods?(shader?515:835):1165))return {3,0};
-  if(mods&&x>=855&&x<1165)return {3,1};
+  if(x>=70&&x<1165)return {3,0};
   if(x>=1185&&x<1495)return {3,2};
   if(x>=1515&&x<1840)return {3,3};
  }
@@ -59,12 +71,22 @@ inline DesktopHit content_hit(int x,int y,int count,bool local,bool grid,bool mo
   int dx=x-70-(grid?i%4*440:0),dy=y-352-(grid?i/4*184:i*69),w=grid?424:1744;
   if(dx<0||dx>=w||dy<0||dy>=(grid?168:61))continue;
   int ry=dy-(grid?106:7);
-  return {3,(local&&dx>=w-272&&dx<w-12&&ry>=0&&ry<46?20:4)+i};
+  return {3,(local&&!mods&&dx>=w-272&&dx<w-12&&ry>=0&&ry<46?20:4)+i};
  }
  return {};
 }
 inline DesktopHit desktop_hit(int page,int x,int y,int first,int count,int slide=0,bool offline=false,bool installed=false,bool shader=false,bool local_profiles=false,bool servers=false,int settings_offset=0,bool server_select=true,bool server_action=true,bool vanilla=false,bool grid=false,bool mods=false){
  auto box=[&](int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<b+h;};
+ if(page==19){
+  for(int i=0;i<count;i++)if(box(76,300+i*84,1020,76))return {3,i};
+  if(first==0&&!count&&box(1150,300,690,76))return {3,26};
+  if(count||first!=0)for(int i=0;i<6;i++){
+   if(!count&&i==0)continue;
+   if((first==1&&i==4)||(first==3&&(i==3||i==4)))continue;
+   if(box(1150,300+i*96,690,76))return {3,22+i};
+  }
+  return {};
+ }
  if(page==18){
   if(box(136,807,790,76))return {3,0};
   if(box(958,807,822,76))return {3,1};
@@ -104,9 +126,9 @@ inline DesktopHit desktop_hit(int page,int x,int y,int first,int count,int slide
   if(local>=0&&local/settings_pitch<count&&local%settings_pitch<settings_row_height)return {3,local/settings_pitch};
   return {};
  }
- if(page==3){for(int i=0;i<(local_profiles?3:1);i++)if(box(1140,366+i*100,700,76))return {3,i};}
+ if(page==3){for(int i=0;i<(local_profiles?4:2);i++)if(box(1140,366+i*100,700,76))return {3,i};}
  if(page==4){for(int i=0;i<(offline?4:3);i++)if(box(760,505+i*100,1080,76))return {3,i};}
- if(page==5){if(box(760,310,1080,96))return {3,0};if(box(760,420,1080,96))return {3,1};if(vanilla&&box(760,535,1080,76))return {3,3};int rows[]={2,3,4,7};for(int i=0;i<4;i++)if(box(760+i%2*560,535+i/2*95,520,76))return {3,rows[i]};if(box(760,725,1080,76))return {3,8};if(box(760,820,520,76))return {3,5};if(box(1320,820,520,76))return {3,6};}
+ if(page==5){if(box(760,310,1080,96))return {3,0};if(box(760,420,1080,96))return {3,1};if(vanilla&&box(760,535,1080,76))return {3,3};int rows[]={2,3,4,7};for(int i=0;i<4;i++)if(box(760+i%2*560,535+i/2*95,520,76))return {3,rows[i]};if(box(760,725,520,76))return {3,9};if(box(1320,725,520,76))return {3,8};if(box(760,820,520,76))return {3,5};if(box(1320,820,520,76))return {3,6};}
  if(page==7){if(box(240,773,330,76))return {3,1};if(box(680,773,430,76))return {3,0};}
  if(page==11){if(box(78,850,330,76))return {3,1};if(box(470,850,610,76))return {3,0};}
  if(page==14){if(box(760,740,520,76))return {3,0};if(box(1320,740,520,76))return {3,1};}

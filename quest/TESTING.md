@@ -1,10 +1,10 @@
-# MCVR v0.7 Quest preview 53
+# MCVR Quest Test 101
 
-**Awaiting hardware test.** [Test 53 checklist](../docs/V0.7-PLAN.md)
+**Awaiting hardware test.** Based on [MCVR v0.9.3](https://github.com/Shadow1363/MCVR/releases/tag/v0.9.3).
 
 Minecraft Java 26.3 runs on PS5. Ghost VR Wireless carries the picture, audio and tracking between the PS5 and a standalone Quest. Quest 3 is the first test target. No PS VR2 is needed for this path.
 
-**Back up your worlds and instances first.** This preview uses the same PPSA73642 title ID as stable MCVR and replaces its app files. Keep the [stable v0.8.1 package](https://github.com/Shadow1363/MCVR/releases/tag/v0.8.1) for rollback. You need your own Minecraft Java Edition account.
+**Back up your worlds and instances first.** This preview uses the same PPSA73642 title ID as stable MCVR and replaces its app files. Keep the [stable v0.9.3 package](https://github.com/Shadow1363/MCVR/releases/tag/v0.9.3) for rollback. You need your own Minecraft Java Edition account.
 
 ## Before opening MCVR
 
@@ -14,14 +14,14 @@ Minecraft Java 26.3 runs on PS5. Ghost VR Wireless carries the picture, audio an
 
 ## First run
 
-1. Install the full **PPSA73642** folder from the Test 53 ZIP (00.008.053). Use DualSense in the launcher.
-2. Under **Settings**, scroll to **VR headset** and press **X** to change **PS VR2** to **Quest**. This choice lasts one launch. Leave the memory preset at 4 GB and shaders off. Skip L3 + R3.
-3. Press **Play** on a **Fabric PSVR2** instance. The loader keeps its existing name. During startup, open Ghost VR Wireless on Quest and choose **MCVR Quest**. If discovery fails, try **Add server** with the PS5's LAN address. Pair using the console prompt or Ghost VR's **Settings → Streaming → Stream to headset**. Do not share the PIN.
-4. Turn VR on in Minecraft if needed. Initialization waits up to 45 seconds for the headset. If it times out, reconnect and retry VR. The TV should show two views side by side. This build requests 960 × 1080 per eye at up to 60 streamed frames per second. The headset can refresh faster.
+1. Install the full **PPSA73642** folder from the Test 101 ZIP (00.008.101). Use DualSense in the launcher.
+2. Under **Settings**, scroll to **VR headset** and press **X** to change **PS VR2** to **Quest**. This choice lasts one launch. Start with 6 GB and shaders off. Skip L3 + R3.
+3. Press **Play** on a **Fabric MCVR** instance with Vivecraft enabled. Use one player for this test. During startup, open Ghost VR Wireless on Quest and choose **MCVR Quest**. If discovery fails, try **Add server** with the PS5's LAN address. Pair using the console prompt or Ghost VR's **Settings → Streaming → Stream to headset**. Do not share the PIN.
+4. Leave Minecraft on its title screen. The Quest button indicates that it is waiting. Connect from the headset without pressing VR mode. The title screen checks twice per second and starts VR once. If you switch VR off or video fails to start, reconnect and use VR mode to retry. The TV should show two views side by side. This build requests 960 × 1080 per eye at up to 60 streamed frames per second. The headset can refresh faster.
 5. In an unshaded world, check each eye separately, turn slowly, then check sound and both Touch controllers. Test pointing, selecting, moving, turning, breaking and placing blocks, inventory and the wrist hotbar. Pause if the view is reversed, unstable or uncomfortable.
 6. Remove the headset briefly, reconnect, and report whether video, sound and controls recover. Quit MCVR to end the streaming session. Relaunching defaults to PS VR2.
 
-## Touch controls in Test 53
+## Touch controls in Test 101
 
 - Use DualSense for the MCVR launcher. In the flat Minecraft menu after wireless connection, move the right stick to show the cursor.
 - In VR, point the right Touch controller. Trigger or A selects. B backs out or opens the pause menu. Moving the right stick switches to a stick cursor for that screen. Recenter or open another screen to return to aiming. These are the default right-handed bindings.
@@ -32,9 +32,11 @@ Minecraft Java 26.3 runs on PS5. Ghost VR Wireless carries the picture, audio an
 
 Send the headset model, Quest OS, PS5 model and firmware, Ghost VR and Wireless versions, and the last working step. Say whether the TV showed two eyes, whether the headset displayed both correctly, and which controls responded.
 
-While the game is open, use **Support** on the local MCVR web page to preview the VR log. If it froze, reopen only the launcher and collect the log before the next game. Share only the relevant T37 lines after review. Never share pairing files, PINs, account details or a complete console dump.
+While the game is open, use **Support** on the local MCVR web page to preview the VR log. If it froze, reopen only the launcher and collect the log before the next game. Share only the relevant T101 lines after review. Never share pairing files, PINs, account details or a complete console dump.
 
 - `quest.discovery.start 0` means MCVR started its wireless backend.
+- `quest.listening 1` marks the open listener. `quest.client.accept 1` shows the client reached it.
+- `quest.capture.begin 1` and `quest.capture.ready 1` bracket video startup. Include any `quest.worker.error` or `quest.capture.thread.error` values.
 - `quest.connected 1` means a headset connected.
 - `quest.output.start 0` means the output path opened. It does not confirm receipt of video.
 - `quest.video.first` and `quest.audio.hz` indicate video and audio activity. Increasing `quest.decoded` indicates client decode feedback.

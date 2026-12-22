@@ -11,11 +11,18 @@ public final class ProsperoLibrary {
  static final int GAME_WIDTH=1920,GAME_HEIGHT=1080,LOCKED_RESOLUTION=2;
  static final int[][] RESOLUTIONS={{1280,720},{1600,900},{1920,1080},{2560,1440},{3840,2160}};
  static String resolutionLabel(int i){return RESOLUTIONS[i][0]+" x "+RESOLUTIONS[i][1];}
- static final class Instance {String id=UUID.randomUUID().toString(),name,version,loader="vanilla";int icon;boolean ready,defaultContentPending,psvr2;
- String loaderLabel(){return psvr2?"Fabric PSVR2":"fabric".equals(loader)?"Fabric":"Vanilla";}
+ static final class Instance {String id=UUID.randomUUID().toString(),name,version,loader="vanilla";int icon;boolean ready,defaultContentPending,psvr2,couch,hybrid;
+ boolean unified;
+ int removed;
+ int organizer; // 0 enabled (also for existing libraries), 1 disabled, 2 removed
+ boolean hasOrganizer(){return mcvr()&&supportsLan(this);}
+ boolean mcvr(){return unified||couch||psvr2;}
+ int mode(){return hybrid?3:couch?1:psvr2?2:0;}
+ String modeLabel(){return switch(mode()){case 1->"TV";case 2->"PS VR2";case 3->"Auto (TV or VR + TV)";default->"Fabric only";};}
+ String loaderLabel(){return mcvr()?"Fabric MCVR":"fabric".equals(loader)?"Fabric":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}
- static final class Settings {int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,serverBeta=false,showIntro=true,showControls=true;}
+ static final class Settings {boolean publicLan,playitMigrated;boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,showIntro=true,showControls=true;}
  static record ServerInstance(String id,String name,String version){boolean legacy(){return id.equals(version);}}
  static final class State {int schema=1;ArrayList<Instance> instances=new ArrayList<>();Settings settings=new Settings();ArrayList<Favorite> favorites=new ArrayList<>();ArrayList<ServerInstance> serverInstances=new ArrayList<>();String selectedServer="";}
  final Path root,legacy;private State state;
@@ -51,6 +58,15 @@ public final class ProsperoLibrary {
   }
   // Apply the requested Waves default once, including existing libraries.
   if(state.settings.backgroundDefaultsRevision<1){state.settings.background=5;state.settings.backgroundDefaultsRevision=1;save();}
+  if(!state.settings.playitMigrated){
+   // Never expand an old instance's consent to other worlds during migration.
+   state.settings.publicLan=false;
+   var previous=previousLinks();
+   if(previous.size()==1&&!Files.exists(shareKey(),LinkOption.NOFOLLOW_LINKS))
+    Files.move(previousKey(previous.getFirst()),shareKey());
+   state.settings.playitMigrated=true;
+   save();
+  }
 
  }
  static String clean(String name){String value=name==null?"":name.strip();if(value.isEmpty()||value.length()>40||!value.matches("[A-Za-z0-9 ._()!+-]+"))throw new IllegalArgumentException("Use1-40 letters, numbers, spaces or ._()!+-");return value;}
@@ -64,7 +80,7 @@ public final class ProsperoLibrary {
   if(state==null||state.schema!=1||state.instances==null||state.settings==null||state.instances.size()>256)throw new IOException();if(state.favorites==null)state.favorites=new ArrayList<>();if(state.favorites.size()>1024)throw new IOException();
   for(var f:state.favorites)if(f==null||f.instance==null||!f.instance.matches("[a-f0-9-]{36}")||!ProsperoDestinations.valid(f.kind==null?"":f.kind,f.target)||f.name==null||f.name.length()>80)throw new IOException();
   Set<String> ids=new HashSet<>();
-  for(var i:state.instances){if(i==null||!i.id.matches("[a-f0-9-]{36}")||!ids.add(i.id)||!ProsperoVersions.valid(i.version)||i.icon<0||i.icon>=ICONS.length)throw new IOException();clean(i.name);if(i.loader==null)i.loader="vanilla";if(!Set.of("vanilla","fabric").contains(i.loader)||i.psvr2&&(!"fabric".equals(i.loader)||!VR_VERSION.equals(i.version)))throw new IOException();}
+  for(var i:state.instances){if(i==null||!i.id.matches("[a-f0-9-]{36}")||!ids.add(i.id)||!ProsperoVersions.valid(i.version)||i.icon<0||i.icon>=ICONS.length)throw new IOException();clean(i.name);if(i.loader==null)i.loader="vanilla";if(!Set.of("vanilla","fabric").contains(i.loader)||i.hybrid&&!i.couch||i.psvr2&&i.couch||(i.psvr2||i.couch)&&(!"fabric".equals(i.loader)||!VR_VERSION.equals(i.version)))throw new IOException();}
   if(state.serverInstances==null)state.serverInstances=new ArrayList<>();
   if(state.selectedServer==null)state.selectedServer="";
   if(state.serverInstances.size()>64)throw new IOException("Too many server instances");
@@ -97,6 +113,13 @@ public final class ProsperoLibrary {
   try{save();}catch(Exception failure){state.settings.localPlayer=previous;state.settings.localProfile=wasSelected;throw failure;}
  }
  synchronized List<Instance> instances(){return List.copyOf(state.instances);}
+ synchronized boolean keepMatches(){return !state.settings.temporaryMatches;}
+ synchronized void keepMatches(boolean keep)throws Exception{
+  boolean old=state.settings.temporaryMatches;
+  if(old==!keep)return;
+  state.settings.temporaryMatches=!keep;
+  try{save();}catch(Exception failure){state.settings.temporaryMatches=old;throw failure;}
+ }
  synchronized Settings settings(){return state.settings;}
  synchronized List<ServerInstance> serverInstances(){
   var profiles=new ArrayList<>(state.serverInstances);
@@ -152,10 +175,18 @@ public final class ProsperoLibrary {
   return add(name,version,icon,loader,false);
  }
  synchronized Instance add(String name,String version,int icon,String loader,boolean psvr2)throws Exception {
+  return add(name,version,icon,loader,psvr2,false);
+ }
+ synchronized Instance add(String name,String version,int icon,String loader,boolean psvr2,boolean couch)throws Exception {
+  return add(name,version,icon,loader,psvr2,couch,false);
+ }
+ synchronized Instance add(String name,String version,int icon,String loader,boolean psvr2,boolean couch,boolean hybrid)throws Exception {
+  if(hybrid&&!couch)throw new IOException("Hybrid mode requires Couch Co-op");
+  if(couch&&(psvr2||!"fabric".equals(loader)||!VR_VERSION.equals(version)))throw new IOException("Couch Co-op requires Fabric "+VR_VERSION);
   if(psvr2&&(!"fabric".equals(loader)||!VR_VERSION.equals(version)))throw new IOException("Fabric PSVR2 requires Minecraft "+VR_VERSION);
   if(!Set.of("vanilla","fabric").contains(loader))throw new IOException("This loader is coming soon");
   if(state.instances.size()>=256)throw new IOException("This library is full");if(!ProsperoVersions.valid(version)||icon<0||icon>=ICONS.length)throw new IOException("Invalid instance choice");
-  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.defaultContentPending=Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
+  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.couch=couch;instance.hybrid=hybrid;instance.defaultContentPending=Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
  }
  static Path instanceDir(Path library,Instance i){return library.resolve("instances").resolve(i.id);}
  Path gameRoot(Instance i){return legacyInstances.contains(i.id)?legacy:root;}
@@ -241,15 +272,12 @@ public final class ProsperoLibrary {
    if(state.instances.size()>=256)throw new IOException("This library is full");
    String name;int n=1;var names=state.instances.stream().map(instance->instance.name).toList();
    do{String suffix=n==1?" Copy":" Copy "+n;name=original.name.substring(0,Math.min(original.name.length(),40-suffix.length())).stripTrailing()+suffix;n++;}while(names.contains(name));
-   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
+   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;copy.unified=original.mcvr();copy.removed=original.removed;copy.organizer=original.organizer;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
    source=game(original).getParent();
   }
-  noLink(root.resolve("instances"));noLink(source);Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
-  Path journal=base.resolve(copy.id),staged=journal.resolve("files"),target=game(copy).getParent();noLink(target);
-  if(Files.exists(target,LinkOption.NOFOLLOW_LINKS))throw new IOException("Duplicate destination already exists");
-  Files.createDirectory(journal);long[] size={0},done={0};boolean[] moved={false},committed={false};
-  try{
-   Files.writeString(journal.resolve("id"),copy.id,StandardOpenOption.CREATE_NEW);
+  noLink(source);
+  return stageCopy(copy,cancel,staged->{
+   long[] size={0},done={0};
    Files.walkFileTree(source,new SimpleFileVisitor<Path>(){
     public FileVisitResult preVisitDirectory(Path dir,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{ProsperoInstall.active(cancel);return FileVisitResult.CONTINUE;}
     public FileVisitResult visitFile(Path file,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{ProsperoInstall.active(cancel);if(!attrs.isRegularFile()||attrs.isSymbolicLink())throw new IOException("Cannot duplicate linked or special files");size[0]=Math.addExact(size[0],attrs.size());return FileVisitResult.CONTINUE;}
@@ -263,6 +291,39 @@ public final class ProsperoLibrary {
      }return FileVisitResult.CONTINUE;
     }
    });
+  });
+ }
+ Instance importPack(Instance original,Path archive,ProsperoDownloads downloads,ProsperoInstall.Progress progress,java.util.function.BooleanSupplier cancel)throws Exception {
+  final Instance copy;
+  synchronized(this){
+   if(!state.instances.contains(original)||!"fabric".equals(original.loader))throw new IOException("Choose a Fabric instance first");
+   if(state.instances.size()>=256)throw new IOException("This library is full");
+   copy=new Instance("Modpack",original.version,original.icon);
+   copy.loader="fabric";copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;
+   copy.unified=original.mcvr();copy.removed=original.removed;copy.organizer=original.organizer;
+  }
+  return stageCopy(copy,cancel,staged->{
+   Path game=Files.createDirectories(staged.resolve("game"));
+   String title=ProsperoModpack.install(archive,game,copy,downloads,progress,cancel);
+   synchronized(this){
+    var names=state.instances.stream().map(i->i.name).toList();
+    copy.name=title;
+    for(int n=2;names.contains(copy.name);n++){
+     String suffix=" ("+n+")";
+     copy.name=title.substring(0,Math.min(title.length(),40-suffix.length())).stripTrailing()+suffix;
+    }
+   }
+  });
+ }
+ private interface Populate {void fill(Path staged)throws Exception;}
+ private Instance stageCopy(Instance copy,java.util.function.BooleanSupplier cancel,Populate populate)throws Exception {
+  noLink(root.resolve("instances"));Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
+  Path journal=base.resolve(copy.id),staged=journal.resolve("files"),target=game(copy).getParent();noLink(target);
+  if(Files.exists(target,LinkOption.NOFOLLOW_LINKS))throw new IOException("Duplicate destination already exists");
+  Files.createDirectory(journal);boolean[] moved={false},committed={false};
+  try{
+   Files.writeString(journal.resolve("id"),copy.id,StandardOpenOption.CREATE_NEW);
+   populate.fill(staged);
    ProsperoInstall.active(cancel);Files.move(staged,target);moved[0]=true;
    synchronized(this){
     ProsperoInstall.active(cancel);if(state.instances.size()>=256)throw new IOException("This library is full");state.instances.add(copy);
@@ -275,8 +336,85 @@ public final class ProsperoLibrary {
    throw failure;
   }
  }
+ synchronized void organizer(Instance i,int value)throws Exception{
+  if(!i.hasOrganizer()||value<0||value>2)throw new IOException("Invalid organizer setting");
+  int before=i.organizer;
+  i.organizer=value;
+  try{save();}catch(Exception failure){i.organizer=before;throw failure;}
+ }
+ synchronized void modules(Instance i,int mode,int removed)throws Exception{
+  if(!i.mcvr()||mode<0||mode>3||removed<0||removed>3||(mode&removed)!=0)throw new IOException("Invalid MCVR mode");
+  int before=i.mode(),deleted=i.removed;
+  boolean merged=i.unified;
+  i.unified=true;i.removed=removed;i.couch=(mode&1)!=0;i.hybrid=mode==3;i.psvr2=mode==2;
+  try{save();}catch(Exception failure){
+   i.unified=merged;i.removed=deleted;i.couch=(before&1)!=0;i.hybrid=before==3;i.psvr2=before==2;throw failure;
+  }
+ }
+ Path shareKey(){return root.resolve(".playit-account");}
+ private Path previousKey(Instance i){return root.resolve(".playit-"+i.id);}
+ synchronized List<Instance> previousLinks(){
+  return state.instances.stream().filter(i->Files.isRegularFile(previousKey(i),LinkOption.NOFOLLOW_LINKS)).toList();
+ }
+ synchronized void importLink(Instance i)throws Exception{
+  if(!previousLinks().contains(i))throw new IOException("Missing previous link");
+  shareLan(false);
+  Files.move(previousKey(i),shareKey());
+ }
+ boolean linked(){return Files.isRegularFile(shareKey(),LinkOption.NOFOLLOW_LINKS);}
+ static boolean supportsLan(Instance i){return i!=null&&"fabric".equals(i.loader)&&VR_VERSION.equals(i.version);}
+ synchronized boolean shareEnabled(Instance i){return supportsLan(i)&&state.settings.publicLan&&linked();}
+ synchronized void shareLan(boolean enabled)throws Exception{
+  if(enabled&&!linked())throw new IOException("Link playit.gg in Accounts first.");
+  boolean before=state.settings.publicLan;state.settings.publicLan=enabled;
+  try{save();}catch(Exception failure){state.settings.publicLan=before;throw failure;}
+ }
+ synchronized void changeMode(Instance i,boolean hybrid)throws Exception{
+  if(!i.couch||!state.instances.contains(i))throw new IOException("Choose a Couch Co-op instance.");
+  boolean before=i.hybrid;i.hybrid=hybrid;
+  try{save();}catch(Exception error){i.hybrid=before;throw error;}
+ }
  synchronized void rename(Instance i,String name)throws Exception{String before=i.name;i.name=clean(name);try{save();}catch(Exception error){i.name=before;throw error;}}
- synchronized void icon(Instance i,int icon)throws Exception{if(icon<0||icon>=ICONS.length)throw new IOException("Invalid icon");int before=i.icon;i.icon=icon;try{save();}catch(Exception error){i.icon=before;throw error;}}
+ // Store artwork alongside the instance, outside Minecraft's game directory.
+ private final Map<String,String> artwork=new HashMap<>();
+ private Path artworkPath(Instance i)throws IOException{
+  Path path=instanceDir(gameRoot(i),i).resolve("mcvr-icon.png");
+  ProsperoStorageRoot.noLinks(path);
+  return path;
+ }
+ synchronized byte[] artworkBytes(Instance i)throws IOException{
+  Path path=artworkPath(i);
+  if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>131072)return null;
+  try(var in=Files.newInputStream(path,LinkOption.NOFOLLOW_LINKS)){
+   byte[] bytes=in.readNBytes(131073);
+   return bytes.length<=131072?bytes:null;
+  }
+ }
+ synchronized String artwork(Instance i){
+  return artwork.computeIfAbsent(i.id,key->{
+   try{byte[] png=artworkBytes(i);return png==null?"":ProsperoAvatar.icon(png);}
+   catch(Exception ignored){return "";}
+  });
+ }
+ synchronized void artwork(Instance i,byte[] png)throws IOException{
+  Path path=artworkPath(i);
+  if(png==null){Files.deleteIfExists(path);artwork.put(i.id,"");return;}
+  String pixels;
+  try{
+   var head=java.nio.ByteBuffer.wrap(png);
+   if(png.length>131072||head.getInt(16)!=128||head.getInt(20)!=128)throw new IOException();
+   pixels=ProsperoAvatar.icon(png);
+   if(pixels.length()!=6144)throw new IOException();
+  }catch(Exception invalid){throw new IOException("Choose a valid square icon",invalid);}
+  Files.createDirectories(path.getParent());
+  Path tmp=Files.createTempFile(path.getParent(),".icon-",".tmp");
+  try{
+   Files.write(tmp,png);
+   Files.move(tmp,path,StandardCopyOption.REPLACE_EXISTING);
+   artwork.put(i.id,pixels);
+  }finally{Files.deleteIfExists(tmp);}
+ }
+ synchronized void icon(Instance i,int icon)throws Exception{if(icon<0||icon>=ICONS.length)throw new IOException("Invalid icon");int before=i.icon;i.icon=icon;try{save();if(!artwork(i).isEmpty())artwork(i,null);}catch(Exception error){i.icon=before;throw error;}}
  synchronized void defaultContentInstalled(Instance i)throws Exception{boolean before=i.defaultContentPending;i.defaultContentPending=false;try{save();}catch(Exception error){i.defaultContentPending=before;throw error;}}
  synchronized void ready(Instance i,boolean value)throws Exception{i.ready=value;save();}
  synchronized void save()throws Exception {

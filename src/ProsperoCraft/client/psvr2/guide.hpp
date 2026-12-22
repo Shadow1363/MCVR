@@ -68,7 +68,7 @@ inline void sense_guide(Canvas& c) {
         key(350,654,320,right?"R2":"L2",right?"Mine / attack":"Use / place");
         key(413,635,407,right?"Circle":"Triangle",right?"Crouch":"Swap hands");
         key(476,668,465,right?"Cross":"Square",right?"Jump":"Inventory");
-        key(539,650,540,right?"R1":"L1",right?"Interact / grab":"Interact / grab");
+        key(539,650,540,right?"R1":"L1",right?"Next / grab":"Previous / grab");
         // Route stick leader around the controls, ending at the outer thumb cap.
         line(460,620,533,620,2,accent);
         line(533,620,574,680,2,accent);
@@ -83,7 +83,7 @@ inline void sense_guide(Canvas& c) {
 
     }
     label(c,80,736,"WRIST HOTBAR",23,0x81e6af);
-    label(c,80,771,"Raise your left wrist. Touch a slot with your right hand and squeeze R1.",23);
+    label(c,80,771,"L1 / R1 cycle slots. Touch a wrist slot and squeeze R1 to select it.",23);
     label(c,982,736,"VR MENUS",23,0x9cd7ff);
     label(c,982,771,"Point with your right hand. R2 or Cross selects. Circle goes back.",23);
 }

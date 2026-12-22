@@ -50,6 +50,8 @@ extern "C" int sceAudioOutOpen(int,int,int,unsigned,unsigned,unsigned);
 #include "native_stderr.hpp"
 #include "observer_native.hpp"
 #define PROSPERO_TOOLKIT 1
+static void notify(const char* text);
+#define MCVR_HOME_NOTICE(text) notify(text)
 #include "../launcher/native_menu.hpp"
 extern "C" void prospero_graphics_init(void);
 #ifdef PROSPERO_PREPARE_ZINK_SCREEN
@@ -778,6 +780,14 @@ static void notify(const char* text) {
  (void)sceKernelSendNotificationRequest(0,&n,sizeof(n),0);
 }
 int main(int argc,char** argv) {
+ if(unsetenv("MCVR_HOME_INSTANCE")!=0)return 1;
+ for(int i=0;i<argc;i++){
+  if(argv[i]&&std::strcmp(argv[i],"--mcvr-instance")==0){
+   const char* id=(i+1<argc&&argv[i+1]&&std::strlen(argv[i+1])==36)?argv[i+1]:"invalid";
+   if(setenv("MCVR_HOME_INSTANCE",id,1)!=0)return 1;
+   break;
+  }
+ }
  for(int i=0;i<argc;++i)if(argv[i]&&std::strcmp(argv[i],"--prospero-library")==0)resume_library=true;
 #ifdef PROSPERO_HOST_BETA
  const char* hosting_instance=nullptr;

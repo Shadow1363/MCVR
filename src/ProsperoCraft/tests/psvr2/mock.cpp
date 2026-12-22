@@ -1,6 +1,7 @@
 #define MCVR_LSFG 1
 #define MCVR_QUEST 1
 static bool remote;
+extern "C" int mcvr_quest_connected(){return remote;}
 extern "C" int psvr2_is_remote(){return remote;}
 extern "C" int mcvr_select_quest(){remote=true;return 0;}
 #include "../../client/psvr2/bridge.hpp"
@@ -27,7 +28,15 @@ extern "C" void mcvr_lsfg_copy(void* image,unsigned index){
 }
 uint64_t psvr2_now_us(){static uint64_t now;return now+=(starts==6?8000:6000000);}
 extern "C" int sceUserServiceGetInitialUser(int *id){*id=5;return 0;}
-extern "C" int scePadGetHandle(int user,int port,int){assert(user==5);return port==4?4:-1;}
+extern "C" int sceUserServiceGetLoginUserIdList(void *list){
+ auto ids=static_cast<int*>(list);ids[0]=6;ids[1]=5;return 0;
+}
+extern "C" int scePadReadState(int h,void *p){
+ auto bytes=static_cast<unsigned char*>(p);
+ bytes[76]=1;bytes[52]=1;bytes[60]=h;bytes[61]=1;bytes[62]=42;bytes[64]=3;
+ return 0;
+}
+extern "C" int scePadGetHandle(int user,int port,int){if(!port)return user;assert(user==5);return port==4?4:-1;}
 extern "C" int scePadOpen(int,int port,int,const void*){return port;}
 extern "C" int scePadClose(int h){assert(h==3);return 0;}
 extern "C" int client_wsi_cursor(bool show,float x,float y,int){assert(show && x==.5f && y==.25f);return 0;}
@@ -102,6 +111,11 @@ void psvr2_get_info(psvr2_info *info) {
     info->fov[1] = 1.1f;
     info->fov[2] = info->fov[3] = 1.f;
 }
+static int mirror = 1;
+void psvr2_set_mirror(int on) {
+    if (!on) assert(starts == 6 && current == 1 && mirror == 1);
+    mirror = on;
+}
 static int rate;
 float psvr2_frame_hz(){return float(rate);}
 float psvr2_refresh_hz(){return rate==90?90.f:120.f;}
@@ -112,6 +126,7 @@ int psvr2_vblank(uint64_t *count,uint64_t *time){
 }
 int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
     if(remote){assert(w==960 && h==1080 && count==3);rate=60;return 0;}
+    assert(mirror == 1);
     assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3);
     assert(mode == ((starts==2 || starts==5) ? PSVR2_MODE_90 : starts==6 ? PSVR2_MODE_120 : PSVR2_MODE_120_HALF));
     rate = mode == PSVR2_MODE_120 ? 120 : mode == PSVR2_MODE_90 ? 90 : 60;

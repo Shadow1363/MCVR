@@ -1,4 +1,4 @@
-"""Summarize complete Test 19–32 and 34–37 and 53 PS VR2 timing windows without mixing modes."""
+"""Summarize complete Test 19–32 and 34–36 and 38–52 and 54–101 PS VR2 timing windows without mixing modes."""
 from collections import defaultdict
 import re
 import sys
@@ -10,7 +10,7 @@ GPU = 'gpu.stereo.p50.us gpu.stereo.p95.us gpu.copy.mean.us'.split()
 NEW = FIELDS + HEAP + ['target.hz','gpu.samples'] + GPU
 TV = ('tvReduced acquire.us present.us limit.us poll.us vrPass.us '
       'tvSkipped presents limitCalls lastLimit interval.us acquires').split()
-LINE = re.compile(r'^PSVR2 T(19|20|21|22|23|24|25|26|27|28|29|30|31|32|34|35|36|37|53) S00 ([\w.]+) (\d+) ')
+LINE = re.compile(r'^PSVR2 T(19|20|21|22|23|24|25|26|27|28|29|30|31|32|34|35|36|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68|69|70|71|72|73|74|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99|100|101) S00 ([\w.]+) (\d+) ')
 
 
 def windows(lines):
@@ -33,7 +33,7 @@ def windows(lines):
         key = event[6:]
         if key == 'over16ms67':
             key = 'overBudget'
-        fields = NEW + TV if build in ('23','24','25','26','27','28','29','30','31','32','34','35','36','37','53') else NEW if build == '22' else FIELDS
+        fields = NEW + TV if build in ('23','24','25','26','27','28','29','30','31','32','34','35','36','38','39','40','41','42','43','44','45','46','47','48','49','50','51','52','54','55','56','57','58','59','60','61','62','63','64','65','66','67','68','69','70','71','72','73','74','75','76','77','78','79','80','81','82','83','84','85','86','87','88','89','90','91','92','93','94','95','96','97','98','99','100','101') else NEW if build == '22' else FIELDS
         if key not in fields:
             continue
         if key != fields[len(row)]:
@@ -42,7 +42,7 @@ def windows(lines):
             row[key] = int(value)
         if len(row) == len(fields):
             row.setdefault('target.hz',60)
-            if row['batch'] in (0,1) and row['overBudget'] <= 300 and row['target.hz'] in ((60,90,120) if build in ('24','25','26','27','28','29','30','31','32','34','35','36','37','53') else (60,90)):
+            if row['batch'] in (0,1) and row['overBudget'] <= 300 and row['target.hz'] in ((60,90,120) if build in ('24','25','26','27','28','29','30','31','32','34','35','36','38','39','40','41','42','43','44','45','46','47','48','49','50','51','52','54','55','56','57','58','59','60','61','62','63','64','65','66','67','68','69','70','71','72','73','74','75','76','77','78','79','80','81','82','83','84','85','86','87','88','89','90','91','92','93','94','95','96','97','98','99','100','101') else (60,90)):
                 yield dict(row, build=build, eye=eye)
             row = {}
 
@@ -65,7 +65,7 @@ def summarize(rows):
         if gpu:
             print('GPU timeline (ms)', '  '.join(k[:-3]+'='+ms(k) for k in GPU),
                   'samples', sum(r['gpu.samples'] for r in samples))
-        elif build in ('22','23','24','25','26','27','28','29','30','31','32','34','35','36','37','53'):
+        elif build in ('22','23','24','25','26','27','28','29','30','31','32','34','35','36','38','39','40','41','42','43','44','45','46','47','48','49','50','51','52','54','55','56','57','58','59','60','61','62','63','64','65','66','67','68','69','70','71','72','73','74','75','76','77','78','79','80','81','82','83','84','85','86','87','88','89','90','91','92','93','94','95','96','97','98','99','100','101'):
             print('GPU timing off or unavailable')
         if reduced is not None:
             intervals = 300 * len(samples)
@@ -84,7 +84,7 @@ if __name__ == '__main__':
         lines = log.readlines()
     rows = list(windows(lines))
     if not rows:
-        sys.exit('No complete Test 19–32 and 34–37 and 53 windows in this log.')
+        sys.exit('No complete Test 19–32 and 34–36 and 38–52 and 54–101 windows in this log.')
     summarize(rows)
     for key in HEAP:
         values = [int(m[1]) for line in lines if (m := re.match(

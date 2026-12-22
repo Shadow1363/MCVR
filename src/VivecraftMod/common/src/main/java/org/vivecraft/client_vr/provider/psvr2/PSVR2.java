@@ -40,6 +40,24 @@ public final class PSVR2 extends NullVR {
     private StereoBuffers output;
     private boolean opened, lossless, activeFour;
     private boolean pendingCapture;
+    private static MethodHandle questProbe;
+    public static boolean questReady() {
+        if (!quest()) return false;
+        try {
+            if (questProbe == null) {
+                Class<?> startup = Class.forName("ClientStartup25", false, ClassLoader.getSystemClassLoader());
+                questProbe = MethodHandles.publicLookup().findStatic(startup, "psvr2",
+                    MethodType.methodType(int.class, int.class, float[].class, ByteBuffer.class,
+                        ByteBuffer.class, ByteBuffer.class));
+            }
+            return (int) questProbe.invokeExact(47, (float[]) null, (ByteBuffer) null,
+                (ByteBuffer) null, (ByteBuffer) null) == 1;
+        } catch (Throwable error) {
+            if (error instanceof Error fatal) throw fatal;
+            throw new IllegalStateException("Quest connection check failed", error);
+        }
+    }
+
     public static boolean quest() { return Boolean.getBoolean("mcvr.quest"); }
     private int streamRate;
     private QuestControls touch = new QuestControls();
@@ -202,7 +220,10 @@ public final class PSVR2 extends NullVR {
         }
         if (status != 0) {
             if (quest()) {
-                initStatus = "Quest unavailable (" + status + "). Open Ghost VR Wireless and reconnect.";
+                output.close();
+                output = null;
+                initStatus = status == -5 ? "Quest video could not start. Close other apps and retry VR."
+                    : "Quest unavailable (" + status + "). Connect in Ghost VR Wireless and retry VR.";
                 return false;
             }
             initStatus = "PS VR2 initialization failed (" + status + ")";
@@ -449,13 +470,16 @@ public final class PSVR2 extends NullVR {
         }
     }
 
-    private void grip(SenseHand hand, boolean world, boolean arrow) {
+    private boolean grip(SenseHand hand, boolean world, boolean arrow) {
         hand.routeArrow(arrow);
         boolean climb = getInputAction(MOD.keyClimbeyGrab).isEnabledRaw(logical(hand));
-        button(MOD.keyClimbeyGrab, hand, world && climb, hand.down(GRIP));
-        button(MOD.keyVRInteract, hand, world && !climb, hand.down(arrow ? GRIP | TRIGGER : GRIP));
+        boolean cycle = hand.routeGrip(world, dh.vrSettings.psGripHotbar, climb || arrow ||
+            getInputAction(MOD.keyVRInteract).isEnabledRaw(logical(hand)));
+        button(MOD.keyClimbeyGrab, hand, world && climb && !cycle, hand.down(GRIP));
+        button(MOD.keyVRInteract, hand, world && !climb && !cycle, hand.down(arrow ? GRIP | TRIGGER : GRIP));
         button(GuiHandler.KEY_KEYBOARD_CLICK, hand, context == 2, hand.down(TRIGGER));
         button(GuiHandler.KEY_KEYBOARD_SHIFT, hand, context == 2, hand.down(GRIP));
+        return cycle;
     }
 
     @Override public void processInputs() {
@@ -470,12 +494,12 @@ public final class PSVR2 extends NullVR {
 
             boolean bow = world && effects.bowInput();
             boolean arrowOff = bow && effects.arrowOffhand();
-            grip(main, world, bow && !arrowOff);
-            grip(off, world, arrowOff);
+            boolean next = grip(right, world, bow && (right == off ? arrowOff : !arrowOff));
+            boolean previous = grip(left, world, bow && (left == off ? arrowOff : !arrowOff));
             bind(MOD.keyFreeMoveStrafe, move, world, move.x, move.y);
             bind(MOD.keyRotateAxis, turn, world, turn.x, 0);
-            button(MOD.keyHotbarNext, turn, world, turn.y > .7f);
-            button(MOD.keyHotbarPrev, turn, world, turn.y < -.7f);
+            button(MOD.keyHotbarNext, next ? right : turn, world, next || turn.y > .7f);
+            button(MOD.keyHotbarPrev, previous ? left : turn, world, previous || turn.y < -.7f);
             button(mc.options.keyAttack, main, world && (!bow || arrowOff), main.down(TRIGGER));
             button(mc.options.keyUse, off, world && !arrowOff, off.down(TRIGGER));
             button(mc.options.keyJump, right, world, right.down(CROSS));

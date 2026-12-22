@@ -22,6 +22,7 @@ final class SenseHand {
         if (!tracked || !valid || context != mode || suppress) {
             // Never turn a held trigger into a new click when a menu opens or tracking resumes.
             blocked = raw;
+            gripHeld = slotGrip = false;
             centered = false;
         }
         tracked = valid;
@@ -35,6 +36,17 @@ final class SenseHand {
         float scale = centered && radius > deadzone ? Math.min(1f, (radius - deadzone) / (1f - deadzone)) / radius : 0;
         x = sx * scale;
         y = sy * scale;
+    }
+
+    private boolean gripHeld, slotGrip;
+
+    // Choose once per squeeze. Moving over the wrist or a ladder while
+    // cycling slots must not turn the same squeeze into an interaction.
+    boolean routeGrip(boolean world, boolean enabled, boolean reserved) {
+        boolean held = world && down(GRIP);
+        if (!held || !gripHeld) slotGrip = held && enabled && !reserved;
+        gripHeld = held;
+        return slotGrip;
     }
 
     private boolean arrowTrigger;

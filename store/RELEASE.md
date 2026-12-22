@@ -1,18 +1,23 @@
-# MCVR v0.6 · Stereo frame generation
+**[Download MCVR v0.9.3 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.9.3/PPSA73642.zip)**
 
-MCVR now remembers native 120 Hz after a successful startup. The FPS overlay shows rendered, generated and submitted stereo frames separately. Minecraft’s FPS limiter is bypassed during tracked VR gameplay. Headset pacing remains active.
+If you installed Test 100, you already have this build (PPSA73642, 00.008.100).
 
-## Setup
+## Hunger Games
 
-1. Back up your worlds and install the complete **PPSA73642.zip** app folder (version **00.006.036**). Minecraft Java Edition ownership is required.
-2. For optional frame generation, place your own compatible **Lossless.dll** in **PPSA73642/lossless/**. No DLL or proprietary shader pack is included. The launcher stereo test is optional.
-3. Open **VR Settings → PS VR2 & Sense → Display & Frame Gen**. Select **Lossless 2x** or **Lossless 4x**, enable **FPS overlay** and restart VR. Start at 1024 pixels per eye with shaders off.
-4. **Adaptive 4x** defaults to on. It steps down to 2x under sustained load and returns to 4x after recovery. Disable it to keep fixed 4x.
+Choose **Fabric MCVR → Minigames → Hunger Games** on Minecraft Java 26.3. Play Cavern Large with 2–8 players, including up to four on one console. P1 holds D-pad Right to start. Choose Legacy, Modern or Buffed loot and play solo or in teams.
 
-## Performance and limitations
+Chests refill at two and four minutes by default. At five minutes survivors return to their lamps. The 33 × 33 border stays fixed throughout sudden death. The red bar tracks survivors. Start another round without reloading the world.
 
-Frame generation is experimental and off by default. PS5 Pro testing confirmed fixed 2x and 4x. One fixed 4x sample at 1600 pixels per eye reached 73.5 stereo submissions per second. The new adaptive mode and limiter bypass passed local checks and still need console validation. A 120 Hz target does not guarantee 120 FPS. If you notice input delay or visual artifacts, disable generation and restart VR.
+Create a fresh minigame world to get the latest pack. Existing saves keep their installed rules. Fire spread is disabled in new Hunger Games and Tumble worlds.
 
-The launcher also offers experimental 7 GB and 8 GB Java heap presets. The default remains 4 GB. Shader packs can still stall during world loading. Join with shaders off before enabling them.
+## Organiz Inventory
 
-[Setup and logs](https://github.com/Shadow1363/MCVR/blob/v0.6/lsfg/README.md) · [Compatibility](https://github.com/Shadow1363/MCVR/blob/v0.6/docs/COMPATIBILITY.md) · [Credits](https://github.com/Shadow1363/MCVR/blob/v0.6/CREDITS.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.6/docs/BUILD.md)
+Press **Sort** beside the survival inventory recipe book with an empty cursor. Keep the screen open while matching stacks merge. The first sword, pickaxe, axe and food stack move to the front of the hotbar. Armor, offhand and crafting slots stay in place. Disable the mod per instance under **Mods → Installed**.
+
+## PS VR2
+
+- **VR Settings → PS VR2 & Sense → Seated controls** keeps both controllers and the menu pointer active. Cross jumps and Circle crouches. Head height no longer triggers either action.
+- **L1 / R1 hotbar** is on by default. Grabbing, drawing a bow and wrist selection take priority.
+- Spyglass rendering now matches the eye buffer size with Vitrail shaders to reduce repeated allocations. Long-session stability still needs testing.
+
+[Hunger Games guide](https://github.com/Shadow1363/MCVR/blob/v0.9.3/docs/HUNGER-GAMES.md) · [Setup](https://github.com/Shadow1363/MCVR/blob/v0.9.3/README.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.9.3/docs/BUILD.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v0.9.3/CREDITS.md)

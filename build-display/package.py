@@ -4,10 +4,10 @@ from hashlib import sha256
 from io import BytesIO
 import json,shutil,subprocess
 w=Path('build-display')
-out=Path('PSVR2-test-53')
+out=Path('PSVR2-test-101')
 out.mkdir(exist_ok=True)
 title='PPSA73642'
-version='00.008.053'
+version='00.008.101'
 app=w/title
 j=app/'assets/java25'
 candidate=out/(title+'.zip')
@@ -16,7 +16,13 @@ if not app.exists(): shutil.copytree(w/'PPSA99874',app)
 # ProsperoBuild.VERSION gates 316-only Fabric startup. Keep the upstream compatibility version.
 identity=f'app_version=01.000.316\ntitle_id={title}\n'.encode()
 (j/'classes/prosperocraft-build.properties').write_bytes(identity)
-assert 'BUILD SUCCESSFUL' in (w/'fabric53.log').read_text()
+assert 'BUILD SUCCESSFUL' in (w/'fabric101.log').read_text()
+assert 'PASS inventory button and 500 sort plans' in (w/'couch101.log').read_text()
+assert 'PASS Vivecraft loaded, TV seats and headset transitions' in (w/'couch101.log').read_text()
+assert 'PASS hybrid renderer mixins and headset state restoration' in (w/'couch101.log').read_text()
+assert 'BUILD SUCCESSFUL' in (w/'couch101.log').read_text()
+for check in ('PASS spectator bumpers with closed menu','PASS shared forcefield texture mixin','PASS Lava Rises hold threshold, lobby gate, cancel, single start'):
+ assert check in (w/'couch101.log').read_text()
 assert 'integrity: valid' in (w/'link2.log').read_text()
 
 base=Path('inputs/PPSA99874.zip')
@@ -26,18 +32,142 @@ assert digest(w/'baseline.bin')=='493dbd6f1098b6726b0221b46edeede5a07aaa1d54c2cc
 assert digest(w/'psvr2.bin')!=digest(w/'baseline.bin')
 assert digest(j/'lib/modules')=='ab25d50269f303a4d2f6718e610f80afd8d512916ce3fee1e654b28cd258305e'
 binary=(w/'psvr2.bin').read_bytes()
+runtime_object=w/'zgc10/embedded-jvm.o'
+assert str(runtime_object) in (w/'psvr2.rsp').read_text()
+assert digest(runtime_object)==(w/'zgc10/verified.sha256').read_text().strip()
+assert '129-embedded-jvm.o' not in (w/'psvr2.rsp').read_text()
 assert b'PPSA99874' not in binary and b'Forest\0' not in binary
-for tag in [b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T53',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
+for tag in [b'output.firstStereo',b'mirror.disable',b'output.hybridTV',b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T101',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
  assert tag in binary,tag
 shutil.copyfile(w/'psvr2.bin',app/'eboot.bin')
 classes={p.name:p.read_bytes() for p in (w/'classes').glob('*.class')}
 for name,data in classes.items():
  assert data[:8]==bytes.fromhex('cafebabe00000045')
  (j/'classes'/name).write_bytes(data)
+subprocess.run(['python3','minigames/tools/validate.py',str(w/'games')],check=True)
+games=json.loads((w/'games/minigames.json').read_text())
+resources={name:(w/'games'/name).read_bytes() for name in ['minigames.json']+[g['id']+'.zip' for g in games]}
+for game in games:
+ for world in game['worlds']:
+  pin=world.get('map',{})
+  if pin.get('url','').startswith('bundled:'):
+   name=world['id']+'-map.zip'
+   data=(w/name).read_bytes()
+   assert len(data)==pin['size'] and __import__('hashlib').sha256(data).hexdigest()==pin['hash']
+   resources[name]=data
+lava=resources['lava.zip']
+with ZipFile(BytesIO(lava)) as pack:
+ tiles=pack.read('data/mcvr_lava/function/tile.mcfunction').decode().splitlines()
+ assert len(tiles)==32
+ covered=set()
+ for i in range(16):
+  clean,fill=tiles[i*2:i*2+2]
+  assert all(f'#tile internal matches {i} ' in line for line in (clean,fill))
+  coords=fill.split(' run fill ')[1].split()
+  assert coords[6:]==['lava'] and coords[1]==coords[4]=='~'
+  x,z,X,Z=[int(coords[j][1:]) for j in (0,2,3,5)]
+  assert clean.endswith(f'fill ~{x} ~ ~{z} ~{X} ~3 ~{Z} air replace #lavarising:illegal')
+  cells={(a,b) for a in range(x,X+1) for b in range(z,Z+1)}
+  assert 0<len(cells)<=1681 and covered.isdisjoint(cells)
+  covered.update(cells)
+ assert covered=={(a,b) for a in range(-80,81) for b in range(-80,81)}
+ assert b'mcvr_lava:main' in pack.read('data/lavarising/function/system/riser/main.mcfunction')
+infection=resources['infection.zip']
+for payload,ns in [(lava,'lavarising'),(infection,'infection')]:
+ with ZipFile(BytesIO(payload)) as datapack:
+  folder='data/'+ns+'/function/'
+  assert b'gamerule immediate_respawn true' in datapack.read(folder+'load.mcfunction')
+  assert b'gamemode survival' in datapack.read(folder+'mcvr_wait.mcfunction')
+  winners=[file for file in datapack.namelist() if file.startswith(folder+'system/win/') and '/go' in file]
+  assert len(winners)==(4 if ns=='lavarising' else 2)
+  assert all(b'#mcvr_return' in datapack.read(file) for file in winners)
+for name,data in resources.items():(j/'classes'/name).write_bytes(data)
 with ZipFile(base) as src,ZipFile(BytesIO(src.read('PPSA99874/assets/java25/client-probe.jar'))) as old,ZipFile(j/'client-probe.jar','w',ZIP_DEFLATED) as new:
+ for name,data in resources.items():new.writestr(name,data)
  for item in old.infolist():
   if item.filename not in classes:new.writestr(item,identity if item.filename=='prosperocraft-build.properties' else old.read(item))
  for name,data in sorted(classes.items()):new.writestr(ZipInfo(name),data,ZIP_DEFLATED)
+couch=j/'ports/couchcraft-mcvr.jar'
+shutil.copyfile('couchcraft/build/libs/couchcraft-0.2.0+mcvr.39.jar',couch)
+organizer=j/'ports/organiz-inventory.jar'
+shutil.copyfile('couchcraft/build/libs/organiz-inventory.jar',organizer)
+with ZipFile(organizer) as inventory:
+ assert not inventory.testzip() and json.loads(inventory.read('fabric.mod.json'))['id']=='organiz_inventory'
+ assert 'dev/mcvr/organize/mixin/InventoryMixin.class' in inventory.namelist()
+ assert not any(n.startswith('dev/couchcraft/') for n in inventory.namelist())
+playit=j/'ports/mcvr-playit.jar'
+shutil.copyfile('couchcraft/build/libs/mcvr-playit.jar',playit)
+with ZipFile(playit) as lan:
+ assert not lan.testzip() and json.loads(lan.read('fabric.mod.json'))['id']=='mcvr_playit'
+ assert {'PLAYIT-LICENSE.txt','dev/mcvr/lan/mixin/LanMixin.class','gg/playit/PlayitAgent.class','dev/mcvr/lan/LanSession.class'} <= set(lan.namelist())
+ assert 'PASS LAN port fallback and loopback' in (w/'couch101.log').read_text()
+ for hook in ['LanPortMixin','ListenerAccess','WorldPortMixin']:
+  assert 'dev/mcvr/lan/mixin/'+hook+'.class' in lan.namelist()
+ assert 'PASS LAN lifecycle and mixin' in (w/'couch101.log').read_text()
+with ZipFile(couch) as jar:
+ assert 'gg/playit/PlayitAgent.class' not in jar.namelist()
+ screen=jar.read('dev/couchcraft/gui/MinigamesScreen.class')
+ assert b'Save worlds' in screen and b'saveMinigames' in screen
+ assert b'textures/minigames/' in jar.read('dev/couchcraft/gui/MinigamesScreen$GameRow.class')
+ for game in [g['id'] for g in games]:
+  icon=Path('minigames',game,'pack.png')
+  if icon.exists():assert jar.read('assets/couchcraft/textures/minigames/'+game+'/pack.png')==icon.read_bytes()
+ assert b'deleteLevel' in jar.read('dev/couchcraft/context/MatchReturn.class')
+ assert 'dev/couchcraft/context/JoinDelay.class' in jar.namelist()
+ assert 'PASS local join delay' in (w/'couch101.log').read_text()
+ assert 'PASS victory return' in (w/'couch101.log').read_text()
+ assert 'PASS flooded arena model' in (w/'couch101.log').read_text()
+ for hook in ('LavaLevelMixin','LavaContactMixin'):
+  assert hook in json.loads(jar.read('couchcraft.mixins.json'))['client']
+  assert 'dev/couchcraft/mixin/'+hook+'.class' in jar.namelist()
+ assert b'waterTicksSkipped' in jar.read('dev/couchcraft/context/LavaFront.class')
+ assert 'MinigamesTitleMixin' in json.loads(jar.read('couchcraft.mixins.json'))['client']
+ assert b'createCouchGame' in jar.read('dev/couchcraft/gui/MinigamesScreen.class')
+ assert 'PASS Minigames title mixin' in (w/'couch101.log').read_text()
+ assert 'WorldBorderRendererMixin' in json.loads(jar.read('couchcraft.mixins.json'))['client']
+ assert b'shareForcefield' in jar.read('dev/couchcraft/mixin/WorldBorderRendererMixin.class')
+ assert b'trigger setup set ' in jar.read('dev/couchcraft/input/PadController$Match.class')
+ assert 'PauseScreenMixin' in json.loads(jar.read('couchcraft.mixins.json'))['client']
+ ids=json.loads(jar.read('mcvr-minigames/catalog.json'))
+ assert ids==json.loads(Path('minigames/catalog.json').read_text())
+ for game_id in ids:
+  definition=json.loads(jar.read(f'mcvr-minigames/{game_id}/game.json'))
+  assert definition==json.loads(Path(f'minigames/{game_id}/game.json').read_text())
+  assert definition['trigger']>0 and game_id+'.zip' in resources
+ assert 'dev/couchcraft/input/LavaCountdown.class' in jar.namelist()
+ assert json.loads(jar.read('fabric.mod.json'))['id']=='couchcraft'
+ assert 'sodium' not in json.loads(jar.read('fabric.mod.json'))['breaks']
+ for hook in ('VoiceListenerMixin','VoiceHudMixin','VoiceKeyMixin','VoiceTalkMixin','VoiceInputMixin','VoiceMonitorMixin','VoiceSendMixin','VoicePlaybackMixin','VoiceManagerMixin'):
+  assert hook.encode() in jar.read('couchcraft.mixins.json')
+  assert 'dev/couchcraft/mixin/'+hook+'.class' in jar.namelist()
+ assert b'VoiceChannelMixin' in jar.read('couchcraft.mixins.json')
+ assert b'VitrailRegistryMixin' in jar.read('couchcraft.mixins.json')
+ assert b'shaderRegistryStamp' in jar.read('dev/couchcraft/mixin/VitrailRegistryMixin.class')
+ assert not any(n.startswith('dev/vitrail/') for n in jar.namelist())
+ assert b'playerFrame' in jar.read('dev/couchcraft/mixin/VitrailViewMixin.class')
+ assert b'Compositor' in jar.read('dev/couchcraft/context/Hybrid.class')
+ assert b'hybrid deferred guest screen' in jar.read('dev/couchcraft/mixin/MinecraftMixin.class')
+ assert b'HybridTV' in jar.read('dev/couchcraft/context/Hybrid.class')
+ controller=jar.read('dev/couchcraft/input/PadController.class')
+ assert b'SDL_WarpMouseInWindow' not in controller and b'onMove' in controller
+ assert jar.read('OfflineSkins-MIT.txt')==Path('notices/OfflineSkins-MIT.txt').read_bytes()
+ assert b'cachedImages/skins' in jar.read('dev/couchcraft/skin/CouchSkins.class')
+ assert b'openChatScreen' in controller and b'focusHotbar' in controller
+ assert b'SUCCESSFULLY_LOADED' in jar.read('dev/couchcraft/net/GuestPacks.class')
+ assert b'finishCouchUser' in jar.read('dev/couchcraft/net/OnlineGuest.class')
+ assert b'touchpadMouse' in controller and b'toggleCrouch' in controller
+ assert b'checkpoint' in jar.read('dev/couchcraft/input/ConsolePads.class')
+ assert b'positionPackets=' in jar.read('dev/couchcraft/context/PlayerContext.class')
+ assert b'mcvr.online.guest.' in jar.read('dev/couchcraft/net/OnlineGuest.class')
+ assert b'putIfAbsent' in jar.read('dev/couchcraft/context/Couch$JoinQueue.class')
+ assert b'takeCouchUser' in jar.read('dev/couchcraft/net/OnlineGuest.class')
+ assert {'OnlineMinecraftMixin','ClientHandshakePacketListenerImplMixin','PlayerInfoMixin','access.SkinInvoker'} <= set(json.loads(jar.read('couchcraft.mixins.json'))['client'])
+ assert b'mcvr.guest.java.' in jar.read('dev/couchcraft/gui/ProfileSelectScreen.class')
+ assert b'SearchKeyboard' in controller
+ assert b'CreativeState' in jar.read('dev/couchcraft/context/PlayerContext.class')
+ assert not any('CreativeSmoke' in n for n in jar.namelist())
+ assert b'ps5-slot:' in jar.read('dev/couchcraft/input/Gamepad.class')
+ assert jar.read('LICENSE')==Path('notices/Couchcraft-MIT.txt').read_bytes()
 mod=j/'ports/vivecraft-psvr2.jar'
 shutil.copyfile(next(Path('VivecraftMod/build/libs').glob('*fabric.jar')),mod)
 art={'icon0.png':w/'icon0.png','pic0.dds':w/'mcvr.dds','pic1.dds':w/'mcvr.dds'}
@@ -48,13 +178,7 @@ metadata.update(attribute=0x62000000, attribute3=0x4080c40,titleId=title,concept
 metadata['localizedParameters']['en-US']['titleName']='MCVR'
 param.write_text(json.dumps(metadata,indent=2)+'\n')
 # Preserve relative links in the packaged credits.
-credits=['CREDITS.md','NOTICE','LICENSE','sources.json','src/ProsperoCraft/NOTICE','src/ProsperoCraft/LICENSE','src/Ghost-VR/LICENSE','src/Ghost-VR/THIRD_PARTY_NOTICES.md','src/VivecraftMod/LICENSE.md']
-deps=w/'quest/wivrn-deps'
-for path,name in [(w/'quest/wivrn-src/COPYING','WiVRn'),(deps/'openssl-3.5.5/LICENSE.txt','OpenSSL'),
- (deps/'OpenXR-SDK-release-1.1.58/LICENSE','OpenXR'),(deps/'pfr-boost-1.89.0/LICENSE_1_0.txt','Boost-PFR'),
- (deps/'monado-f037264d23e2472a444a157370647fcd601ed81b/LICENSE','Monado'),
- (deps/'eigen-3.4.0/COPYING.MPL2','Eigen')]:
- shutil.copyfile(path,app/'licenses'/('Quest-'+name+'.txt'))
+credits=['CREDITS.md','couchcraft/src/playit/resources/PLAYIT-LICENSE.txt','NOTICE','LICENSE','sources.json','src/ProsperoCraft/NOTICE','src/ProsperoCraft/LICENSE','src/Ghost-VR/LICENSE','src/Ghost-VR/THIRD_PARTY_NOTICES.md','src/VivecraftMod/LICENSE.md']
 credits.extend(str(p) for p in Path('notices').iterdir() if p.is_file() and not p.name.startswith('.'))
 for path in credits:
  dst=app/'licenses/MCVR'/path
@@ -64,7 +188,13 @@ shutil.copytree('Ghost-VR/LICENSES',app/'licenses/MCVR/src/Ghost-VR/LICENSES',di
 shutil.copyfile('ProsperoCraft/NOTICE',app/'licenses/ProsperoCraft-NOTICE.txt')
 for path,name in [('Ghost-VR/LICENSE','Ghost-VR-LICENSE.txt'),('Ghost-VR/THIRD_PARTY_NOTICES.md','Ghost-VR-NOTICES.md'),('VivecraftMod/LICENSE.md','Vivecraft-LICENSE.md')]:
  shutil.copyfile(path,app/'licenses'/name)
-(app/'licenses/PSVR2-TEST.txt').write_text("""MCVR v0.7 Quest preview 53, 2026-12-18. No upstream endorsement or console validation.
+deps=w/'quest/wivrn-deps'
+for path,name in [(w/'quest/wivrn-src/COPYING','WiVRn'),(deps/'openssl-3.5.5/LICENSE.txt','OpenSSL'),
+ (deps/'OpenXR-SDK-release-1.1.58/LICENSE','OpenXR'),(deps/'pfr-boost-1.89.0/LICENSE_1_0.txt','Boost-PFR'),
+ (deps/'monado-f037264d23e2472a444a157370647fcd601ed81b/LICENSE','Monado'),
+ (deps/'eigen-3.4.0/COPYING.MPL2','Eigen')]:
+ shutil.copyfile(path,app/'licenses'/('Quest-'+name+'.txt'))
+(app/'licenses/PSVR2-TEST.txt').write_text("""MCVR Quest Test 101, 2026-12-22. No upstream endorsement or console validation.
 ProsperoCraft 01.000.316 modified with a VR startup bridge and optional Fabric mod selection.
 MCVR uses PPSA73642 and separate library storage. Reports and mod suggestions are optional.
 PS VR2 output uses Ghost-VR PS5XR and core/gvr_stats.c, modified from revision 676174a94f62cd0e0cc505efd60c35e051ded1d6
@@ -77,9 +207,29 @@ https://github.com/Swordpdf/PS5SX2
 No Lossless Scaling shaders or DLL are included.
 All bundled upstream validation records apply only to their original inputs.
 """)
+forward=app/'assets/mcvr-home'
+forward.mkdir(exist_ok=True)
+# Standalone creation is paused. Retain the file list for removing existing apps.
+# Reuse the exact launcher icon set and include shell-sized copies.
+import base64,re
+tiles=j/'home-icons'
+tiles.mkdir(exist_ok=True)
+images=re.findall(r'"(iVBOR[^"]+)"',Path('ProsperoCraft/client/launcher/java/ProsperoWebIcons.java').read_text())
+assert len(images)==32
+for idx,encoded in enumerate(images):
+ subprocess.run(['magick','png:-','-filter','point','-resize','432x432','-gravity','center','-background','#06162f','-extent','512x512','-alpha','remove','-strip','PNG24:'+str(tiles/f'{idx}.png')],input=base64.b64decode(encoded),check=True)
+shutil.copyfile(app/'sce_sys/icon0.png',tiles/'32.png')
+runtime={}
+for entry in sorted(app.rglob('*')):
+ rel=entry.relative_to(app).as_posix()
+ if not entry.is_file() or rel.startswith(('assets/mcvr-home/','lossless/')) or entry.suffix.lower()=='.dll' or rel in ('sce_sys/param.json','sce_sys/icon0.png'): continue
+ assert not entry.is_symlink()
+ runtime[rel]=digest(entry)
+(forward/'runtime.json').write_text(json.dumps(runtime))
 with ZipFile(candidate,'x',ZIP_DEFLATED) as z:
  for file in sorted(app.rglob('*')):
   # User-provided Lossless Scaling files must never enter an install archive.
+  if forward in file.parents and file.name!='runtime.json': continue
   if file.relative_to(app).parts[0].lower() == 'lossless' or file.suffix.lower()=='.dll':
    continue
   if file.is_file():
@@ -88,25 +238,38 @@ with ZipFile(candidate,'x',ZIP_DEFLATED) as z:
    z.writestr(info,file.read_bytes(),ZIP_DEFLATED)
 with ZipFile(candidate) as z,ZipFile(base) as original:
  assert not z.testzip()
+ assert title+'/assets/mcvr-home/eboot.bin' not in z.namelist()
  installed=json.loads(z.read('PPSA73642/sce_sys/param.json'))
  expected=json.loads(original.read('PPSA99874/sce_sys/param.json'))
  expected['localizedParameters']['en-US']['titleName']='MCVR'
  expected.update(attribute=0x62000000, attribute3=0x4080c40,titleId=title,conceptId=title[4:],contentId="IV9999-"+title+"_00-MCVRPSVR20000001",contentVersion=version)
  assert installed==expected
- for flag in (b'-Xmx3072m',b'-Xmx4096m',b'-Xmx5120m',b'-Xmx6144m',b'-Xmx7168m',b'-Xmx8192m',b'-Dmcvr.heap=7',b'-Dmcvr.heap=8',b'-XX:SoftMaxHeapSize=6144m',b'-XX:SoftMaxHeapSize=7168m',b'-Dmcvr.heap=6',b'-XX:SoftMaxHeapSize=5120m',b'-XX:SoftMaxHeapSize=2304m',b'-XX:SoftMaxHeapSize=3072m',b'-XX:SoftMaxHeapSize=4096m',b'mcvr-heap.boot',b'heap.max.mib'):
+ assert b'-Xmx4096m' not in binary and b'-Dmcvr.heap=4' not in binary
+ for gb in (9,11,12):
+  assert f'-Xmx{gb*1024}m'.encode() not in binary and f'-Dmcvr.heap={gb}'.encode() not in binary
+ with ZipFile(BytesIO(z.read(title+'/assets/java25/ports/lwjgl-3.4.3-ps5-platform.jar'))) as platform:
+  assert platform.read('org/lwjgl/system/Configuration.class').startswith(bytes.fromhex('cafebabe'))
+ for gb in (3,5,6,7,8,10):
+  assert f'-Xmx{gb*1024}m'.encode() in binary and f'-Dmcvr.heap={gb}'.encode() in binary
+  assert f'-XX:SoftMaxHeapSize={2304 if gb==3 else 8192 if gb==10 else (gb-1)*1024}m'.encode() in binary
+ for flag in (b'mcvr-heap.boot',b'heap.max.mib'):
   assert flag in binary,flag
  assert not any(n.lower().endswith('.dll') for n in z.namelist())
- assert b'quest.worker.stack' in binary
- assert b'quest.discovery.start' in binary and b'MCVR Quest' in binary and b'VR headset' in binary
- assert b'mcvr.quest' in classes['ClientStartup25.class']
  assert b'lsfg.bytes' in binary and b'lsfg.midpoint.eyes' in binary and b'lsfg.modules' in binary
  assert b'Lossless.dll' in classes['ProsperoLauncher.class'] and b'Lossless Scaling' in binary
- for size in (7,8): assert f'Test  {size} GB (experimental)'.encode() in classes['ProsperoHeap.class']
- assert b'High  6 GB (experimental)' in classes['ProsperoHeap.class']
+ assert b'GB (experimental)' in classes['ProsperoHeap.class']
+ assert b'Default  8 GB (tested on PS5 Pro)' in classes['ProsperoHeap.class']
+ assert b'High  6 GB (tested on PS5)' in classes['ProsperoHeap.class']
  assert b'frame.%s' in binary and b'queueSubmit.us' in binary
  for name,path in art.items(): assert z.read('PPSA73642/sce_sys/'+name)==path.read_bytes()
  assert b'MCVR' in classes['ProsperoWebPage.class'] and b'MCVR' in classes['ProsperoTheme.class']
  assert b'gaze.valid.percent' not in binary
+ assert z.read('PPSA73642/assets/java25/ports/organiz-inventory.jar')==organizer.read_bytes()
+ assert z.read('PPSA73642/assets/java25/ports/mcvr-playit.jar')==playit.read_bytes()
+ assert z.read('PPSA73642/assets/java25/ports/couchcraft-mcvr.jar')==couch.read_bytes()
+ assert sum('/licenses/Quest-' in n for n in z.namelist())==6
+ assert b'quest.discovery.start' in binary and b'quest.capture.ready' in binary
+ assert b'mcvr.quest' in classes['ClientStartup25.class']
  assert len(z.namelist())==len(set(z.namelist()))
  assert all(n.startswith('PPSA73642/') and '..' not in Path(n).parts for n in z.namelist())
  names={n.replace('PPSA99874/',title+'/',1):n for n in original.namelist()}
@@ -117,15 +280,39 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
  assert z.read('PPSA73642/eboot.bin')==(w/'psvr2.bin').read_bytes()
  with ZipFile(BytesIO(z.read('PPSA73642/assets/java25/client-probe.jar'))) as probe:
   assert not probe.testzip()
+  assert 'ProsperoTile.class' in probe.namelist() and b'--mcvr-instance' in binary
+  for idx in range(33):
+   assert z.read(f'{title}/assets/java25/home-icons/{idx}.png')[16:24]==bytes.fromhex('0000020000000200')
+  assert b'Hybrid TV routing must precede VR output' in probe.read('ClientStartup25.class')
+  assert b'Link playit.gg' in probe.read('ProsperoLauncher.class')
+  assert b'TRIANGLE  playit.gg' not in probe.read('ProsperoLauncher.class')
+  assert b'.playit-account' in probe.read('ProsperoLibrary.class')
+  assert b'Restore both mods' in probe.read('ProsperoLauncher.class') and b'createCouchGame' in probe.read('ProsperoLauncher.class')
+  assert b'Server [BETA]' not in binary and b'srv-action' not in probe.read('ProsperoWebPage.class')
+  assert b'change-icon' in probe.read('ProsperoWebPage.class') and b'mcvr-icon.png' in probe.read('ProsperoLibrary.class')
+  assert b'Guest accounts' in binary and b'Guest accounts' in probe.read('ProsperoLauncher.class')
+  assert b'finishCouchUser' in probe.read('ProsperoLauncher.class')
+  assert b'publishSeats' in probe.read('ProsperoLauncher.class') and b'mcvr.online.guest.' in probe.read('ProsperoLauncher.class')
+  assert b'takeCouchUser' in probe.read('ProsperoLauncher.class')
+  assert b'mcvr.guest.java.' in probe.read('ProsperoGuestAccounts.class')
+  assert b'couch-accounts-' in probe.read('ProsperoAccountStore.class')
+  assert 'GuestAccountTest.class' not in probe.namelist()
   assert b'Checking releases' in probe.read('ProsperoModrinth$VRSearch.class')
   assert b'Apply VR preset' in probe.read('ProsperoLauncher.class') and b'Approved' in binary
+  assert b'Vitrail needs Sodium 0.9.2' in probe.read('ProsperoDependencies.class')
+  assert b'pickVersion' in probe.read('ProsperoLauncher.class') and b'releases' in probe.read('ProsperoModrinth.class')
+  assert b'openModTab' in probe.read('ProsperoLauncher.class') and b'modDetails' in probe.read('ProsperoLauncher.class')
+  assert 'ProsperoModpack.class' in probe.namelist()
+  assert 'ProsperoWorlds.class' in probe.namelist()
+  assert b'Apply shader preset' in probe.read('ProsperoLauncher.class')
+  assert all(token in probe.read('ProsperoModrinth.class') for token in (b'FerriteCore',b'Mod Menu',b'Placeholder API',b'eXts2L7r',b'uXXizFIs',b'mOgUt4GM'))
   for key in (b'wlxCP3za',b'bAZQdGpg',b'fs5l9Q1U',b'T5V2fmpY',b'Q3nKuPKJ'):
    assert key in probe.read('ProsperoModrinth.class')
   assert b'Java memory (restart required)' in probe.read('ProsperoLauncher.class')
-  assert b'Standard  4 GB' in probe.read('ProsperoHeap.class') and b'Compact  3 GB' in probe.read('ProsperoHeap.class')
+  assert b'Default  8 GB' in probe.read('ProsperoHeap.class') and b'Compact  3 GB' in probe.read('ProsperoHeap.class')
   assert b'mcvr-heap.cfg' in probe.read('ProsperoHeap.class')
   for path in credits: assert z.read(title+'/licenses/MCVR/'+path)==Path(path).read_bytes()
-  for name,token in [('ProsperoLauncher',b'SKIPPED_PSVR2'),('ProsperoLibrary$Instance',b'Fabric PSVR2'),('ProsperoLibrary',b'MCVR'),('ProsperoWeb',b'ProsperoWebPage')]:
+  for name,token in [('ProsperoLauncher',b'SKIPPED_PSVR2'),('ProsperoLibrary$Instance',b'Fabric MCVR'),('ProsperoLibrary',b'MCVR'),('ProsperoWeb',b'ProsperoWebPage')]:
    data=probe.read(name+'.class')
    assert token in data and data==z.read(title+'/assets/java25/classes/'+name+'.class')
   assert probe.read('prosperocraft-build.properties')==identity==z.read(title+'/assets/java25/classes/prosperocraft-build.properties')
@@ -151,6 +338,8 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'ClientStartup25' in vr.read('org/vivecraft/client_vr/provider/psvr2/PSVR2.class')
   provider=vr.read('org/vivecraft/client_vr/provider/psvr2/PSVR2.class')
   assert b'prosperocraft.psvr2' in vr.read('org/vivecraft/mixin/client/ResourceLoadStateTrackerMixin.class')
+  assert b'HybridTV' in vr.read('org/vivecraft/mixin/client_vr/MinecraftVRMixin.class')
+  assert b'mcvr.hybrid' in vr.read('org/vivecraft/client_vr/provider/psvr2/HybridTV.class')
   assert b'SenseCursor' in vr.read('org/vivecraft/mixin/client_vr/MinecraftVRMixin.class')
   assert b'PS5_TEMPORARY_CONTROLS' in vr.read('org/vivecraft/client_vr/provider/psvr2/SenseCursor.class')
   feedback=vr.read('org/vivecraft/client/gui/settings/GuiPSFeedback.class')
@@ -176,10 +365,6 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   for hook in (b'acquireNextTexture()V', b'present()V', b'limitDisplayFPS(I)V', b'recordPresent', b'skipTV'):
    assert hook in mixin,hook
   assert b'recordShaderGui' in provider and b'frame.ui.lateEyes' in binary
-  assert b'QuestControls' in provider and b'menuPointer' in provider
-  assert b'menuPointer' in vr.read('org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.class')
-  assert b'submitCapture' in provider and b'mcvr.quest' in provider
-  assert b'quest' in vr.read('org/vivecraft/client_vr/render/helpers/ShaderHelper.class')
   assert b'activeRate' in provider and b'tvSkipped' in binary
   assert labels['vivecraft.options.PSVR_NEXT90']=='Native 90 Hz'
   assert '90 Hz' in labels['vivecraft.options.screen.psvr.90']
@@ -193,9 +378,11 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'PSVR_BATCH' in vr.read('org/vivecraft/client/gui/settings/GuiPSVRSettings.class')
   assert labels['vivecraft.options.PSVR_BATCH']=='Batch eye copies'
   assert b'recordMirror' in vr.read('org/vivecraft/mixin/client_vr/MinecraftVRMixin.class')
+  assert b'QuestControls' in provider and b'submitCapture' in provider
+  assert b'questReady' in vr.read('org/vivecraft/mixin/client/gui/screens/TitleScreenMixin.class')
   assert b'FrameStats' in provider and b'psBatch' in vr.read('org/vivecraft/client_vr/provider/psvr2/PSVR2$1.class')
   assert b'vkCmdCopyImageToBuffer' in vr.read('org/vivecraft/client_vr/provider/psvr2/StereoBuffers.class')
- record={'build':'MCVR v0.7 Quest Test 53','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
+ record={'build':'MCVR Quest Test 101','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
  # Promote root metadata from the tested ZIP separately after hardware approval.
  (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n')
  (out/'SHA256SUMS').write_text(record['zip_sha256']+'  PPSA73642.zip\n')

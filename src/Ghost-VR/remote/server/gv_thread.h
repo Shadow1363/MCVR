@@ -131,8 +131,12 @@ private:
 #endif
 			pthread_attr_destroy(&attr);
 		}
-		if (rc != 0) // the default stack is the last try (what std::jthread does)
-			rc = pthread_create(&thread, nullptr, &small_jthread::trampoline, t);
+		#ifndef MCVR_QUEST
+        if (rc != 0)
+            rc = pthread_create(&thread, nullptr, &small_jthread::trampoline, t);
+#else
+        if (rc != 0) pc_vr_note("quest.worker.error", rc);
+#endif
 		if (rc != 0)
 		{
 			delete t;

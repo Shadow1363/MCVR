@@ -1,0 +1,309 @@
+package dev.couchcraft.input;
+
+import dev.couchcraft.context.PlayerContext;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.sdl.SDLGamepad;
+
+/**
+ * One physical controller, read through SDL3's gamepad API (standard Xbox-style layout for every brand).
+ * Triggers are exposed as two extra digital buttons so bindings treat them like any other button.
+ */
+public final class Gamepad {
+	public static final int A = SDLGamepad.SDL_GAMEPAD_BUTTON_SOUTH;
+	public static final int B = SDLGamepad.SDL_GAMEPAD_BUTTON_EAST;
+	public static final int X = SDLGamepad.SDL_GAMEPAD_BUTTON_WEST;
+	public static final int Y = SDLGamepad.SDL_GAMEPAD_BUTTON_NORTH;
+	public static final int BACK = SDLGamepad.SDL_GAMEPAD_BUTTON_BACK;
+	public static final int START = SDLGamepad.SDL_GAMEPAD_BUTTON_START;
+	public static final int L3 = SDLGamepad.SDL_GAMEPAD_BUTTON_LEFT_STICK;
+	public static final int R3 = SDLGamepad.SDL_GAMEPAD_BUTTON_RIGHT_STICK;
+	public static final int LB = SDLGamepad.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER;
+	public static final int RB = SDLGamepad.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
+	public static final int DPAD_UP = SDLGamepad.SDL_GAMEPAD_BUTTON_DPAD_UP;
+	public static final int DPAD_DOWN = SDLGamepad.SDL_GAMEPAD_BUTTON_DPAD_DOWN;
+	public static final int DPAD_LEFT = SDLGamepad.SDL_GAMEPAD_BUTTON_DPAD_LEFT;
+	public static final int DPAD_RIGHT = SDLGamepad.SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+	private static final int SDL_BUTTONS = 15;
+	public static final int LT = SDL_BUTTONS;
+	public static final int RT = SDL_BUTTONS + 1;
+	private static final int BUTTON_COUNT = SDL_BUTTONS + 2;
+
+	private final int instanceId;
+	private long handle;
+	private int finger, touchX, touchY;
+	private boolean reportedTouch;
+	public int touchDX, touchDY;
+
+	void adopt(long handle) { this.handle = handle; applyOwnerLights(); }
+
+	private void touch() {
+		int next = ConsolePads.value(instanceId, 7);
+		int x = ConsolePads.value(instanceId, 8), y = ConsolePads.value(instanceId, 9);
+		boolean tracking = next != 0 && next == finger;
+		touchDX = tracking ? x - touchX : 0;
+		touchDY = tracking ? y - touchY : 0;
+		finger = next;
+		touchX = x;
+		touchY = y;
+		if (tracking && !reportedTouch && (touchDX != 0 || touchDY != 0)) {
+			reportedTouch = true;
+			ConsolePads.note("touch P" + instanceId);
+		}
+	}
+
+	private static final int[] BUTTONS = {A,B,X,Y,BACK,START,L3,R3,LB,RB,DPAD_UP,DPAD_DOWN,DPAD_LEFT,DPAD_RIGHT};
+	private static final int[] BITS = {0x4000,0x2000,0x8000,0x1000,0x100000,8,2,4,1024,2048,16,64,128,32};
+	private static float stick(int raw) {
+		float v = (raw - 128) / 127f;
+		return Math.clamp(v, -1f, 1f);
+	}
+
+	private void nativeHost() {
+		int bits = ConsolePads.value(1, 0);
+		for (int i = 0; i < BUTTONS.length; i++) down[BUTTONS[i]] = (bits & BITS[i]) != 0;
+		leftX = stick(ConsolePads.value(1, 1));
+		leftY = stick(ConsolePads.value(1, 2));
+		rightX = stick(ConsolePads.value(1, 3));
+		rightY = stick(ConsolePads.value(1, 4));
+		leftTrigger = ConsolePads.value(1, 5) / 255f;
+		rightTrigger = ConsolePads.value(1, 6) / 255f;
+	}
+	private final String name;
+	private final String deviceKey;
+	private final boolean[] down = new boolean[BUTTON_COUNT];
+	private final boolean[] previous = new boolean[BUTTON_COUNT];
+	/** Buttons whose current press was used for something else (joining, claiming) and must be released first. */
+	private final boolean[] consumed = new boolean[BUTTON_COUNT];
+	private float leftX;
+	private float leftY;
+	private float rightX;
+	private float rightY;
+	private float leftTrigger;
+	private float rightTrigger;
+	private boolean connected = true;
+	private @Nullable PlayerContext owner;
+	private long identifyUntil;
+	private boolean ledLit;
+
+	Gamepad(final int instanceId, final long handle, final String name) {
+		this.instanceId = instanceId;
+		this.handle = handle;
+		this.name = name;
+		this.deviceKey = "ps5-slot:" + instanceId;
+	}
+
+	/** Slot only suggests a profile. The saved profile UUID owns world data. */
+	public String deviceKey() {
+		return this.deviceKey;
+	}
+
+	void update() {
+		System.arraycopy(this.down, 0, this.previous, 0, BUTTON_COUNT);
+		touch();
+		if (instanceId == 1 && ConsolePads.connected(1)) {
+			nativeHost();
+		} else {
+			for (int button = 0; button < SDL_BUTTONS; button++) {
+				this.down[button] = SDLGamepad.SDL_GetGamepadButton(this.handle, button);
+			}
+
+			this.leftX = axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFTX);
+			this.leftY = axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFTY);
+			this.rightX = axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHTX);
+			this.rightY = axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHTY);
+			this.leftTrigger = Math.max(0.0F, axis(SDLGamepad.SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+			this.rightTrigger = Math.max(0.0F, axis(SDLGamepad.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+		}
+		// Hysteresis so a trigger resting near the threshold doesn't chatter.
+		this.down[LT] = this.leftTrigger > (this.previous[LT] ? 0.35F : 0.5F);
+		this.down[RT] = this.rightTrigger > (this.previous[RT] ? 0.35F : 0.5F);
+
+		for (int button = 0; button < BUTTON_COUNT; button++) {
+			if (this.consumed[button] && !this.down[button]) {
+				this.consumed[button] = false;
+			}
+		}
+
+		if (handle != 0) this.updateIdentifyBlink();
+	}
+
+	/**
+	 * "Which one is this?": a strong buzz and a blinking light bar / player LED for about a second, then the light
+	 * returns to its owner's colour.
+	 */
+	public void identify() {
+		if (!this.connected || handle == 0) {
+			return;
+		}
+
+		this.identifyUntil = System.currentTimeMillis() + 1000L;
+		this.rumble(1.0F, 1.0F, 700);
+	}
+
+	public boolean isIdentifying() {
+		return System.currentTimeMillis() < this.identifyUntil;
+	}
+
+	private void updateIdentifyBlink() {
+		if (this.identifyUntil == 0L) {
+			return;
+		}
+
+		long now = System.currentTimeMillis();
+		if (now >= this.identifyUntil) {
+			this.identifyUntil = 0L;
+			this.ledLit = false;
+			this.applyOwnerLights();
+			return;
+		}
+
+		boolean lit = now / 125L % 2L == 0L;
+		if (lit != this.ledLit) {
+			this.ledLit = lit;
+			byte value = (byte)(lit ? 0xFF : 0x00);
+			SDLGamepad.SDL_SetGamepadLED(this.handle, value, value, value);
+			SDLGamepad.SDL_SetGamepadPlayerIndex(this.handle, lit ? (this.owner == null ? 0 : this.owner.slot) : -1);
+		}
+	}
+
+	private void applyOwnerLights() {
+		if (!this.connected || handle == 0) {
+			return;
+		}
+
+		if (this.owner == null) {
+			SDLGamepad.SDL_SetGamepadPlayerIndex(this.handle, -1);
+			SDLGamepad.SDL_SetGamepadLED(this.handle, (byte)0, (byte)0, (byte)0);
+		} else {
+			int color = this.owner.color();
+			SDLGamepad.SDL_SetGamepadPlayerIndex(this.handle, this.owner.slot);
+			SDLGamepad.SDL_SetGamepadLED(this.handle, (byte)(color >> 16 & 0xFF), (byte)(color >> 8 & 0xFF), (byte)(color & 0xFF));
+		}
+	}
+
+	private float axis(final int axis) {
+		return Math.max(-1.0F, SDLGamepad.SDL_GetGamepadAxis(this.handle, axis) / 32767.0F);
+	}
+
+	public boolean pressed(final int button) {
+		return this.down[button] && !this.previous[button] && !this.consumed[button];
+	}
+
+	public boolean released(final int button) {
+		return !this.down[button] && this.previous[button];
+	}
+
+	public boolean held(final int button) {
+		return this.down[button] && !this.consumed[button];
+	}
+
+	/** Any button held or any stick/trigger off-centre: someone is playing on this pad. */
+	public boolean isActive() {
+		for (boolean button : this.down) {
+			if (button) {
+				return true;
+			}
+		}
+
+		return touchDX != 0 || touchDY != 0 || Math.abs(this.leftX) > 0.25F
+			|| Math.abs(this.leftY) > 0.25F
+			|| Math.abs(this.rightX) > 0.25F
+			|| Math.abs(this.rightY) > 0.25F
+			|| this.leftTrigger > 0.25F
+			|| this.rightTrigger > 0.25F;
+	}
+
+	public boolean anyPressed() {
+		for (int button = 0; button < BUTTON_COUNT; button++) {
+			if (this.pressed(button)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	void consume(int button) {
+		consumed[button] = down[button];
+	}
+
+	/** Ignores every currently held button until it is released, so the press that claimed a pad does nothing else. */
+	public void consumeAll() {
+		for (int button = 0; button < BUTTON_COUNT; button++) {
+			this.consumed[button] = this.down[button];
+		}
+	}
+
+	public float leftX() {
+		return this.leftX;
+	}
+
+	public float leftY() {
+		return this.leftY;
+	}
+
+	public float rightX() {
+		return this.rightX;
+	}
+
+	public float rightY() {
+		return this.rightY;
+	}
+
+	public float leftTrigger() {
+		return this.leftTrigger;
+	}
+
+	public float rightTrigger() {
+		return this.rightTrigger;
+	}
+
+	public String name() {
+		return this.name;
+	}
+
+	int instanceId() {
+		return this.instanceId;
+	}
+
+	long handle() {
+		return this.handle;
+	}
+
+	public boolean isConnected() {
+		return this.connected;
+	}
+
+	void markDisconnected() {
+		this.connected = false;
+		java.util.Arrays.fill(this.down, false);
+	}
+
+	public @Nullable PlayerContext owner() {
+		return this.owner;
+	}
+
+	/** Gives the pad to a player and lights its player LED / light bar in their color. */
+	public void claim(final PlayerContext context) {
+		this.owner = context;
+		if (this.connected) {
+			this.applyOwnerLights();
+			this.rumble(0.35F, 0.35F, 160);
+		}
+	}
+
+	public void release() {
+		this.owner = null;
+		this.applyOwnerLights();
+	}
+
+	public void rumble(final float low, final float high, final int millis) {
+		if (this.connected && handle != 0) {
+			SDLGamepad.SDL_RumbleGamepad(this.handle, toShort(low), toShort(high), millis);
+		}
+	}
+
+	private static short toShort(final float strength) {
+		return (short)Math.round(Math.clamp(strength, 0.0F, 1.0F) * 0xFFFF);
+	}
+}

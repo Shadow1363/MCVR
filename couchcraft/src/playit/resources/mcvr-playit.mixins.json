@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.mcvr.lan.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["LanMixin", "ListenerAccess", "LanPortMixin", "WorldPortMixin"],
+  "injectors": {"defaultRequire":1}
+}

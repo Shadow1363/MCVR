@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "id": "lava",
+  "title": "Lava Rises",
+  "version": "26.3",
+  "hint": "Gather supplies and outrun the lava.",
+  "detect": "lavarising:start",
+  "trigger": 20,
+  "settings": [
+    {
+      "key": "grace_period",
+      "label": "Preparation",
+      "values": [
+        300,
+        600,
+        900,
+        1800
+      ],
+      "labels": [
+        "5 min",
+        "10 min",
+        "15 min",
+        "30 min"
+      ],
+      "objective": "global"
+    },
+    {
+      "key": "rise_ticks",
+      "label": "Rise interval",
+      "values": [
+        40,
+        80,
+        120,
+        200
+      ],
+      "labels": [
+        "2 s",
+        "4 s",
+        "6 s",
+        "10 s"
+      ],
+      "objective": "global"
+    },
+    {
+      "key": "cut_clean",
+      "label": "Auto smelt",
+      "values": [
+        0,
+        1
+      ],
+      "labels": [
+        "Off",
+        "On"
+      ],
+      "objective": "global"
+    }
+  ],
+  "presets": {
+    "Standard": [
+      1800,
+      80,
+      1
+    ],
+    "Sprint": [
+      300,
+      40,
+      1
+    ],
+    "Relaxed": [
+      1800,
+      200,
+      1
+    ]
+  },
+  "worlds": [
+    {
+      "id": "generated",
+      "title": "Generated terrain",
+      "points": []
+    }
+  ]
+}

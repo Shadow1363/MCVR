@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "mcvr_playit",
+  "name": "MCVR Playit LAN",
+  "environment": "client",
+  "version": "0.1.0",
+  "mixins": ["mcvr-playit.mixins.json"],
+  "license": "GPL-3.0-or-later",
+  "depends": {"minecraft":"~26.3","java":">=25","fabricloader":">=0.19.5"}
+}

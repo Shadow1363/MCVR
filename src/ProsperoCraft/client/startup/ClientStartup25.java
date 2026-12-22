@@ -27,7 +27,7 @@ public final class ClientStartup25 {
  public static native boolean cleanSystemExit(boolean arm);
  private static boolean normalQuit=false;
  public static boolean normalQuit(){return normalQuit;}
- public static String serverBoot(){return ProsperoLauncher.serverBoot();}
+ public static String serverBoot(){return "";}
  public static boolean gamePreflight()throws Exception{return ProsperoLauncher.verifySelected();}
  public static String[] launcherTick(int buttons){return ProsperoLauncher.nativeTick(buttons);}
  private static void stage(String text){checkpoint("MC Startup083: "+text);}
@@ -319,7 +319,7 @@ public final class ClientStartup25 {
         ||"01.000.286".equals(ProsperoBuild.VERSION)||"01.000.287".equals(ProsperoBuild.VERSION)||"01.000.288".equals(ProsperoBuild.VERSION)
         ||(("01.000.302".equals(ProsperoBuild.VERSION)||"01.000.303".equals(ProsperoBuild.VERSION)||"01.000.304".equals(ProsperoBuild.VERSION)||"01.000.305".equals(ProsperoBuild.VERSION)||"01.000.306".equals(ProsperoBuild.VERSION)||"01.000.307".equals(ProsperoBuild.VERSION)||"01.000.308".equals(ProsperoBuild.VERSION)||"01.000.309".equals(ProsperoBuild.VERSION)||"01.000.310".equals(ProsperoBuild.VERSION)||"01.000.311".equals(ProsperoBuild.VERSION)||"01.000.312".equals(ProsperoBuild.VERSION)||"01.000.313".equals(ProsperoBuild.VERSION)||"01.000.314".equals(ProsperoBuild.VERSION)||"01.000.315".equals(ProsperoBuild.VERSION)||"01.000.316".equals(ProsperoBuild.VERSION))&&layout==Layout.NAMED))
         ?new FrameStallProbe(minecraft,game,runningClient,owner,console):null;
-    for(int count=0;count<300&&System.nanoTime()<deadline;count++) {
+    for(int count=0;owner.isAlive() && (layout==Layout.NAMED || (count<300&&System.nanoTime()<deadline));count++) {
      var result=new java.util.concurrent.CompletableFuture<String>();
      execute.invoke(runningClient,(Runnable)()->{
       if(result.isCancelled())return;
@@ -344,11 +344,13 @@ public final class ClientStartup25 {
      try {
       String report=result.get(4,java.util.concurrent.TimeUnit.SECONDS);
       inWorld=!report.isEmpty();
-      if(inWorld)console.println(report);
+      if(inWorld && (count<300 || count%15==0))console.println(report);
      }catch(java.util.concurrent.TimeoutException stalled) {
       result.cancel(false);
       console.println("PS5_FRAME render task timeout uptimeMs="+vm.getUptime());
-      if (layout != Layout.NAMED) {
+      {
+       var heap=Runtime.getRuntime();
+       console.println("PS5_TIMEOUT render="+owner.getState()+" usedMiB="+((heap.totalMemory()-heap.freeMemory())>>20)+" committedMiB="+(heap.totalMemory()>>20));
        var stack = owner.getStackTrace();
        for (int frame = 0; frame < Math.min(stack.length, 12); frame++)
         console.println("  at " + stack[frame]);
@@ -427,15 +429,13 @@ public final class ClientStartup25 {
    stage("Opening ProsperoCraft launcher; account credentials remain in memory");
    String[] selectedArguments=ProsperoLauncher.run(ClientStartup25::launcherMenu,
        showLibraryProgress?ClientStartup25::libraryProgress:ProsperoStorageRoot.SILENT);
-   if(ProsperoLauncher.serverBeta()&&ProsperoLauncher.serverHandoff()){
-    normalQuit=true;return;
-   }
    clientInstance=ProsperoLauncher.selectedInstanceId();
    ProsperoFailure.clear(reports);
    stage("Launcher display closed; handing off to original Minecraft Main");
    if(!gamePreflight())throw new IllegalStateException("Original artifact preflight failed; inspect startup logs");
    stage("PS5_LAUNCH phase=PREPARE_INSTANCE");
    Path work=ProsperoLauncher.selectedWork();prepareWork(work);prepareAudio(work);
+   ProsperoLauncher.prepareCouch();
    try{console.println("PS5_CONTROLIFY_KEYBOARD "+ProsperoLauncher.prepareControlifyKeyboard());}
    catch(IOException|RuntimeException failure){console.println("PS5_CONTROLIFY_KEYBOARD SKIPPED reason="+failure.getClass().getSimpleName());}
    try{
@@ -446,9 +446,14 @@ public final class ClientStartup25 {
       if(ProsperoLauncher.questSelected()){
        int rc=psvr2(38,null,null,null,null);
        if(rc!=0)throw new IllegalStateException("Quest backend unavailable ("+rc+")");
+       // The wireless helper needs the stereo TV feed, not a separate couch viewport.
+       System.clearProperty("mcvr.hybrid");
        System.setProperty("mcvr.quest","true");
        console.println("MCVR Quest waiting for Ghost VR Wireless");
       }else{
+      // The hybrid renderer owns TV presentation even when the headset was preloaded.
+      if(Boolean.getBoolean("mcvr.hybrid") && psvr2(46,null,null,null,null)!=0)
+       throw new IllegalStateException("Hybrid TV routing must precede VR output");
       boolean manual=psvr2(10,null,null,null,null)==1;
       if(ProsperoVR.armPreload(work,manual)){
        float[] init={1,0,0,0,0,0,0};
@@ -558,7 +563,8 @@ public final class ClientStartup25 {
    }
    catch(InvocationTargetException failure){throw failure.getCause();}
    stage("Original Main returned;this alone does not establish menu or gameplay success");
-   session.verifyCleanReturn(ProsperoLauncher.runningGameLoader());
+   session.awaitCleanReturn(ProsperoLauncher.runningGameLoader(),2000,
+     text->{stage(text);console.println(text);});
    ProsperoFailure.clear(reports);
    normalQuit=true;
    stage("PS5_SESSION CLEAN_QUIT; original SDL/window/renderer/audio shutdown complete; replacing process before library/relaunch");

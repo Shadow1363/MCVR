@@ -65,6 +65,36 @@ public class SenseHandTest {
         assert !left.down(SQUARE) && left.x == 0;
         left.update(frame, false, 0, false);
         assert !left.tracked && !left.down(GRIP);
+        frame[26] = 0;
+        right.update(frame, true, 0, false);
+        frame[26] = GRIP;
+        right.update(frame, true, 0, false);
+        assert right.routeGrip(true, true, false);
+        assert right.routeGrip(true, true, true);
+        right.update(frame, true, 1, false);
+        assert !right.routeGrip(false, true, false);
+        right.update(frame, true, 0, false);
+        assert !right.routeGrip(true, true, false);
+        frame[26] = 0;
+        right.update(frame, true, 0, false);
+        assert !right.routeGrip(true, true, false);
+        frame[26] = GRIP;
+        right.update(frame, true, 0, false);
+        assert !right.routeGrip(true, true, true);
+        assert !right.routeGrip(true, true, false);
+        frame[26] = 0;
+        right.update(frame, true, 0, false);
+        assert !right.routeGrip(true, false, false);
+        frame[26] = GRIP;
+        right.update(frame, true, 0, false);
+        assert !right.routeGrip(true, false, false) && right.down(GRIP);
+        assert !right.routeGrip(true, true, false);
+        frame[26] = 0;
+        right.update(frame, true, 0, false);
+        assert !right.routeGrip(true, true, false);
+        frame[26] = GRIP;
+        right.update(frame, true, 0, false);
+        assert right.routeGrip(true, true, false);
         System.out.println("Sense hand input tests passed");
     }
 }

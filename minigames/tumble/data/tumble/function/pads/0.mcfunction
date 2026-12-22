@@ -1,0 +1,16 @@
+execute if score @s tb_seat matches 0 run tp @s -22.5 63 -22.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 1 run tp @s 23.5 63 23.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 2 run tp @s -22.5 63 23.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 3 run tp @s 23.5 63 -22.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 4 run tp @s -14.5 63 -14.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 5 run tp @s 15.5 63 15.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 6 run tp @s -14.5 63 15.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 7 run tp @s 15.5 63 -14.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 8 run tp @s -29.5 63 -29.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 9 run tp @s 30.5 63 30.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 10 run tp @s -29.5 63 30.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 11 run tp @s 30.5 63 -29.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 12 run tp @s -29.5 63 -14.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 13 run tp @s 30.5 63 15.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 14 run tp @s -29.5 63 15.5 facing 0.5 64 0.5
+execute if score @s tb_seat matches 15 run tp @s 30.5 63 -14.5 facing 0.5 64 0.5

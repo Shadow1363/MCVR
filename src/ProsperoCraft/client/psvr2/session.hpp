@@ -7,6 +7,7 @@
 #ifdef MCVR_QUEST
 extern "C" int psvr2_is_remote();
 extern "C" int mcvr_select_quest();
+extern "C" int mcvr_quest_connected();
 #endif
 namespace prospero_vr {
 inline bool wireless() {

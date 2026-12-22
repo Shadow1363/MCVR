@@ -11,17 +11,62 @@ final class ProsperoModrinth {
  enum Kind {MOD("mod","mods","Mods"),SHADER("shader","shaderpacks","Shaders"),RESOURCE("resourcepack","resourcepacks","Resource packs");final String type,folder,title;Kind(String t,String f,String n){type=t;folder=f;title=n;}}
  record Hit(String id,String title,String description,long downloads,String icon){Hit(String id,String t,String d,long n){this(id,t,d,n,"");}}
  record Results(List<Hit> hits,int total){}
- record Selection(String project,String title,Kind kind){}
+ record Selection(String project,String title,Kind kind,String version,String label){
+  Selection(String project,String title,Kind kind){this(project,title,kind,"","");}
+  Selection{if(version==null)version="";if(label==null)label="";}
+ }
+ record Release(String id,String number,String channel,String date){
+  String display(){return number+"  ·  "+channel+"  "+date;}
+ }
+ List<Release> releases(String project,String game,String loader,BooleanSupplier cancel)throws Exception{
+  id(project);
+  if(!"fabric".equals(loader))throw new IOException("Choose a Fabric instance first.");
+  var result=new ArrayList<Release>();
+  var seen=new HashSet<String>();
+  for(var element:projectVersions(project,Kind.MOD,game,cancel)){
+   ProsperoInstall.active(cancel);
+   if(!element.isJsonObject())continue;
+   var v=element.getAsJsonObject();
+   String status=ProsperoDownloads.text(v,"status");
+   if(!status.isEmpty()&&!status.equals("listed"))continue;
+   try{
+    verifyVersion(v,project,Kind.MOD,game);
+    var f=file(v,Kind.MOD);
+    String number=ProsperoDownloads.text(v,"version_number");
+    String date=ProsperoDownloads.text(v,"date_published");
+    if(seen.add(f.version))result.add(new Release(f.version,number.isBlank()?f.version:number,
+      ProsperoDownloads.text(v,"version_type"),date.substring(0,Math.min(10,date.length()))));
+   }catch(IOException|RuntimeException malformed){continue;}
+  }
+  result.sort(Comparator.comparing(Release::date).reversed());
+  return List.copyOf(result);
+ }
+ synchronized void select(Path game,Selection selection)throws Exception{
+  id(selection.project);
+  if(!selection.version.isEmpty())id(selection.version);
+  var list=new ArrayList<>(queue(game));
+  list.removeIf(s->s.project.equals(selection.project)&&s.kind==selection.kind);
+  if(list.size()>=128)throw new IOException("Download queue is full");
+  list.add(selection);
+  ProsperoInstall.save(state(game,"content-queue.json"),new Gson().toJson(list));
+ }
+ private static Map<String,String> requested(List<Selection> roots){
+  var pins=new HashMap<String,String>();
+  for(var root:roots)if(root.kind==Kind.MOD&&!root.version.isEmpty())pins.put(root.project,root.version);
+  return pins;
+ }
  record File(String project,String version,Kind kind,String filename,ProsperoDownloads.Pin pin){}
  static final class Installed {ArrayList<File> files=new ArrayList<>();boolean controlifyRemoved;}
  final ProsperoDownloads download;
  ProsperoModrinth(){this(new ProsperoDownloads());}
- ProsperoModrinth(ProsperoDownloads download){this(download,false,false);}
- private final boolean vr,applyPreset;
- private ProsperoModrinth(ProsperoDownloads download,boolean vr,boolean applyPreset){
+ ProsperoModrinth(ProsperoDownloads download){this(download,false,false,false,false);}
+ private final boolean vr,applyPreset,couch,hybrid;
+ private ProsperoModrinth(ProsperoDownloads download,boolean vr,boolean applyPreset,boolean couch,boolean hybrid){
+  this.couch=couch;this.hybrid=hybrid;
   this.download=download;this.vr=vr;this.applyPreset=applyPreset;
  }
- ProsperoModrinth forVR(){return new ProsperoModrinth(download,true,false);}
+ ProsperoModrinth forVR(){return new ProsperoModrinth(download,true,false,false,false);}
+ ProsperoModrinth forCouch(boolean hybrid){return new ProsperoModrinth(download,true,false,true,hybrid);}
  // Reviewed Fabric 26.3 set. Vitrail's declared 0.9.x range is too broad.
  static final String SODIUM="AANobbMI",EXTRA="PtjYWJkn",VITRAIL="oSIKhgz3";
  static final Map<String,String> VR_PINS=Map.of(
@@ -46,11 +91,13 @@ final class ProsperoModrinth {
   final Set<Path> temporary=new HashSet<>();
   int attempts;
   boolean fallback;
+  Map<String,String> manual=Map.of();
   VRSearch(Path game,ProsperoDependencies.Versions checker,BooleanSupplier cancel,ProsperoInstall.Progress progress){
    this.game=game;this.checker=checker;this.cancel=cancel;this.progress=progress;
    stage=game.getParent().resolve("content-downloads");
   }
   void prepare(List<Selection> roots)throws Exception{
+   manual=requested(roots);
    var wanted=new LinkedHashSet<String>();
    for(var s:roots)if(s.kind==Kind.MOD&&VR_IDS.containsKey(s.project))wanted.add(s.project);
    if(wanted.isEmpty())return;
@@ -76,10 +123,16 @@ final class ProsperoModrinth {
     other.add(path);
    }
    Path bundled=Path.of("/app0/assets/java25/ports/vivecraft-psvr2.jar");
-   if(!vive&&Files.isRegularFile(bundled))other.add(bundled);
+   if((!couch||hybrid)&&!vive&&Files.isRegularFile(bundled))other.add(bundled);
+   Path coop=bundled.resolveSibling("couchcraft-mcvr.jar");
+   if(couch&&Files.isRegularFile(coop))other.add(coop);
    for(String project:VR_ORDER)if(wanted.contains(project)){
     ProsperoInstall.active(cancel);
     progress.update("Checking releases: "+VR_IDS.get(project),0,1);
+    if(manual.containsKey(project)){
+     choices.put(project,List.of(version(project,manual.get(project),Kind.MOD,"26.3",cancel)));
+     continue;
+    }
     var list=new ArrayList<JsonObject>();
     for(var el:projectVersions(project,Kind.MOD,"26.3",cancel)){
      var v=el.getAsJsonObject();
@@ -105,7 +158,7 @@ final class ProsperoModrinth {
    if(!choose(order,0)){
     // A large catalog must not exhaust the search before the reviewed set gets a turn.
     fallback=true;
-    if(!choose(order,0))throw new IOException("No compatible VR set. Installed files kept.");
+    if(!choose(order,0))throw new IOException("No compatible graphics set. Installed files kept.");
    }
    var pins=new HashMap<String,String>();
    for(var entry:selected.entrySet()){
@@ -198,12 +251,12 @@ final class ProsperoModrinth {
    for(var entry:existing.entrySet()){
     var old=entry.getValue();
     var next=selected.get(entry.getKey());
-    if(old.version.equals(ProsperoDownloads.text(next,"id")))continue;
+    if(manual.containsKey(entry.getKey())||old.version.equals(ProsperoDownloads.text(next,"id")))continue;
     var prior=manifest(game.resolve("mods").resolve(old.filename));
     if(checker.compare(ProsperoDownloads.text(manifest(fetch(next)),"version"),
         ProsperoDownloads.text(prior,"version"))<=0){
      if(!Set.of(SODIUM,EXTRA).contains(entry.getKey()))return false;
-     if(!applyPreset)throw new IOException("Sodium mismatch. Mods > Approved > Apply VR preset");
+     if(!applyPreset)throw new IOException((couch?"Sodium mismatch. Mods > Approved > Apply shader preset":"Sodium mismatch. Mods > Approved > Apply VR preset"));
     }
    }
    ProsperoDependencies.verifyGraphics(paths,false,"26.3");
@@ -216,7 +269,7 @@ final class ProsperoModrinth {
     String id=ProsperoDownloads.text(v,"id");
     if(project.equals(SODIUM)&&selected.containsKey(VITRAIL)
         &&"Q3nKuPKJ".equals(ProsperoDownloads.text(selected.get(VITRAIL),"id"))&&!"bAZQdGpg".equals(id))continue;
-    if(fallback&&!id.equals(VR_PINS.get(project)))continue;
+    if(fallback&&!manual.containsKey(project)&&!id.equals(VR_PINS.get(project)))continue;
     if(!fallback&&++attempts>128)return false;
     selected.put(project,v);
     boolean last=index+1==order.size();
@@ -226,27 +279,43 @@ final class ProsperoModrinth {
    return false;
   }
  }
- static final List<Hit> APPROVED=List.of(
+ static final List<Hit> GRAPHICS=List.of(
    new Hit(SODIUM,"Sodium","Rendering",0),
    new Hit(EXTRA,"Sodium Extra","Video options",0),
    new Hit("5ZwdcRci","ImmediatelyFast","Performance",0));
- static Results approved(String query){
-  var hits=APPROVED.stream().filter(h->h.title.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
+ private static final List<Hit> COUCH_APPROVED=List.of(
+   GRAPHICS.getFirst(),
+   new Hit("uXXizFIs","FerriteCore","TV tested",0),
+   new Hit("mOgUt4GM","Mod Menu","TV tested",0),
+   GRAPHICS.get(1),GRAPHICS.get(2),
+   new Hit("P7dR8mSH","Fabric API","Required libraries",0),
+   new Hit("eXts2L7r","Placeholder API","Mod Menu dependency",0),
+   new Hit(VITRAIL,"Vitrail","Beta shaders",0));
+ static Results approved(String query){return approved(query,false);}
+ static Results approved(String query,boolean couch){
+  var list=COUCH_APPROVED;
+  var hits=list.stream().filter(h->h.title.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
   return new Results(hits,hits.size());
  }
  void installVR(Path game,String version,String loader,ProsperoDependencies.Versions checker,
      ProsperoInstall.Progress progress,BooleanSupplier cancel,boolean explicit)throws Exception {
+  installPreset(game,version,loader,checker,progress,cancel,explicit,false);
+ }
+ void installPreset(Path game,String version,String loader,ProsperoDependencies.Versions checker,
+     ProsperoInstall.Progress progress,BooleanSupplier cancel,boolean explicit,boolean starter)throws Exception {
   if(!"26.3".equals(version)||!"fabric".equals(loader)||checker==null)throw new IOException("VR preset needs Fabric 26.3");
   if(!checker.accepts(checker.fabric,List.of(">=0.20.1")))
    throw new IOException("VR preset needs Fabric Loader 0.20.1 or later.");
   var roots=new ArrayList<Selection>();
   roots.add(new Selection("P7dR8mSH","Fabric API",Kind.MOD));
-  for(Hit h:APPROVED)roots.add(new Selection(h.id,h.title,Kind.MOD));
+  for(Hit h:GRAPHICS)roots.add(new Selection(h.id,h.title,Kind.MOD));
   roots.add(new Selection(VITRAIL,"Vitrail",Kind.MOD));
-  new ProsperoModrinth(download,true,explicit).installSelected(game,version,loader,progress,cancel,f->{},checker,roots,VR_PINS,false);
+  if(starter)for(var hit:COUCH_APPROVED)
+   if(!VR_IDS.containsKey(hit.id))roots.add(new Selection(hit.id,hit.title,Kind.MOD));
+  new ProsperoModrinth(download,true,explicit,couch,hybrid).installSelected(game,version,loader,progress,cancel,f->{},checker,roots,VR_PINS,false);
   if(explicit){
    var remaining=new ArrayList<>(queue(game));
-   if(remaining.removeIf(s->s.kind==Kind.MOD&&VR_PINS.containsKey(s.project)))
+   if(remaining.removeIf(s->s.kind==Kind.MOD&&s.version.isEmpty()&&VR_PINS.containsKey(s.project)))
     ProsperoInstall.save(state(game,"content-queue.json"),new Gson().toJson(remaining));
   }
  }
@@ -275,9 +344,12 @@ final class ProsperoModrinth {
  static String array(String s){return new Gson().toJson(List.of(s));}
  static final int SEARCH_LIMIT=32;
  Results search(Kind kind,String game,String loader,String query,int offset,BooleanSupplier cancel)throws Exception {
+  return search(kind,game,loader,query,offset,cancel,false);
+ }
+ Results search(Kind kind,String game,String loader,String query,int offset,BooleanSupplier cancel,boolean packs)throws Exception {
   if(!ProsperoVersions.valid(game))throw new IOException("Invalid content game version");if(query.length()>80||offset<0||offset>100000)throw new IOException("Invalid content search");
   if(kind==Kind.MOD&&!loader.equals("fabric"))return new Results(List.of(),0);
-  var facets=new ArrayList<List<String>>();facets.add(List.of("project_type:"+kind.type));facets.add(List.of("versions:"+game));
+  var facets=new ArrayList<List<String>>();facets.add(List.of("project_type:"+(packs?"modpack":kind.type)));facets.add(List.of("versions:"+game));
   if(kind==Kind.MOD){facets.add(List.of("categories:fabric"));facets.add(List.of("client_side:required","client_side:optional"));}
   String url=API+"search?index=downloads&limit="+SEARCH_LIMIT+"&offset="+offset+"&query="+ProsperoDownloads.encode(query)+"&facets="+ProsperoDownloads.encode(new Gson().toJson(facets));
   var data=download.json(url,cancel).getAsJsonObject();ArrayList<Hit> hits=new ArrayList<>();
@@ -474,6 +546,11 @@ final class ProsperoModrinth {
    boolean matches=true;for(var entry:required.entrySet()){
     File f=plan.get("MOD:"+entry.getKey());if(f==null||!f.version.equals(entry.getValue())){matches=false;break;}
    }
+   for(var root:selected)if(!root.version.isEmpty()){
+    var chosen=plan.get(root.kind+":"+root.project);
+    if(chosen==null||!root.version.equals(chosen.version)||!root.version.equals(required.getOrDefault(root.project,root.version)))
+     throw new IOException("Required dependency conflicts with selected "+root.title+" "+root.label+". Change versions.");
+   }
    if(matches)return;
    constraints=new HashMap<>(pins);constraints.putAll(required);
   }
@@ -492,7 +569,7 @@ final class ProsperoModrinth {
   Map<String,Path> paths=new LinkedHashMap<>();for(Local local:local(game,Kind.MOD)){if(local.disabled)continue;Path path=game.resolve("mods").resolve(local.filename);if(!replaced.contains(path))paths.put(local.filename,path);}
   for(File f:plan.values())if(f.kind==Kind.MOD)paths.put(f.filename,stage.resolve(f.pin.hash()+".bin"));return List.copyOf(paths.values());
  }
- private Map<Path,File> replacements(Path game,Installed receipt,Map<String,File> plan,Path stage,ProsperoDependencies.Versions checker)throws Exception {
+ private Map<Path,File> replacements(Map<String,String> manual,Path game,Installed receipt,Map<String,File> plan,Path stage,ProsperoDependencies.Versions checker)throws Exception {
   Map<Path,File> replaced=new LinkedHashMap<>();
   for(File next:plan.values())for(File old:receipt.files)if(old.kind==next.kind&&old.project.equals(next.project)&&!old.version.equals(next.version)){
    Path path=game.resolve(old.kind.folder).resolve(old.filename);ProsperoDownloads.noLinks(path);
@@ -503,8 +580,8 @@ final class ProsperoModrinth {
    if(!before.id().equals(after.id()))throw new IOException("Mod ID changed. Keep or remove "+old.filename);
    if(checker.compare(after.version(),before.version())<=0){
     boolean pair=next.project.equals(SODIUM)||next.project.equals(EXTRA);
-    if(!(pair&&applyPreset&&next.version.equals(vrPins.get(next.project))))
-     throw new IOException(pair&&vr?"Sodium mismatch. Mods > Approved > Apply VR preset":"Remove "+before.id()+" first. Downgrade blocked.");
+    if(!next.version.equals(manual.get(next.project))&&!(pair&&applyPreset&&next.version.equals(vrPins.get(next.project))))
+     throw new IOException(pair&&vr?(couch?"Sodium mismatch. Mods > Approved > Apply shader preset":"Sodium mismatch. Mods > Approved > Apply VR preset"):"Remove "+before.id()+" first. Downgrade blocked.");
    }
    if(replaced.put(path,next)!=null)throw new IOException("Duplicate installed mod update target");
   }
@@ -571,7 +648,7 @@ final class ProsperoModrinth {
   List<List<Selection>> groups=new ArrayList<>();List<Set<String>> keys=new ArrayList<>();Map<Selection,Set<String>> requiredByRoot=new HashMap<>();
   for(Selection root:selected){
    ProsperoInstall.active(cancel);var plan=new LinkedHashMap<String,File>();Set<String> linked=new HashSet<>();linked.add(root.kind+":"+root.project);
-   try{resolveAll(List.of(root),Map.of(),gameVersion,plan,new ArrayList<>(),cancel);}catch(Exception unavailable){ProsperoInstall.active(cancel);}
+   try{resolveAll(List.of(root),requested(List.of(root)),gameVersion,plan,new ArrayList<>(),cancel);}catch(Exception unavailable){ProsperoInstall.active(cancel);}
    linked.addAll(plan.keySet());
    if(vr&&VR_IDS.keySet().stream().anyMatch(id->linked.contains("MOD:"+id)))linked.add("VR:profile");requiredByRoot.put(root,Set.copyOf(linked));List<Selection> group=new ArrayList<>();group.add(root);
    for(int i=groups.size()-1;i>=0;i--)if(!Collections.disjoint(linked,keys.get(i))){group.addAll(groups.remove(i));linked.addAll(keys.remove(i));}
@@ -608,7 +685,9 @@ final class ProsperoModrinth {
   VRSearch search=vr&&checker!=null&&"26.3".equals(gameVersion)?new VRSearch(game,checker,cancel,progress):null;
   try{
    if(search!=null){vrPins=VR_PINS;search.prepare(roots);}
-   installResolved(game,gameVersion,loader,progress,cancel,current,checker,roots,pins,clearQueue);
+   var locks=new HashMap<>(pins);
+   locks.putAll(requested(roots));
+   installResolved(game,gameVersion,loader,progress,cancel,current,checker,roots,locks,clearQueue);
   }finally{
    if(search!=null)vrPins=VR_PINS;
    if(search!=null)for(var path:search.temporary)try{Files.deleteIfExists(path);}catch(IOException ignored){}
@@ -626,7 +705,7 @@ final class ProsperoModrinth {
    checkDisabledPlan(game,plan);
    total=plan.values().stream().mapToLong(f->f.pin.size()).sum();done=0;
    for(File f:plan.values()){ProsperoInstall.active(cancel);current.accept(f);progress.update("Downloading "+f.filename,done,total);try{download.obtain(f.pin,stage.resolve(f.pin.hash()+".bin"),cancel);}catch(IOException failure){ProsperoInstall.active(cancel);throw new ContentDownloadFailure(f,failure);}done+=f.pin.size();progress.update("Downloading "+f.filename,done,total);}
-   replaced=replacements(game,receipt,plan,stage,checker);
+   replaced=replacements(requested(selected),game,receipt,plan,stage,checker);
    if(!loader.equals("fabric"))break;
    Set<String> disabled=disabledIds(game);
    for(File file:plan.values())if(file.kind==Kind.MOD&&!Collections.disjoint(disabled,ProsperoDependencies.providedIds(stage.resolve(file.pin.hash()+".bin"))))
@@ -650,6 +729,7 @@ final class ProsperoModrinth {
     }
     ProsperoDependencies.verifyGraphics(paths,false,gameVersion);
    }
+   if(!vr&&"26.3".equals(gameVersion))ProsperoDependencies.verifyGraphics(paths,false,gameVersion);
    var needs=ProsperoDependencies.requiredUpdates(paths,gameVersion,checker);
    if(!needs.isEmpty())checkDisabledNeeds(game,needs);
    if(needs.isEmpty())break;
@@ -661,6 +741,7 @@ final class ProsperoModrinth {
     }
     boolean changed=false;
     for(String project:projects){
+     if(requested(selected).containsKey(project))continue;
      File prior=plan.get("MOD:"+project);String latest=vr&&vrPins.containsKey(project)?vrPins.get(project):version(project,"",Kind.MOD,gameVersion,cancel).get("id").getAsString();
      if(prior!=null&&prior.version.equals(latest))continue;
      progress.update("Updating required dependency "+project,0,1);

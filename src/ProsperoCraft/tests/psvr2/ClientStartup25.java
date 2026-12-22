@@ -12,6 +12,10 @@ public class ClientStartup25 {
     static int call(int op) { return psvr2(op, data, null, null, null); }
     public static void main(String[] args) throws InterruptedException {
         System.load(args[0]);
+        float[] pads=new float[40];
+        assert call(45)==-1;
+        assert psvr2(45,pads,null,null,null)==3;
+        assert pads[7]==4 && pads[8]==261 && pads[9]==42 && pads[18]==262 && pads[27]==0;
         ByteBuffer image=ByteBuffer.allocateDirect(3).put(new byte[]{42,0,84}).flip();
         assert psvr2(30,new float[]{75},image,null,null)==0;
         assert psvr2(30,new float[]{75},ByteBuffer.allocate(3),null,null)==-2;
@@ -97,7 +101,9 @@ public class ClientStartup25 {
         assert call(1) == 3;
         assert call(4) == 1 && data[7]==1 && data[18]==0 && call(2) == 0;
         assert call(4) == 2 && data[7]==0 && data[18]==0;
+        assert call(46) == -1; // never change the output route mid-session
         assert call(3) == 0 && call(3) == 0;
+        assert psvr2(46,null,null,null,null) == 0;
         verify();
         for(int eye:new int[]{1280,1440,1600}){
             int size=eye*eye*8;
@@ -134,7 +140,9 @@ public class ClientStartup25 {
             }
             assert call(3)==0;
         }
+        assert call(47)==0;
         assert call(38)==0;
+        assert call(47)==1;
         assert call(8)==2 && data[1]==-.5f && data[2]==1;
         assert psvr2(24,data,a,b,c)==-11;
         assert psvr2(0,data,a,b,c)==0;

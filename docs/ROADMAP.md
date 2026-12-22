@@ -1,15 +1,28 @@
 # MCVR roadmap
 
-**Current release · [v0.6](https://github.com/Shadow1363/MCVR/releases/tag/v0.6)** adds [optional stereo frame generation](LOSSLESS-SCALING.md), persistent 120 Hz and a gameplay FPS overlay.
+**Current release · [v0.9](https://github.com/Shadow1363/MCVR/releases/tag/v0.9)** brings playit.gg hosting to Fabric 26.3 and combines TV, hybrid and solo VR in one loader.
 
-| Version | Focus | What counts as success |
+[Launcher plan and acceptance tests](LAUNCHER-PLAN.md) · [Interactive menu preview](launcher-preview.html) (download and open in a browser)
+
+| Proposed version | Player-facing change | First hardware check |
+| --- | --- | --- |
+| Unscheduled | Bring the same navigation to shaders, resource packs and settings | Complete the setup from the sofa with DualSense and Sense, then repeat with a mouse. |
+| Unscheduled | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
+| v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |
+| Unscheduled | [Quest](QUEST-PLAN.md), remapping and wrist inventory | Keep Quest testing separate. Check both handedness settings and control conflicts. |
+
+## Shipped milestones
+
+| Version | Focus | Status |
 | --- | --- | --- |
 | v0.5 | [Shaders](V0.5-PLAN.md) | Experimental support shipped. Cold starts and pack compatibility remain open. |
 | v0.6 | [Lossless Frame Gen](V0.6-PLAN.md) | Experimental 2x and 4x shipped. Sustained 120 FPS and latency testing remain open. |
-| Test 53 | [Quest support](V0.7-PLAN.md) | One named Quest model plays a world streamed from PS5 with tracked controllers and audio. |
-| v0.8 | Controls and gameplay | Remapping and wrist inventory work for both handedness settings. |
-| v0.9 | [Eye tracking and feedback](V0.9-PLAN.md) | Opt-in tracking and hardware-specific feedback pass repeatable tests. |
-| v1.0 | Stability | Reliable upgrades, recovery and documented hardware coverage. |
+| v0.7 | [Four-player TV co-op](COUCH-ONLINE.md) | Shipped with up to four players in local worlds and on compatible Java servers. |
+| v0.8 | [Hybrid VR and TV](HYBRID.md) | Shipped with two independent views in a local world. |
+| v0.8.1 | [Hybrid guests and Sodium](HYBRID.md) | Three players tested on PS5. A fourth hybrid player remains experimental. |
+| v0.8.3 | [Multiplayer shaders (beta)](MOD-PRESET.md) | Two-player local rendering tested. Shadow artifacts and pack freezes remain open. |
+| v0.8.5 | [Co-op Minigames](DATA-PACKS.md) | Lava Rises, Infection and per-world data packs. |
+| v0.9 | [playit.gg integration](../README.md#host-a-world-with-playitgg--v09) | Console-wide hosting and unified Fabric MCVR modes. |
 
 ## v0.5 • Shaders
 
@@ -19,20 +32,24 @@ Start with [Clear and Daylight](V0.5-PLAN.md) in an isolated Fabric PSVR2 instan
 
 [Target 60 rendered plus 60 generated stereo pairs per second](V0.6-PLAN.md) for heavier shaders and quality mods. Compare against existing reprojection and native modes. Preserve native rendering if the experiment misses its latency or visual targets.
 
-## Quest Test 53 · Awaiting hardware test
+## v0.7 • Four-player online split screen
 
-[Adapt Ghost-VR’s remote backend](V0.7-PLAN.md) for the native PS5 game. Prove streaming and tracking before combining it with shaders or frame generation. Keep local PS VR2 play independent of network availability.
+Guests can join in any order with independent Java accounts and reconnect while the host stays online. Spectator hotbar use and server transfers remain open issues.
 
-## v0.8 • Controls and gameplay
+## Quest support • Unscheduled
+
+[Adapt Ghost-VR’s remote backend](QUEST-PLAN.md) for the native PS5 game. Prove streaming and tracking before combining it with shaders or frame generation. Keep local PS VR2 play independent of network availability.
+
+## Unscheduled • Controls and gameplay
 
 - [ ] Add per-action remapping with conflict warnings, separate menu bindings, reset and live input testing. Cover drop, pick block, radial menu, chat, keyboard, recenter and mod bindings.
 - [ ] Prototype a wrist inventory button with hover feedback. Keep Square as a reliable alternative. Check handedness, arm offset, trigger release and tracking recovery.
 
 Explore touch sensing independently. Keep the existing Sense guide in sync with any changed bindings.
 
-## v0.9 • Eye tracking and feedback adjustments
+## Future work • Eye tracking and feedback adjustments
 
-Follow the [v0.9 plan](V0.9-PLAN.md) for calibration, wrist HUD experiments, independent motor diagnostics and the conditions for revisiting foveation.
+Follow the [eye tracking plan](V0.9-PLAN.md) for calibration, wrist HUD experiments, independent motor diagnostics and the conditions for revisiting foveation.
 
 ## Compatibility across releases
 

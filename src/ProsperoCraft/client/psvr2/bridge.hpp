@@ -18,7 +18,51 @@ extern "C" int mcvr_lsfg_make(void*,unsigned);
 extern "C" void mcvr_lsfg_copy(void*,unsigned);
 extern "C" int mcvr_lsfg_probe(int,const unsigned char*,int);
 #endif
+extern "C" int scePadReadState(int,void*);
+extern "C" int sceUserServiceGetLoginUserIdList(void*);
 namespace prospero_vr {
+// Match platform-input.c seat assignment. Reuse the open handles and sample
+// cached state only, leaving all queued pad events for SDL.
+struct CouchPads {
+    int users[4]={-1,-1,-1,-1}, handles[4]={-1,-1,-1,-1};
+    uint64_t refresh=0;
+    void scan() {
+        int initial=-1, list[4]={-1,-1,-1,-1};
+        if(sceUserServiceGetInitialUser(&initial)<0 || initial<0) return;
+        users[0]=initial;
+        if(sceUserServiceGetLoginUserIdList(list)>=0) {
+            for(int i=1;i<4;i++) {
+                bool present=false;
+                for(int u:list) if(u==users[i]) present=true;
+                if(!present) users[i]=-1;
+            }
+            for(int u:list) {
+                bool known=u<0;
+                for(int current:users) if(u==current) known=true;
+                if(!known) for(int i=1;i<4;i++) if(users[i]<0){users[i]=u;break;}
+            }
+        }
+        for(int i=0;i<4;i++) handles[i]=users[i]<0?-1:scePadGetHandle(users[i],0,0);
+    }
+    int sample(float *out) {
+        uint64_t now=psvr2_now_us();
+        if(now>=refresh){scan();refresh=now+1000000;}
+        int mask=0;
+        for(int i=0;i<4;i++) {
+            alignas(16) unsigned char data[256]={};
+            if(handles[i]<0 || scePadReadState(handles[i],data)<0 || !data[76] || (data[3]&128)) continue;
+            mask|=1<<i;
+            float *p=out+10*i;
+            p[0]=data[0]|(data[1]<<8)|(data[2]<<16);
+            for(int j=0;j<6;j++) p[1+j]=data[4+j];
+            if(data[52]==1) {
+                int x=data[60]|(data[61]<<8),y=data[62]|(data[63]<<8);
+                if(x<1920 && y<1080){p[7]=1+data[64];p[8]=x;p[9]=y;}
+            }
+        }
+        return mask;
+    }
+};
 #ifdef MCVR_LSFG
 // Sample whole rendered-frame intervals including compute and HMD pacing.
 // Separate thresholds and a longer recovery window prevent rapid mode changes.
@@ -108,6 +152,14 @@ struct Interpolation {
 // ClientStartup25 serializes calls. The provider owns the mappings through close.
 static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                              jobject a, jobject b, jobject c) {
+    if(op==45) {
+        if(!values || env->GetArrayLength(values)!=40) return -1;
+        static CouchPads couch;
+        float data[40]={};
+        int mask=couch.sample(data);
+        env->SetFloatArrayRegion(values,0,40,data);
+        return mask;
+    }
     static Session session;
 #ifdef MCVR_QUEST
     if (op==38) {
@@ -116,9 +168,17 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_note("quest.discovery.start",rc);
         return rc;
     }
+    if (op==47) return wireless() && mcvr_quest_connected() ? 1 : 0;
     if (op==39) return wireless() && session.active ? int(psvr2_frame_hz()+.5f) : 0;
     if (wireless() && (op==22 || op==24 || op==34 || op==36 || op==35 || op==37)) return -11;
 #endif
+    // One Minecraft launch per process. Preserve the selected route across VR restarts.
+    static bool hybridTV = false, releaseMirror = false;
+    if (op == 46) {
+        if (session.active) return -1;
+        hybridTV = true;
+        return 0;
+    }
     static uint64_t start, last, worst, blankCount, blankTime;
     static unsigned submitted, generated, slow;
 #ifdef MCVR_LSFG
@@ -231,6 +291,11 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
 #endif
         int rc = session.submit();
         if (!rc) {
+            if (releaseMirror) {
+                releaseMirror = false;
+                pc_vr_note("output.firstStereo", 1);
+                psvr2_set_mirror(0);
+            }
             uint64_t now = psvr2_now_us();
             if (!last) start = now;
             else {
@@ -288,7 +353,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_note("early.begin",1);
         result = session.prepare();
         // Reserve the timer thread after tracker initialization, before game startup.
-        if (!result) effects.start();
+        if (!result && !wireless()) effects.start();
         pc_vr_note("early.result",result);
         pc_vr_result(result,data);
     } else if (op == 0 || op == 22 || op == 24) {
@@ -309,14 +374,18 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         blankCount = blankTime = 0;
         const int target = op == 24 ? 120 : op == 22 ? 90 : 60;
         pc_vr_note("output.request.hz", target);
+        // Keep the normal Hmd2 mirror through S19 and scanout, including on VR re-entry.
+        if (hybridTV && !session.active) psvr2_set_mirror(1);
+        pc_vr_note("output.hybridTV", hybridTV ? 1 : 0);
         result = session.open(buffers, data, eye, target);
         if (wireless()) pc_vr_note("quest.output.start",result);
         if (!result) {
+            releaseMirror = hybridTV;
             pc_vr_note("output.render.hz", int(psvr2_frame_hz()));
             pc_vr_note("output.panel.hz", int(psvr2_refresh_hz()));
             psvr2_vblank(&blankCount, &blankTime);
         }
-        if (!result) effects.start();
+        if (!result && !wireless()) effects.start();
         else if (!session.active) effects.close();
         pc_vr_result(result, data);
     } else if (op == 1 || op == 4 || op == 12) {

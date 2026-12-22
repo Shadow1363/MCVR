@@ -1,5 +1,6 @@
 #!/bin/bash
 set -eu
+bash quest/backend.sh
 export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home}
 export PATH=/opt/homebrew/opt/llvm/bin:$PATH
 rt=ps5-java25-homebrew/Development
@@ -8,7 +9,6 @@ xr=Ghost-VR/pc/ps5xr/runtime/src
 w=build-display
 python3 support/embed.py
 bash lsfg/build.sh
-bash quest/backend.sh
 java=$w/PPSA99874/assets/java25
 jdk=$rt/.tools/java25/openjdk
 if [ ! -f "$jdk/src/hotspot/share/runtime/ps5StartupTrace.hpp" ]; then
@@ -34,10 +34,10 @@ for f in "$xr/psvr2.c" Ghost-VR/core/gvr_stats.c ProsperoCraft/client/psvr2/log.
 done
 clang++ "${flags[@]}" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
  -DMCVR_LSFG=1 -DMCVR_QUEST=1 -DPROSPERO_{PSVR2,ZGC_SINGLE_OLD_WORKER,LARGE_MOD_HEAP,EXTENDED_NATIVE_DIRECT,MOD_MEMORY_PRESSURE,ZINK_PIPELINE_SHADERS,ZINK_SYNC_COMPILE,PERSISTENT_SHADER_CACHE,HOST_BETA,WORLD2612_OBSERVER,CHUNK_WORKERS_5}=1 \
- -DPROSPERO_LWJGL333_CLOSURE_RESERVE=512 '-DPROSPERO_APP_VERSION="00.008.053"' \
+ -DPROSPERO_LWJGL333_CLOSURE_RESERVE=512 '-DPROSPERO_APP_VERSION="00.008.101"' \
  -I"$rt"/{native/renderer,build/native,src,native,java25/probe,java25/platform} -I"$w" \
  -IProsperoCraft/client/native -IProsperoCraft/client/launcher/toolkit/src \
  -I"${VK_INCLUDE:-$HOME/Downloads/longshot_oberon/deps/cpm/vulkanheaders/v1.4.345/include}" \
  -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" \
  -c ProsperoCraft/client/save_headroom/bootstrap.cpp -o "$w/main-vr.o"
-"$JAVA_HOME/bin/javac" --release 25 -cp "$java/ports/lwjgl-3.4.3-ps5-modules.jar:$java/ports/lwjgl-3.4.3-ps5-platform.jar:$java/ports/lwjgl-glfw-3.4.1-ps5-callback343.jar:$java/ports/lwjgl-tinyfd-3.4.1.jar:$java/client/jars/*:$java/client-probe.jar" -d "$w/classes" ProsperoCraft/client/startup/ClientStartup25.java ProsperoCraft/client/launcher/java/{ProsperoLauncher,ProsperoModrinth,ProsperoHeap,ProsperoVR,ProsperoTheme,ProsperoLibrary,ProsperoWeb,ProsperoWebPage,ProsperoStorageRoot}.java
+"$JAVA_HOME/bin/javac" --release 25 -cp "$java/ports/lwjgl-3.4.3-ps5-modules.jar:$java/ports/lwjgl-3.4.3-ps5-platform.jar:$java/ports/lwjgl-glfw-3.4.1-ps5-callback343.jar:$java/ports/lwjgl-tinyfd-3.4.1.jar:$java/client/jars/*:$java/client-probe.jar" -d "$w/classes" ProsperoCraft/client/startup/ClientStartup25.java ProsperoCraft/client/launcher/java/{ProsperoLauncher,ProsperoTile,ProsperoWorlds,ProsperoPacks,ProsperoGuestAccounts,ProsperoAccountStore,ProsperoModrinth,ProsperoModpack,ProsperoDependencies,ProsperoHeap,ProsperoVR,ProsperoTheme,ProsperoLibrary,ProsperoWeb,ProsperoWebPage,ProsperoStorageRoot}.java

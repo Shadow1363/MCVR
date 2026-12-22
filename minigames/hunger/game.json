@@ -1,0 +1,395 @@
+{
+  "schema": 1,
+  "id": "hunger",
+  "title": "Hunger Games",
+  "version": "26.3",
+  "hint": "Race for loot and survive the final battle at the lamps.",
+  "detect": "hunger:start",
+  "trigger": 103,
+  "settings": [
+    {
+      "key": "pool",
+      "label": "Loot",
+      "objective": "global",
+      "values": [
+        0,
+        1,
+        2
+      ],
+      "labels": [
+        "Legacy",
+        "Modern",
+        "Buffed"
+      ]
+    },
+    {
+      "key": "teams",
+      "label": "Teams",
+      "objective": "global",
+      "values": [
+        0,
+        1
+      ],
+      "labels": [
+        "Free for all",
+        "Red vs Blue"
+      ]
+    },
+    {
+      "key": "grace",
+      "label": "Grace period",
+      "objective": "global",
+      "values": [
+        0,
+        10,
+        15,
+        30,
+        60
+      ],
+      "labels": [
+        "Off",
+        "10 s",
+        "15 s",
+        "30 s",
+        "60 s"
+      ]
+    },
+    {
+      "key": "refill",
+      "label": "Refill interval",
+      "objective": "global",
+      "values": [
+        60,
+        120,
+        180
+      ],
+      "labels": [
+        "1 min",
+        "2 min",
+        "3 min"
+      ]
+    },
+    {
+      "key": "final",
+      "label": "After last refill",
+      "objective": "global",
+      "values": [
+        30,
+        60,
+        120
+      ],
+      "labels": [
+        "30 s",
+        "1 min",
+        "2 min"
+      ]
+    }
+  ],
+  "presets": {
+    "Classic": [
+      0,
+      0,
+      15,
+      120,
+      60
+    ],
+    "Modern": [
+      1,
+      0,
+      15,
+      120,
+      60
+    ],
+    "Buffed": [
+      2,
+      0,
+      15,
+      120,
+      60
+    ],
+    "Team battle": [
+      1,
+      1,
+      15,
+      120,
+      60
+    ],
+    "Quick match": [
+      1,
+      0,
+      10,
+      60,
+      30
+    ]
+  },
+  "worlds": [
+    {
+      "id": "cavern",
+      "title": "Cavern Large",
+      "map": {
+        "url": "bundled:cavern",
+        "algorithm": "SHA-256",
+        "hash": "f1deb78045d6e65265da6dbd1e04937c3b6f832de3cbb82149385d5bd235cb33",
+        "size": 786555
+      },
+      "points": [
+        {
+          "kind": "lobby",
+          "id": "lobby",
+          "dimension": "overworld",
+          "x": 268,
+          "y": 90,
+          "z": 12
+        },
+        {
+          "kind": "edge",
+          "id": "edge",
+          "dimension": "overworld",
+          "x": 344,
+          "y": 90,
+          "z": 12
+        },
+        {
+          "kind": "spawn",
+          "id": "pad0",
+          "dimension": "overworld",
+          "x": 255,
+          "y": 25,
+          "z": 12
+        },
+        {
+          "kind": "spawn",
+          "id": "pad1",
+          "dimension": "overworld",
+          "x": 259,
+          "y": 25,
+          "z": 3
+        },
+        {
+          "kind": "spawn",
+          "id": "pad2",
+          "dimension": "overworld",
+          "x": 259,
+          "y": 25,
+          "z": 21
+        },
+        {
+          "kind": "spawn",
+          "id": "pad3",
+          "dimension": "overworld",
+          "x": 268,
+          "y": 25,
+          "z": -1
+        },
+        {
+          "kind": "spawn",
+          "id": "pad4",
+          "dimension": "overworld",
+          "x": 268,
+          "y": 25,
+          "z": 25
+        },
+        {
+          "kind": "spawn",
+          "id": "pad5",
+          "dimension": "overworld",
+          "x": 277,
+          "y": 25,
+          "z": 3
+        },
+        {
+          "kind": "spawn",
+          "id": "pad6",
+          "dimension": "overworld",
+          "x": 277,
+          "y": 25,
+          "z": 21
+        },
+        {
+          "kind": "spawn",
+          "id": "pad7",
+          "dimension": "overworld",
+          "x": 281,
+          "y": 25,
+          "z": 12
+        },
+        {
+          "kind": "iron",
+          "id": "box0",
+          "dimension": "overworld",
+          "x": 216,
+          "y": 35,
+          "z": 12
+        },
+        {
+          "kind": "gold",
+          "id": "box1",
+          "dimension": "overworld",
+          "x": 242,
+          "y": 43,
+          "z": 12
+        },
+        {
+          "kind": "lapis",
+          "id": "box2",
+          "dimension": "overworld",
+          "x": 243,
+          "y": 30,
+          "z": 2
+        },
+        {
+          "kind": "lapis",
+          "id": "box3",
+          "dimension": "overworld",
+          "x": 250,
+          "y": 26,
+          "z": 38
+        },
+        {
+          "kind": "lapis",
+          "id": "box4",
+          "dimension": "overworld",
+          "x": 250,
+          "y": 37,
+          "z": 33
+        },
+        {
+          "kind": "iron",
+          "id": "box5",
+          "dimension": "overworld",
+          "x": 254,
+          "y": 42,
+          "z": 65
+        },
+        {
+          "kind": "gold",
+          "id": "box6",
+          "dimension": "overworld",
+          "x": 258,
+          "y": 52,
+          "z": 12
+        },
+        {
+          "kind": "lapis",
+          "id": "box7",
+          "dimension": "overworld",
+          "x": 265,
+          "y": 30,
+          "z": -21
+        },
+        {
+          "kind": "iron",
+          "id": "box8",
+          "dimension": "overworld",
+          "x": 267,
+          "y": 27,
+          "z": 11
+        },
+        {
+          "kind": "iron",
+          "id": "box9",
+          "dimension": "overworld",
+          "x": 267,
+          "y": 27,
+          "z": 13
+        },
+        {
+          "kind": "gold",
+          "id": "box10",
+          "dimension": "overworld",
+          "x": 268,
+          "y": 28,
+          "z": 12
+        },
+        {
+          "kind": "iron",
+          "id": "box11",
+          "dimension": "overworld",
+          "x": 268,
+          "y": 37,
+          "z": -31
+        },
+        {
+          "kind": "iron",
+          "id": "box12",
+          "dimension": "overworld",
+          "x": 269,
+          "y": 27,
+          "z": 11
+        },
+        {
+          "kind": "iron",
+          "id": "box13",
+          "dimension": "overworld",
+          "x": 269,
+          "y": 27,
+          "z": 13
+        },
+        {
+          "kind": "gold",
+          "id": "box14",
+          "dimension": "overworld",
+          "x": 278,
+          "y": 52,
+          "z": 12
+        },
+        {
+          "kind": "lapis",
+          "id": "box15",
+          "dimension": "overworld",
+          "x": 279,
+          "y": 30,
+          "z": -37
+        },
+        {
+          "kind": "iron",
+          "id": "box16",
+          "dimension": "overworld",
+          "x": 288,
+          "y": 26,
+          "z": -15
+        },
+        {
+          "kind": "iron",
+          "id": "box17",
+          "dimension": "overworld",
+          "x": 289,
+          "y": 37,
+          "z": 54
+        },
+        {
+          "kind": "lapis",
+          "id": "box18",
+          "dimension": "overworld",
+          "x": 294,
+          "y": 33,
+          "z": -15
+        },
+        {
+          "kind": "lapis",
+          "id": "box19",
+          "dimension": "overworld",
+          "x": 300,
+          "y": 26,
+          "z": 12
+        },
+        {
+          "kind": "lapis",
+          "id": "box20",
+          "dimension": "overworld",
+          "x": 301,
+          "y": 27,
+          "z": 6
+        },
+        {
+          "kind": "iron",
+          "id": "box21",
+          "dimension": "overworld",
+          "x": 320,
+          "y": 34,
+          "z": 12
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = project.archives_base_name
+}
+
+loom {
+	mods {
+		"couchcraft" {
+			sourceSet sourceSets.main
+		}
+	}
+
+	runs {
+		// Couchcraft is a client mod; a dedicated server run is not useful.
+		remove server
+
+		client {
+			// ./gradlew runClient -PcouchGuests=1 -PcouchWorld="New World"
+			if (project.hasProperty("couchGuests")) {
+				vmArg "-Dcouchcraft.autoGuests=${project.property('couchGuests')}"
+			}
+			if (project.hasProperty("couchDev")) {
+				// Opens/creates the world named by couchDev and runs the scripted capture session.
+				vmArg "-Dcouchcraft.devWorld=${project.property('couchDev')}"
+				vmArg "-Dcouchcraft.devScript=true"
+				programArgs "--width", "1600", "--height", "900"
+			}
+			if (project.hasProperty("couchWorld")) {
+				programArgs "--quickPlaySingleplayer", project.property("couchWorld").toString()
+			}
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+processResources {
+    from('../minigames') {
+        include 'catalog.json', '*/game.json'
+        into 'mcvr-minigames'
+    }
+    from('../minigames') {
+        include '*/pack.png', '*/previews/*.png'
+        into 'assets/couchcraft/textures/minigames'
+    }
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+tasks.named('jar') { from('LICENSE') }
+
+tasks.register('consoleChecks', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.couchcraft.profile.ConsoleChecks'
+    enableAssertions = true
+}
+check.dependsOn consoleChecks
+tasks.named('test') { exclude '**/ConsoleChecks.class', '**/InventoryChecks.class' } // Run via JavaExec above
+
+// Isolate the Fabric pre-launch test from the user's normal run directory.
+tasks.register('creativeChecks', JavaExec) {
+    systemProperty 'mcvr.floodTest', project.hasProperty('floodTest')
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+    workingDir = layout.buildDirectory.dir('creative-checks').get().asFile
+    doFirst { workingDir.mkdirs() }
+    maxHeapSize = '1600m'
+    enableAssertions = true
+    systemProperty 'fabric.development', 'true'
+    systemProperty 'java.awt.headless', 'true'
+}
+tasks.named('test') { exclude '**/FloodSmoke.class', '**/CreativeSmoke.class', '**/PadSmoke*.class' }
+check.dependsOn creativeChecks
+
+// Opt in after building the matching MCVR Fabric jar.
+tasks.register('hybridChecks', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+    workingDir = layout.buildDirectory.dir('hybrid-checks').get().asFile
+    doFirst { workingDir.mkdirs() }
+    maxHeapSize = '1600m'
+    enableAssertions = true
+    systemProperty 'fabric.development', 'true'
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'mcvr.hybrid', 'true'
+    systemProperty 'prosperocraft.psvr2', 'true'
+    def vr = fileTree('../VivecraftMod/build/libs') { include '*fabric.jar' }.singleFile
+    systemProperty 'fabric.addMods', vr.absolutePath
+}
+
+// Supply a local Fabric Sodium jar with -PsodiumJar=/absolute/path/to/sodium.jar.
+if (project.hasProperty('sodiumJar')) {
+    ['creativeChecks', 'hybridChecks'].each { taskName ->
+        tasks.named(taskName, JavaExec) {
+            def mods = [file(project.property('sodiumJar'))]
+            if (taskName == 'hybridChecks') mods.add(fileTree('../VivecraftMod/build/libs') { include '*fabric.jar' }.singleFile)
+            systemProperty 'fabric.addMods', files(mods).asPath
+            systemProperty 'mcvr.test.sodium', 'true'
+        }
+    }
+}
+
+// No Vitrail code or API stubs on the runtime classpath.
+sourceSets { vitrailApi {} }
+dependencies { compileOnly sourceSets.vitrailApi.output }
+
+// Optional local compatibility fixtures, never bundled in the Couchcraft jar.
+if (project.hasProperty('couchTestMods')) {
+    def extraMods = project.property('couchTestMods').split(java.util.regex.Pattern.quote(File.pathSeparator))
+    tasks.named('creativeChecks', JavaExec) {
+        systemProperty 'fabric.addMods', files(extraMods).asPath
+    }
+}
+
+// MCVR instances use the LAN binding fix. Only opted-in instances start the public agent.
+sourceSets.main.java.srcDir 'src/playit/java'
+tasks.named('jar') {
+    exclude 'gg/playit/**', 'dev/mcvr/lan/**'
+}
+tasks.register('playitJar', Jar) {
+    dependsOn classes
+    archiveFileName = 'mcvr-playit.jar'
+    from(sourceSets.main.output.classesDirs) { include 'gg/playit/**', 'dev/mcvr/lan/**' }
+    from('src/playit/resources')
+}
+tasks.named('assemble') { dependsOn playitJar }
+tasks.named('processTestResources') { from('src/playit/resources') { include 'mcvr-playit.mixins.json' } }
+
+// Bundled separately so each MCVR instance can turn sorting off independently.
+sourceSets.main.java.srcDir 'src/organize/java'
+tasks.named('jar') { exclude 'dev/mcvr/organize/**' }
+tasks.register('organizeJar', Jar) {
+    dependsOn classes
+    archiveFileName = 'organiz-inventory.jar'
+    from(sourceSets.main.output.classesDirs) { include 'dev/mcvr/organize/**' }
+    from('src/organize/resources')
+}
+tasks.named('assemble') { dependsOn organizeJar }
+tasks.named('processTestResources') { from('src/organize/resources') { include 'organiz.mixins.json' } }
