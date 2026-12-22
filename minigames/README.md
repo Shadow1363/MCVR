@@ -1,6 +1,6 @@
 # MCVR Minigames
 
-Community data packs and map definitions for [MCVR](https://github.com/Shadow1363/MCVR) on Minecraft Java 26.3. This catalog targets the Test 94 launcher and Couchcraft integration. Existing MCVR installs need an updated build to see new entries.
+Community data packs and map definitions for [MCVR](https://github.com/Shadow1363/MCVR) on Minecraft Java 26.3. This catalog targets the Test 99 launcher and Couchcraft integration. Existing MCVR installs need an updated build to see new entries.
 
 | Game | Goal | Terrain | Manual start |
 | --- | --- | --- | --- |
@@ -8,6 +8,7 @@ Community data packs and map definitions for [MCVR](https://github.com/Shadow136
 | [Infection](infection/) | Survive the infected or convert the survivors | Generated | `/trigger setup set 100` |
 | [Manhunt](manhunt/) | Hunt the runners or beat the dragon | Generated | `/trigger setup set 101` |
 | [Tumble](tumble/) | Last player or team on the floor | Tumble - Default | `/trigger setup set 102` |
+| [Hunger Games](hunger/) | Loot marked chests and win the final battle | Cavern Large | `/trigger setup set 103` |
 
 ## Play together
 

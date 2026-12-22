@@ -5,7 +5,7 @@
   <p><a href="#hybrid-vr-and-tv">Hybrid</a> · <a href="#four-player-split-screen">TV co-op</a> · <a href="#ps-vr2-gameplay">VR gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v0.9.2 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.9.2/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.9.2/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v0.9.3 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.9.3/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v0.9.3/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
 ## Host a world with playit.gg
 
@@ -25,9 +25,11 @@ Open **Mods → Modpacks** on a Fabric instance, select a trusted Modrinth pack 
 
 ## Co-op Minigames
 
+**[Hunger Games](docs/HUNGER-GAMES.md)** brings 2–8 players to Cavern Large. Pick Legacy, Modern or Buffed loot, play solo or in teams and race for two chest refills. Sudden death keeps a fixed 33 × 33 border until one side wins. Start another round in the same world.
+
 **[Tumble](docs/TUMBLE.md)** includes Snow Spleef, Snowball Spleef and TNT Run. Play solo against friends or split into two teams. Each round resets the arena and returns everyone to the lobby. Choose Save and Quit to leave. Create a fresh Tumble world if you used Test 94.
 
-- Choose **Fabric MCVR** on Java 26.3. From Minecraft’s title screen, select **Minigames** and pick **Lava Rises**, **Infection**, **Manhunt** or **Tumble**. Choose a preset or edit **Minigame settings** before starting. In Manhunt, hold the rabbit foot to run or the sword to hunt. Join with Options. P1 holds D-pad Right to start and can press Circle during the countdown to cancel. [Contribute a minigame](https://github.com/Shadow1363/MCVR-Minigames/blob/main/CONTRIBUTING.md).
+- Choose **Fabric MCVR** on Java 26.3. From Minecraft’s title screen, select **Minigames** and pick **Lava Rises**, **Infection**, **Manhunt**, **Tumble** or **Hunger Games**. Choose a preset or edit **Minigame settings** before starting. In Manhunt, hold the rabbit foot to run or the sword to hunt. Join with Options. P1 holds D-pad Right to start and can press Circle during the countdown to cancel. [Contribute a minigame](https://github.com/Shadow1363/MCVR-Minigames/blob/main/CONTRIBUTING.md).
 - **Save Worlds** applies to all new Couch matches. Leave it on to keep worlds in Singleplayer. With saving off, a finished match in Lava Rises, Infection or Manhunt returns to Minigames and removes its temporary world. Quitting early keeps it.
 - Use **Instance Settings → Worlds** to browse Modrinth data packs, manage each save and back up changes. Upload custom ZIPs with the paired browser.
 
@@ -77,7 +79,7 @@ Assign each DualSense to a different PS5 user and choose **Fabric MCVR**. Leave 
 
 **Creative inventory search** · Each couch player now has a separate item grid and tab cache. P2–P4 get an on-screen keyboard on the Search tab. P1 can keep using a physical keyboard. Press L3 to reopen the overlay, move with the left stick or D-pad, type with Cross and apply with R2. Circle cancels.
 
-**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v0.9.2/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
+**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v0.9.3/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
 
 **VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
@@ -92,7 +94,7 @@ MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion
 ## First launch
 
 > [!IMPORTANT]
-> MCVR v0.9.2 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.9.2) for this build.
+> MCVR v0.9.3 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v0.9.3) for this build.
 
 You need a PS5 configured for compatible native homebrew and your own Minecraft Java Edition account. VR requires PS VR2 and both Sense controllers. Minecraft game files are not included.
 
@@ -110,7 +112,7 @@ Upload a shader pack ZIP under **Shaders** through the browser manager. Join you
 
 ### Performance
 
-MCVR defaults to an 8 GB Java heap and 60 FPS with 120 Hz reprojection. In v0.9.2, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
+MCVR defaults to an 8 GB Java heap and 60 FPS with 120 Hz reprojection. In v0.9.3, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
 
 Enable **FPS overlay** to see rendered, generated and submitted stereo frames per second. [Lossless 2x or 4x](lsfg/README.md) is an opt-in experiment that requires your own compatible Lossless.dll. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
 
@@ -122,9 +124,17 @@ On the first launch after updating Test 16, MCVR recognizes existing Fabric 26.3
 
 Fabric MCVR skips automatic Controlify installation and its keyboard add-on. Existing mod files stay in place. Regular Fabric keeps its usual defaults.
 
+## Organiz Inventory
+
+Fabric MCVR on Java 26.3 includes **Organiz Inventory** by default. Open your survival inventory with an empty cursor and press **Sort** beside the recipe book. Keep the inventory open while sorting. The first available sword, pickaxe, axe and food stack go to the front of the hotbar. Missing categories are skipped. Matching stacks merge up to their limits, and remaining items are grouped by item ID. Armor, offhand and crafting slots stay in place.
+
+Use **Mods → Installed** to disable or remove the mod per instance. Restore it from **Approved**. On multiplayer servers, follow the server’s rules for inventory sorting.
+
 ## Controls
 
 Press **Options** in the launcher for the illustrated guide. In flat menus, use either stick to move the pointer, Cross or R2 to select and Circle to go back. In VR, aim with the main hand. Square opens inventory by default.
+
+Turn on **VR Settings → PS VR2 & Sense → Seated controls** to keep hand tracking and use Cross to jump and Circle to crouch without triggering either action by moving your head. **L1 / R1 hotbar** is on by default, independently of seated controls. L1 selects the previous slot and R1 selects the next. Turn it off to use the grips only for interactions. Wrist selection, grabs and drawing a bow take priority when active. The right stick still cycles slots vertically.
 
 <details><summary>Sense controller reference</summary>
 

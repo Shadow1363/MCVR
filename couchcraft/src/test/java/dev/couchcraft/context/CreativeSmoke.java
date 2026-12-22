@@ -317,6 +317,7 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             bind.setAccessible(true);
             for(var r : lookup.listRegistries().toList()) for(var item : r.listElements().toList()) bind.invoke(item,java.util.List.of());
             for (var pending : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup)) pending.apply();
+            InventoryChecks.run();
             var states = new CreativeState[4];
             var providers = new HolderLookup.Provider[4];
             var grids = new java.util.HashSet<>();

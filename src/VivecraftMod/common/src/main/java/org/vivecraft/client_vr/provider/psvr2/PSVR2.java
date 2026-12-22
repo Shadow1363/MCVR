@@ -415,13 +415,16 @@ public final class PSVR2 extends NullVR {
         }
     }
 
-    private void grip(SenseHand hand, boolean world, boolean arrow) {
+    private boolean grip(SenseHand hand, boolean world, boolean arrow) {
         hand.routeArrow(arrow);
         boolean climb = getInputAction(MOD.keyClimbeyGrab).isEnabledRaw(logical(hand));
-        button(MOD.keyClimbeyGrab, hand, world && climb, hand.down(GRIP));
-        button(MOD.keyVRInteract, hand, world && !climb, hand.down(arrow ? GRIP | TRIGGER : GRIP));
+        boolean cycle = hand.routeGrip(world, dh.vrSettings.psGripHotbar, climb || arrow ||
+            getInputAction(MOD.keyVRInteract).isEnabledRaw(logical(hand)));
+        button(MOD.keyClimbeyGrab, hand, world && climb && !cycle, hand.down(GRIP));
+        button(MOD.keyVRInteract, hand, world && !climb && !cycle, hand.down(arrow ? GRIP | TRIGGER : GRIP));
         button(GuiHandler.KEY_KEYBOARD_CLICK, hand, context == 2, hand.down(TRIGGER));
         button(GuiHandler.KEY_KEYBOARD_SHIFT, hand, context == 2, hand.down(GRIP));
+        return cycle;
     }
 
     @Override public void processInputs() {
@@ -436,12 +439,12 @@ public final class PSVR2 extends NullVR {
 
             boolean bow = world && effects.bowInput();
             boolean arrowOff = bow && effects.arrowOffhand();
-            grip(main, world, bow && !arrowOff);
-            grip(off, world, arrowOff);
+            boolean next = grip(right, world, bow && (right == off ? arrowOff : !arrowOff));
+            boolean previous = grip(left, world, bow && (left == off ? arrowOff : !arrowOff));
             bind(MOD.keyFreeMoveStrafe, move, world, move.x, move.y);
             bind(MOD.keyRotateAxis, turn, world, turn.x, 0);
-            button(MOD.keyHotbarNext, turn, world, turn.y > .7f);
-            button(MOD.keyHotbarPrev, turn, world, turn.y < -.7f);
+            button(MOD.keyHotbarNext, next ? right : turn, world, next || turn.y > .7f);
+            button(MOD.keyHotbarPrev, previous ? left : turn, world, previous || turn.y < -.7f);
             button(mc.options.keyAttack, main, world && (!bow || arrowOff), main.down(TRIGGER));
             button(mc.options.keyUse, off, world && !arrowOff, off.down(TRIGGER));
             button(mc.options.keyJump, right, world, right.down(CROSS));

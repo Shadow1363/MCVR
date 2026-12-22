@@ -46,7 +46,7 @@ processResources {
         into 'mcvr-minigames'
     }
     from('../minigames') {
-        include '*/pack.png'
+        include '*/pack.png', '*/previews/*.png'
         into 'assets/couchcraft/textures/minigames'
     }
 	def version = project.version
@@ -76,7 +76,7 @@ tasks.register('consoleChecks', JavaExec) {
     enableAssertions = true
 }
 check.dependsOn consoleChecks
-tasks.named('test') { exclude '**/ConsoleChecks.class' } // Run via JavaExec above
+tasks.named('test') { exclude '**/ConsoleChecks.class', '**/InventoryChecks.class' } // Run via JavaExec above
 
 // Isolate the Fabric pre-launch test from the user's normal run directory.
 tasks.register('creativeChecks', JavaExec) {
@@ -148,3 +148,15 @@ tasks.register('playitJar', Jar) {
 }
 tasks.named('assemble') { dependsOn playitJar }
 tasks.named('processTestResources') { from('src/playit/resources') { include 'mcvr-playit.mixins.json' } }
+
+// Bundled separately so each MCVR instance can turn sorting off independently.
+sourceSets.main.java.srcDir 'src/organize/java'
+tasks.named('jar') { exclude 'dev/mcvr/organize/**' }
+tasks.register('organizeJar', Jar) {
+    dependsOn classes
+    archiveFileName = 'organiz-inventory.jar'
+    from(sourceSets.main.output.classesDirs) { include 'dev/mcvr/organize/**' }
+    from('src/organize/resources')
+}
+tasks.named('assemble') { dependsOn organizeJar }
+tasks.named('processTestResources') { from('src/organize/resources') { include 'organiz.mixins.json' } }

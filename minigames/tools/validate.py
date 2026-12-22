@@ -48,6 +48,7 @@ def validate():
             if f.is_dir():continue
             rel=f.relative_to(folder)
             check(str(rel) in {'game.json','pack.mcmeta','pack.png','LICENSE','README.md'} or
+                  (len(rel.parts)==2 and rel.parts[0]=='previews' and f.suffix=='.png' and valid(f.stem) and f.stat().st_size<2*1024*1024) or
                   (rel.parts[0]=='data' and f.suffix in {'.json','.mcfunction','.nbt'}),f'Unexpected file {rel}')
             if f.suffix in {'.json','.mcmeta'}:load(f)
         for name in ['LICENSE','README.md','pack.mcmeta','data/minecraft/tags/function/load.json','data/minecraft/tags/function/tick.json']:
@@ -79,7 +80,7 @@ def build(out):
         path=out/(game+'.zip')
         with zipfile.ZipFile(path,'w') as archive:
             for f in sorted((ROOT/game).rglob('*')):
-                if f.is_file():archive.writestr(zipfile.ZipInfo(f.relative_to(ROOT/game).as_posix()),f.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
+                if f.is_file() and f.relative_to(ROOT/game).parts[0]!='previews':archive.writestr(zipfile.ZipInfo(f.relative_to(ROOT/game).as_posix()),f.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
         print(hashlib.sha256(path.read_bytes()).hexdigest(),path.name)
 if __name__=='__main__':
     if len(sys.argv)>1:build(Path(sys.argv[1]))

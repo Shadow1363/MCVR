@@ -507,6 +507,8 @@ public final class ProsperoLauncher {
   return new ProsperoPacks(selectedWork(),instance.version,()->false,new ProsperoDownloads()).configured(id,map,values,saveMinigames(),seed);
  }
  static void prepareCouch()throws java.io.IOException{
+  if(current.detail.hasOrganizer()&&current.detail.organizer==0)
+   ProsperoVR.addMod(Path.of("/app0/assets/java25/ports/organiz-inventory.jar"));
   System.clearProperty("mcvr.playit.path");
   if(ProsperoLibrary.supportsLan(current.detail)){
    // The integrated server port fallback also applies to local-only LAN games.
@@ -1394,17 +1396,20 @@ public final class ProsperoLauncher {
    finally{synchronized(this){if(!cancelled(attempt)){claimUrl="";cached=null;}}}
   });
  }
- private static int module(String id){return switch(id){case "@couch"->1;case "@vr"->2;default->0;};}
+ private static int module(String id){return switch(id){case "@couch"->1;case "@vr"->2;case "@organize"->4;default->0;};}
  private List<ProsperoModrinth.Local> displayMods(ProsperoLibrary.Instance i,ProsperoModrinth.Kind kind)throws Exception{
   var list=new ArrayList<>(modrinth.local(library.game(i),kind));
   if(kind==ProsperoModrinth.Kind.MOD&&i.mcvr()){
    if((i.removed&1)==0)list.add(new ProsperoModrinth.Local("Couchcraft / MCVR","couchcraft-mcvr.jar","@couch",kind,!i.couch));
    if((i.removed&2)==0)list.add(new ProsperoModrinth.Local("Vivecraft / PS VR2","vivecraft-psvr2.jar","@vr",kind,(i.mode()&2)==0));
+   if(i.hasOrganizer()&&i.organizer!=2)list.add(new ProsperoModrinth.Local("Organiz Inventory","organiz-inventory.jar","@organize",kind,i.organizer==1));
   }
   return List.copyOf(list);
  }
  private ProsperoModrinth.Results choicesForMods(String query,ProsperoLibrary.Instance i){
   var hits=new ArrayList<>(ProsperoModrinth.approved(query,i.couch).hits());
+  if(i.hasOrganizer()&&"organiz inventory".contains(query.toLowerCase(Locale.ROOT)))
+   hits.add(new ProsperoModrinth.Hit("@organize","Organiz Inventory","Merge stacks and sort the hotbar from your inventory",0));
   if(i.mcvr())for(var h:List.of(new ProsperoModrinth.Hit("@couch","Couchcraft / MCVR","Local split screen and minigames",0),
     new ProsperoModrinth.Hit("@vr","Vivecraft / PS VR2","PS VR2 and Sense controls",0))){
    if(h.title().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))hits.add(h);
@@ -1414,6 +1419,7 @@ public final class ProsperoLauncher {
  private boolean removeMod(ProsperoLibrary.Instance i,ProsperoModrinth.Local item)throws Exception{
   int bit=module(item.project());
   if(bit==0)return modrinth.uninstall(library.game(i),item);
+  if(bit==4){library.organizer(i,2);return true;}
   library.modules(i,i.mode()&~bit,i.removed|bit);return true;
  }
  private enum ModAction {RESTORE,QUEUE,VERSION,TOGGLE,UNINSTALL,REQUIREMENTS,BACK}
@@ -1477,7 +1483,8 @@ public final class ProsperoLauncher {
   switch(action){
    case RESTORE->{
     int bit=module(modProject);
-    library.modules(detail,detail.mode()|bit,detail.removed&~bit);
+    if(bit==4)library.organizer(detail,0);
+    else library.modules(detail,detail.mode()|bit,detail.removed&~bit);
     localContent=displayMods(detail,contentKind);message="Restored. Mode is now "+detail.modeLabel();
    }
    case QUEUE->{
@@ -1494,6 +1501,7 @@ public final class ProsperoLauncher {
     runTask("MOD",attempt->{
      ProsperoInstall.active(()->cancelled(attempt));int bit=module(item.project());
      if(bit==0)modrinth.toggleEnabled(library.game(instance),item);
+     else if(bit==4)library.organizer(instance,instance.organizer==1?0:1);
      else library.modules(instance,instance.mode()^bit,instance.removed);
      var locals=displayMods(instance,contentKind);
      synchronized(this){if(!cancelled(attempt)){

@@ -101,6 +101,11 @@ public class WorldTest {
    assert Files.exists(saves.resolve(infection).resolve("datapacks/infection.zip"));
    assert app.tick(0x8000)[82].startsWith("Auto")&&couch.hybrid;
    assert app.tick(0)[71].equals("COUCH");
+   assert couch.hasOrganizer()&&couch.organizer==0;
+   for(int state:new int[]{1,2,0}){
+    library.organizer(couch,state);
+    assert new ProsperoLibrary(root).instances().getFirst().organizer==state&&couch.hybrid;
+   }
    library.modules(couch,0,3);
    assert new ProsperoLibrary(root).instances().getFirst().mcvr();
    assert app.tick(0x8000)[82].startsWith("Auto")&&couch.hybrid&&couch.removed==0;

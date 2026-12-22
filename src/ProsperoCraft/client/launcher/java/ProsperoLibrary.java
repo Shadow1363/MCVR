@@ -14,6 +14,8 @@ public final class ProsperoLibrary {
  static final class Instance {String id=UUID.randomUUID().toString(),name,version,loader="vanilla";int icon;boolean ready,defaultContentPending,psvr2,couch,hybrid;
  boolean unified;
  int removed;
+ int organizer; // 0 enabled (also for existing libraries), 1 disabled, 2 removed
+ boolean hasOrganizer(){return mcvr()&&supportsLan(this);}
  boolean mcvr(){return unified||couch||psvr2;}
  int mode(){return hybrid?3:couch?1:psvr2?2:0;}
  String modeLabel(){return switch(mode()){case 1->"TV";case 2->"PS VR2";case 3->"Auto (TV or VR + TV)";default->"Fabric only";};}
@@ -270,7 +272,7 @@ public final class ProsperoLibrary {
    if(state.instances.size()>=256)throw new IOException("This library is full");
    String name;int n=1;var names=state.instances.stream().map(instance->instance.name).toList();
    do{String suffix=n==1?" Copy":" Copy "+n;name=original.name.substring(0,Math.min(original.name.length(),40-suffix.length())).stripTrailing()+suffix;n++;}while(names.contains(name));
-   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;copy.unified=original.mcvr();copy.removed=original.removed;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
+   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;copy.unified=original.mcvr();copy.removed=original.removed;copy.organizer=original.organizer;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
    source=game(original).getParent();
   }
   noLink(source);
@@ -298,7 +300,7 @@ public final class ProsperoLibrary {
    if(state.instances.size()>=256)throw new IOException("This library is full");
    copy=new Instance("Modpack",original.version,original.icon);
    copy.loader="fabric";copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;
-   copy.unified=original.mcvr();copy.removed=original.removed;
+   copy.unified=original.mcvr();copy.removed=original.removed;copy.organizer=original.organizer;
   }
   return stageCopy(copy,cancel,staged->{
    Path game=Files.createDirectories(staged.resolve("game"));
@@ -333,6 +335,12 @@ public final class ProsperoLibrary {
    if(!committed[0]){try{if(moved[0])purge(target);purge(journal);}catch(IOException cleanup){failure.addSuppressed(cleanup);}}
    throw failure;
   }
+ }
+ synchronized void organizer(Instance i,int value)throws Exception{
+  if(!i.hasOrganizer()||value<0||value>2)throw new IOException("Invalid organizer setting");
+  int before=i.organizer;
+  i.organizer=value;
+  try{save();}catch(Exception failure){i.organizer=before;throw failure;}
  }
  synchronized void modules(Instance i,int mode,int removed)throws Exception{
   if(!i.mcvr()||mode<0||mode>3||removed<0||removed>3||(mode&removed)!=0)throw new IOException("Invalid MCVR mode");

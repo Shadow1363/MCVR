@@ -1,19 +1,23 @@
-**[Download MCVR v0.9.2 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.9.2/PPSA73642.zip)**
+**[Download MCVR v0.9.3 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.9.3/PPSA73642.zip)**
 
-This is the same ZIP as Test 95 (PPSA73642, 00.008.095). If you installed Test 95, you already have this build.
+If you installed Test 100, you already have this build (PPSA73642, 00.008.100).
 
-## Tumble
+## Hunger Games
 
-Play Snow Spleef, Snowball Spleef or TNT Run in the included arena. Choose from four layouts, free-for-all or balanced teams, and timed rounds with sudden death. The arena resets between rounds so everyone can play again without reloading the world.
+Choose **Fabric MCVR → Minigames → Hunger Games** on Minecraft Java 26.3. Play Cavern Large with 2–8 players, including up to four on one console. P1 holds D-pad Right to start. Choose Legacy, Modern or Buffed loot and play solo or in teams.
 
-- Choose **Fabric MCVR → Minigames → Tumble** on Minecraft Java 26.3. Join with Options. P1 holds D-pad Right to start with at least two players.
-- Change the next round through **Options → Minigame settings**. Choose Save and Quit to leave.
-- **Upgrading from Test 94?** Create a new Tumble world. Old saves retain the datapack that triggered safe mode. This build fixes the two invalid predicates and first-player lobby spawning.
+Chests refill at two and four minutes by default. At five minutes survivors return to their lamps. The 33 × 33 border stays fixed throughout sudden death. The red bar tracks survivors. Start another round without reloading the world.
 
-## Fabric modpacks
+Create a fresh minigame world to get the latest pack. Existing saves keep their installed rules. Fire spread is disabled in new Hunger Games and Tumble worlds.
 
-Open **Mods → Modpacks** to search Modrinth, or import a `.mrpack` using the paired browser. Each install creates a separate instance for the selected Minecraft version and Fabric mode. Required client downloads are checksum-verified. Optional and server-only files are skipped.
+## Organiz Inventory
 
-Only install packs you trust. Desktop mods may be incompatible with PS5. [Modpack guide](https://github.com/Shadow1363/MCVR/blob/v0.9.2/docs/MODPACKS.md)
+Press **Sort** beside the survival inventory recipe book with an empty cursor. Keep the screen open while matching stacks merge. The first sword, pickaxe, axe and food stack move to the front of the hotbar. Armor, offhand and crafting slots stay in place. Disable the mod per instance under **Mods → Installed**.
 
-[Setup](https://github.com/Shadow1363/MCVR/blob/v0.9.2/README.md) · [Contribute a minigame](https://github.com/Shadow1363/MCVR-Minigames/blob/main/CONTRIBUTING.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.9.2/docs/BUILD.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v0.9.2/CREDITS.md)
+## PS VR2
+
+- **VR Settings → PS VR2 & Sense → Seated controls** keeps both controllers and the menu pointer active. Cross jumps and Circle crouches. Head height no longer triggers either action.
+- **L1 / R1 hotbar** is on by default. Grabbing, drawing a bow and wrist selection take priority.
+- Spyglass rendering now matches the eye buffer size with Vitrail shaders to reduce repeated allocations. Long-session stability still needs testing.
+
+[Hunger Games guide](https://github.com/Shadow1363/MCVR/blob/v0.9.3/docs/HUNGER-GAMES.md) · [Setup](https://github.com/Shadow1363/MCVR/blob/v0.9.3/README.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.9.3/docs/BUILD.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v0.9.3/CREDITS.md)

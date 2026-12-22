@@ -156,6 +156,15 @@ public class VRSettings {
     public boolean psSlowTV = true;
     @SettingField(VrOptions.PSVR_GPU)
     public boolean psGpuTiming = false;
+    @SettingField(VrOptions.PSVR_GRIP_HOTBAR)
+    public boolean psGripHotbar = true;
+    @SettingField(VrOptions.PSVR_SEATED)
+    public boolean psSeated = false;
+
+    public boolean buttonOnlyMovement() {
+        return seated || (psSeated && standingOnly());
+    }
+
     @SettingField(VrOptions.PSVR_INVENTORY)
     public boolean psSwapInventory = false;
     @SettingField(VrOptions.PSVR_REACH)
@@ -1701,6 +1710,8 @@ public class VRSettings {
         },
         PSVR_SLOW_TV(OptionType.BOOLEAN),
         PSVR_GPU(OptionType.BOOLEAN),
+        PSVR_GRIP_HOTBAR(OptionType.BOOLEAN),
+        PSVR_SEATED(OptionType.BOOLEAN),
         PSVR_INVENTORY(OptionType.BOOLEAN),
         PSVR_REACH(4f, 12f, 1f, 0),
         PSVR_PITCH(0f, 60f, 1f, 0),

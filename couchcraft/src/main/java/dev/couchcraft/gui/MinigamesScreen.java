@@ -66,8 +66,15 @@ public final class MinigamesScreen extends Screen {
             }
             g.text(font, game.title(), left, y + 6, 0xFFFFFFFF);
             g.text(font, font.plainSubstrByWidth(game.hint(), x + w - left - 6), left, y + 18, 0xFFCCCCCC);
-            g.text(font, "2-4 players", left, y + 29, 0xFF93CFFF);
+            g.text(font, game.id().equals("hunger") ? "2-8 players • up to 4 local" : "2-4 players", left, y + 29, 0xFF93CFFF);
         }
+    }
+
+    private Identifier preview() {
+        if (choice == null) return null;
+        var world = choice.worlds().get(worldIndex);
+        var path = Identifier.parse("couchcraft:textures/minigames/" + choice.id() + "/previews/" + world.id() + ".png");
+        return minecraft.getResourceManager().getResource(path).isPresent() ? path : null;
     }
 
     private void choose(Game game) {
@@ -118,6 +125,7 @@ public final class MinigamesScreen extends Screen {
             var world=choice.worlds().get(worldIndex);
             boolean generated = world.id().equals("generated");
             int mapWidth = generated ? (w-4)/2 : w;
+            int previewOffset = preview() == null ? 0 : 14;
             if (generated) {
                 String label = seed.isBlank() ? "Seed: Random" : "Seed: " + seed;
                 addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(label,w-mapWidth-15)),
@@ -126,19 +134,19 @@ public final class MinigamesScreen extends Screen {
                         minecraft.gui.setScreen(this);
                     }))).bounds(x+mapWidth+4,cy-28,w-mapWidth-4,20).build());
             }
-            var maps=addRenderableWidget(Button.builder(Component.literal("Map: "+world.title()),b->{
+            var maps=addRenderableWidget(Button.builder(Component.literal((choice.worlds().size()>1 ? "Map "+(worldIndex+1)+"/"+choice.worlds().size()+"   " : "Map: ")+world.title()),b->{
                 worldIndex=(worldIndex+1)%choice.worlds().size();rebuildWidgets();
-            }).bounds(x,cy-28,mapWidth,20).build());
+            }).bounds(x,cy-28+previewOffset,mapWidth,20).build());
             maps.active=choice.worlds().size()>1;
             addRenderableWidget(Button.builder(Component.literal("Minigame settings"),b->{
                 minecraft.gui.setScreen(new MinigameSettingsScreen(this,choice,settings,v->{
                     settings=v;minecraft.gui.setScreen(this);
                 }));
-            }).bounds(x,cy+12,w,20).build());
+            }).bounds(x,cy+12+previewOffset,w,20).build());
             addRenderableWidget(Button.builder(Component.literal("Create world and play"), b -> start())
-                .bounds(x,cy+36,w,20).build());
+                .bounds(x,cy+36+previewOffset,w,20).build());
             addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose())
-                .bounds(x,cy+60,w,20).build());
+                .bounds(x,cy+60+previewOffset,w,20).build());
         }
     }
 
@@ -194,16 +202,32 @@ public final class MinigamesScreen extends Screen {
             if (status != null) g.centeredText(font, status, cx, cy + perPage()*23+5,
                 error != null ? 0xFFFF8888 : 0xFFADDDFF);
         } else {
+            var image = preview();
+            if (image != null) {
+                int left = cx - Math.min(306, width - 20)/2;
+                int info = left + 136;
+                g.blit(RenderPipelines.GUI_TEXTURED, image, left, cy-91, 0, 0, 128, 72, 128, 72);
+                g.outline(left,cy-91,128,72,0xFFA5B3CB);
+                g.text(font, choice.title(),info,cy-86,0xFFFFFFFF);
+                g.text(font, "2-8 players • 4 local",info,cy-70,0xFFADDDFF);
+                g.text(font, "Join with Options",info,cy-54,0xFFCCCCCC);
+                g.text(font, "Hold D-pad Right to start",info,cy-38,0xFFCCCCCC);
+            } else {
             g.centeredText(font, choice.title(), cx, cy - 83, 0xFFFFFFFF);
             g.centeredText(font, "Join with Options. P1 holds D-pad Right to start.", cx, cy - 64, 0xFFADDDFF);
             g.centeredText(font, keep ? "This world will be saved." : "This world will be deleted after the match.",
                 cx, cy - 48, keep ? 0xFFCCCCCC : 0xFFFFCC77);
+            }
             var world = choice.worlds().get(worldIndex);
             String summary=world.points().isEmpty()?choice.hint():world.points().stream()
                 .collect(java.util.stream.Collectors.groupingBy(p->p.kind(),java.util.TreeMap::new,java.util.stream.Collectors.counting()))
                 .entrySet().stream().map(e->e.getKey()+" × "+e.getValue()).collect(java.util.stream.Collectors.joining("   "));
-            g.centeredText(font,font.plainSubstrByWidth(summary,width-18),cx,cy-3,0xFFCCCCCC);
-            if (pending != null) g.centeredText(font, "Creating world...", cx, cy + 18, 0xFFFFFFFF);
+            if (choice.id().equals("hunger")) {
+                var counts=world.points().stream().collect(java.util.stream.Collectors.groupingBy(p->p.kind(), java.util.stream.Collectors.counting()));
+                summary="Lapis "+counts.getOrDefault("lapis",0L)+"    Iron "+counts.getOrDefault("iron",0L)+"    Gold "+counts.getOrDefault("gold",0L);
+            }
+            g.centeredText(font,font.plainSubstrByWidth(summary,width-18),cx,cy+(image==null?-3:11),0xFFCCCCCC);
+            if (pending != null) g.centeredText(font, "Creating world...", cx, cy + 33, 0xFFFFFFFF);
         }
     }
 }

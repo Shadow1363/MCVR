@@ -1,0 +1,1 @@
+{"required":true,"package":"dev.mcvr.organize.mixin","compatibilityLevel":"JAVA_25","client":["InventoryMixin"],"injectors":{"defaultRequire":1}}
