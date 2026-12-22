@@ -344,9 +344,12 @@ final class ProsperoModrinth {
  static String array(String s){return new Gson().toJson(List.of(s));}
  static final int SEARCH_LIMIT=32;
  Results search(Kind kind,String game,String loader,String query,int offset,BooleanSupplier cancel)throws Exception {
+  return search(kind,game,loader,query,offset,cancel,false);
+ }
+ Results search(Kind kind,String game,String loader,String query,int offset,BooleanSupplier cancel,boolean packs)throws Exception {
   if(!ProsperoVersions.valid(game))throw new IOException("Invalid content game version");if(query.length()>80||offset<0||offset>100000)throw new IOException("Invalid content search");
   if(kind==Kind.MOD&&!loader.equals("fabric"))return new Results(List.of(),0);
-  var facets=new ArrayList<List<String>>();facets.add(List.of("project_type:"+kind.type));facets.add(List.of("versions:"+game));
+  var facets=new ArrayList<List<String>>();facets.add(List.of("project_type:"+(packs?"modpack":kind.type)));facets.add(List.of("versions:"+game));
   if(kind==Kind.MOD){facets.add(List.of("categories:fabric"));facets.add(List.of("client_side:required","client_side:optional"));}
   String url=API+"search?index=downloads&limit="+SEARCH_LIMIT+"&offset="+offset+"&query="+ProsperoDownloads.encode(query)+"&facets="+ProsperoDownloads.encode(new Gson().toJson(facets));
   var data=download.json(url,cancel).getAsJsonObject();ArrayList<Hit> hits=new ArrayList<>();

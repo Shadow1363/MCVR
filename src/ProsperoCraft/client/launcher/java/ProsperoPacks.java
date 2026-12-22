@@ -277,7 +277,21 @@ final class ProsperoPacks {
     require(Set.of("SHA-256","SHA-512").contains(pin.algorithm()),"Missing map checksum.");
     Path archive=Files.createTempFile(game.getParent(),".mcvr-map-",".zip");
     try{
-     downloads.obtain(pin,archive,cancel);
+     if(pin.url().startsWith("bundled:")){
+      require(world.id.matches("[a-z][a-z0-9_]{0,31}")&&pin.url().equals("bundled:"+world.id)&&pin.size()>0&&pin.size()<=LIMIT,"Invalid bundled map.");
+      try(var in=ProsperoPacks.class.getResourceAsStream("/"+world.id+"-map.zip")){
+       require(in!=null,"Missing bundled map.");
+       try(var output=Files.newOutputStream(archive)){
+        byte[] buffer=new byte[65536];long left=pin.size();
+        for(int n;(n=in.read(buffer))!=-1;){
+         ProsperoInstall.active(cancel);
+         require((left-=n)>=0,"Oversized bundled map.");output.write(buffer,0,n);
+        }
+        require(left==0,"Incomplete bundled map.");
+       }
+      }
+      require(ProsperoDownloads.hash(archive,pin.algorithm()).equals(pin.hash()),"Invalid bundled map checksum.");
+     }else downloads.obtain(pin,archive,cancel);
      var meta=ProsperoWorlds.extractZip(archive,stage,cancel);
      require(meta.version.equals(version),"Map version does not match the instance.");
      meta.rename(stage,name);

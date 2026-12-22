@@ -876,7 +876,7 @@ index d2dd665..5291acd 100644
  };
  }
 diff --git a/client/launcher/desktop_input.hpp b/client/launcher/desktop_input.hpp
-index 10f5791..5f9557b 100644
+index 10f5791..c94d2bc 100644
 --- a/client/launcher/desktop_input.hpp
 +++ b/client/launcher/desktop_input.hpp
 @@ -46,11 +46,24 @@ inline DesktopHit search_toolbar_hit(bool shader,int x,int y){
@@ -884,7 +884,7 @@ index 10f5791..5f9557b 100644
   return {};
  }
 +// The Mods toolbar shares geometry between painting and desktop picking.
-+inline constexpr SearchButton mod_tabs[]={{18,470,245},{16,730,270},{17,1015,265}};
++inline constexpr SearchButton mod_tabs[]={{18,460,180},{16,650,205},{17,865,195},{32,1070,220}};
 +inline constexpr SearchButton mod_tools[]={{0,70,495},{1,580,335},{3,930,225},{2,1170,240},{19,1425,415}};
 +inline bool mod_tool_visible(int row,bool installed,bool preset){
 + return (row!=2||installed)&&(row!=19||preset);
@@ -1208,7 +1208,7 @@ index 0000000..81c03ae
 +    }
 +}
 diff --git a/client/launcher/java/ProsperoLauncher.java b/client/launcher/java/ProsperoLauncher.java
-index 126e4a5..273c6a9 100644
+index 126e4a5..d1677c1 100644
 --- a/client/launcher/java/ProsperoLauncher.java
 +++ b/client/launcher/java/ProsperoLauncher.java
 @@ -4,10 +4,327 @@ import java.util.*;
@@ -2036,7 +2036,7 @@ index 126e4a5..273c6a9 100644
 +    int slot=i-first;
 +    f[slot<6?96+slot:125]=gameIcons.computeIfAbsent(preset.resource(),ProsperoLauncher::gameIcon);
 +    f[pos+10]=ProsperoPacks.hint(preset.id());
-+    if(i==packCursor&&mapChoice<maps().size()&&maps().get(mapChoice).map()!=null)f[86]="Download: "+maps().get(mapChoice).title();
++    if(i==packCursor&&mapChoice<maps().size()&&maps().get(mapChoice).map()!=null)f[86]=(maps().get(mapChoice).map().url().startsWith("bundled:")?"Included: ":"Download: ")+maps().get(mapChoice).title();
 +   }else if(installed){
 +    var item=worldPacks.get(i);f[pos]=item.name();f[pos+10]=item.enabled()?"Enabled":"Disabled";
 +    if(i==packCursor)f[88]=item.enabled()?"Disable pack":"Enable pack";
@@ -2385,7 +2385,7 @@ index 126e4a5..273c6a9 100644
 + private void moveTab(int direction){selectTab(Math.floorMod(tab+direction,3));}
   private void selectTab(int next){
 -  if(page==12){stopThumbnails();if("MODRINTH".equals(task))cancel();}
-+  if(page==12){rememberMods();stopThumbnails();if("MODRINTH".equals(task))cancel();}
++  if(page==12){rememberMods();stopThumbnails();if("MODRINTH".equals(task)||"MODPACK".equals(task))cancel();}
    int keep=(page==4||page==5)&&detail!=null?library.instances().indexOf(detail):0;
    tab=next;page=tabPage();
    if(page==2)settingsFirst=0;
@@ -2491,7 +2491,7 @@ index 126e4a5..273c6a9 100644
   private void openContent(ProsperoModrinth.Kind kind)throws Exception {
    if(kind==ProsperoModrinth.Kind.MOD&&!canUseMods())return;
 -  contentKind=kind;shadowScale=kind==ProsperoModrinth.Kind.SHADER?ProsperoShaderSettings.scale(library.game(detail)):100;installedQuery="";installedFilter=0;installedStart=browseStart=0;contentInstalled=false;activeContentIcon="";contentQuery="";contentOffset=0;contentTotal=0;hitStart=0;contentHits=List.of();contentQueue=modrinth.queue(library.game(detail));page=12;row=0;top=false;browse();}
-+  approvedView=confirmPreset=false;contentKind=kind;shadowScale=kind==ProsperoModrinth.Kind.SHADER?ProsperoShaderSettings.scale(library.game(detail)):100;installedQuery="";installedFilter=0;installedStart=browseStart=0;contentInstalled=false;activeContentIcon="";contentQuery="";contentOffset=0;contentTotal=0;hitStart=0;contentHits=List.of();contentQueue=modrinth.queue(library.game(detail));
++  packBrowse=false;confirmPack="";approvedView=confirmPreset=false;contentKind=kind;shadowScale=kind==ProsperoModrinth.Kind.SHADER?ProsperoShaderSettings.scale(library.game(detail)):100;installedQuery="";installedFilter=0;installedStart=browseStart=0;contentInstalled=false;activeContentIcon="";contentQuery="";contentOffset=0;contentTotal=0;hitStart=0;contentHits=List.of();contentQueue=modrinth.queue(library.game(detail));
 +  if(kind==ProsperoModrinth.Kind.MOD){openModTab(memory().tab);return;}
 +  page=12;row=0;top=false;browse();}
   private int hitStart;
@@ -2504,7 +2504,7 @@ index 126e4a5..273c6a9 100644
 -  var instance=detail;var kind=contentKind;String query=contentQuery;boolean installedView=contentInstalled;
 -  int start=Math.max(0,offset-8);
 -  message=installedView?"Reading installed files":"Loading Modrinth";
-+  var instance=detail;var kind=contentKind;String query=contentQuery;boolean installedView=contentInstalled,approved=approvedView;
++  var instance=detail;var kind=contentKind;String query=contentQuery;boolean installedView=contentInstalled,approved=approvedView,packs=packBrowse;
 +  int start=approved?0:Math.max(0,offset-8);
 +  message=installedView?"Reading installed files":approved?"Reading approved mods":"Loading Modrinth";
    runTask("MODRINTH",attempt->{
@@ -2512,7 +2512,7 @@ index 126e4a5..273c6a9 100644
 -   var locals=modrinth.local(game,kind);
 -   var result=installedView?null:modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
 +   var locals=displayMods(instance,kind);
-+   var result=installedView?null:approved?choicesForMods(query,instance):modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt));
++   var result=installedView?null:approved?choicesForMods(query,instance):modrinth.search(kind,instance.version,instance.loader,query,start,()->cancelled(attempt),packs);
     var icons=new HashMap<String,String>();
     if(installedView)for(var local:locals){
      if(cancelled(attempt))return;
@@ -2521,7 +2521,7 @@ index 126e4a5..273c6a9 100644
       icons.put(local.project(),modrinth.cachedIcon(game,local.project()));
     }
     synchronized(this){
-@@ -832,8 +1279,307 @@ public final class ProsperoLauncher {
+@@ -832,8 +1279,334 @@ public final class ProsperoLauncher {
    contentOffset=offset;row=focus;
   }
   private static final int SHADOW_BUTTON=16,INSTALLED_BUTTON=17;
@@ -2529,7 +2529,10 @@ index 126e4a5..273c6a9 100644
 +  return contentKind==ProsperoModrinth.Kind.MOD&&detail!=null&&"fabric".equals(detail.loader)&&ProsperoLibrary.VR_VERSION.equals(detail.version);
 + }
 + private static final int BROWSE_TAB=18,APPROVED_TAB=16,INSTALLED_TAB=17,PRESET=19,MOD_DETAILS=18,MOD_REQUIREMENTS=19;
-+ private static final List<Integer> MOD_TABS=List.of(BROWSE_TAB,APPROVED_TAB,INSTALLED_TAB);
++ private static final int PACK_TAB=32;
++ private boolean packBrowse;
++ private String confirmPack="";
++ private static final List<Integer> MOD_TABS=List.of(BROWSE_TAB,APPROVED_TAB,INSTALLED_TAB,PACK_TAB);
 + private record ModPosition(String query,int offset,int slot,String project){}
 + private static final class ModMemory {
 +  int tab=BROWSE_TAB,filter;
@@ -2537,8 +2540,8 @@ index 126e4a5..273c6a9 100644
 + }
 + private final Map<String,ModMemory> modMemory=new HashMap<>();
 + private ModMemory memory(){return modMemory.computeIfAbsent(detail.id,k->new ModMemory());}
-+ private int activeModTab(){return contentInstalled?INSTALLED_TAB:approvedView?APPROVED_TAB:BROWSE_TAB;}
-+ private boolean offersPreset(){return hasApproved()&&(detail.psvr2||detail.couch);}
++ private int activeModTab(){return packBrowse?PACK_TAB:contentInstalled?INSTALLED_TAB:approvedView?APPROVED_TAB:BROWSE_TAB;}
++ private boolean offersPreset(){return !packBrowse&&hasApproved()&&(detail.psvr2||detail.couch);}
 + private String modKey(int slot){
 +  if(!contentInstalled)return visibleHit(slot).id();
 +  var file=localContent.get(contentOffset+slot);
@@ -2562,7 +2565,7 @@ index 126e4a5..273c6a9 100644
 +  rememberMods();stopThumbnails();
 +  var mem=memory();mem.tab=tab;
 +  var pos=mem.positions.getOrDefault(tab,new ModPosition("",0,0,""));
-+  approvedView=tab==APPROVED_TAB;contentInstalled=tab==INSTALLED_TAB;confirmPreset=false;
++  packBrowse=tab==PACK_TAB;confirmPack="";approvedView=tab==APPROVED_TAB;contentInstalled=tab==INSTALLED_TAB;confirmPreset=false;
 +  installedFilter=mem.filter;
 +  if(contentInstalled)installedQuery=pos.query();else contentQuery=pos.query();
 +  cached=null;row=tab;contentOffset=pos.offset()/columns()*columns();hitStart=contentTotal=0;
@@ -2748,6 +2751,29 @@ index 126e4a5..273c6a9 100644
 +   case BACK->{}
 +  }
 + }
++ private void importPack(ProsperoModrinth.Hit hit){
++  if(!hit.id().equals(confirmPack)){
++   confirmPack=hit.id();message="Trust "+hit.title()+"? Press X again to create a new instance.";return;
++  }
++  confirmPack="";stopThumbnails();rememberMods();
++  var instance=detail;
++  message="Downloading "+hit.title();completed=0;total=1;
++  runTask("MODPACK",attempt->{
++   java.util.function.BooleanSupplier cancel=()->cancelled(attempt);
++   var version=modrinth.version(hit.id(),"",ProsperoModrinth.Kind.MOD,instance.version,cancel);
++   var pin=ProsperoModpack.archive(version);
++   Path tmp=Files.createTempFile(library.root,"pack-",".mrpack");
++   try{
++    modrinth.download.obtain(pin,tmp,cancel);
++    var copy=library.importPack(instance,tmp,modrinth.download,(text,done,size)->{
++     synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}
++    },cancel);
++    synchronized(this){if(!cancelled(attempt)){
++     detail=copy;selected=library.instances().indexOf(copy);page=4;row=0;top=false;message="Created "+copy.name;feedback("success");cached=null;
++    }}
++   }finally{Files.deleteIfExists(tmp);}
++  });
++ }
 + private void modInput(int b)throws Exception{
 +  if((b&0x300)!=0){
 +   int index=contentOffset+(row>=4&&row<16?row-4:0)+((b&0x200)!=0?capacity():-capacity());
@@ -2757,7 +2783,7 @@ index 126e4a5..273c6a9 100644
 +  if(MOD_TABS.contains(row)){
 +   int index=MOD_TABS.indexOf(row);
 +   if((b&0x80)!=0)row=MOD_TABS.get(Math.max(0,index-1));
-+   else if((b&0x20)!=0)row=MOD_TABS.get(Math.min(2,index+1));
++   else if((b&0x20)!=0)row=MOD_TABS.get(Math.min(MOD_TABS.size()-1,index+1));
 +   else if((b&0x40)!=0)row=0;
 +   else if((b&0x4000)!=0)openModTab(row);
 +   return;
@@ -2774,7 +2800,7 @@ index 126e4a5..273c6a9 100644
 +   else if((b&0x20)!=0)row=tools.get(Math.min(tools.size()-1,index+1));
 +   else if((b&0x4000)!=0)switch(row){
 +    case 0->{stopThumbnails();beginName(12);}
-+    case 1->{if(contentQueue.isEmpty())message="Choose a mod to add to the queue.";else downloadQueue();}
++    case 1->{if(packBrowse)message="Select a modpack below to create a separate instance.";else if(contentQueue.isEmpty())message="Choose a mod to add to the queue.";else downloadQueue();}
 +    case 2->{installedFilter=(installedFilter+1)%3;filterInstalled(0);}
 +    case 3->{
 +     installedGrid=!installedGrid;
@@ -2791,8 +2817,9 @@ index 126e4a5..273c6a9 100644
 +  }
 +  int slot=row-4;
 +  if(slot<0||slot>=contentRows()){row=0;return;}
-+  if((b&0x4000)!=0){modDetails(slot);return;}
++  if((b&0x4000)!=0){if(packBrowse)importPack(visibleHit(slot));else modDetails(slot);return;}
 +  if((b&0x1000)!=0){
++   if(packBrowse)return;
 +   if(contentInstalled){var item=localContent.get(contentOffset+slot);pickVersion(item.project(),item.title());}
 +   else{var hit=visibleHit(slot);pickVersion(hit.id(),hit.title());}
 +   return;
@@ -2830,7 +2857,7 @@ index 126e4a5..273c6a9 100644
    allInstalled=localContent=List.of();contentTotal=0;browse();
   }
   private void searchInput(int b)throws Exception{
-@@ -868,6 +1614,10 @@ public final class ProsperoLauncher {
+@@ -868,6 +1641,10 @@ public final class ProsperoLauncher {
    if((b&0x20)!=0&&slot%cols<cols-1&&slot+1<contentRows()){row++;return;}
    if((b&0x4000)==0)return;
    var hit=visibleHit(slot);
@@ -2841,7 +2868,7 @@ index 126e4a5..273c6a9 100644
    var matches=localContent.stream().filter(i->i.project().equals(hit.id())).toList();
    if(matches.size()==1){
     stopThumbnails();pendingUninstall=matches.getFirst();uninstallReturnRow=row;page=14;row=0;return;
-@@ -907,7 +1657,7 @@ public final class ProsperoLauncher {
+@@ -907,7 +1684,7 @@ public final class ProsperoLauncher {
     if(contentTotal>0)moveInstalled(contentOffset+Math.max(0,slot)+((b&0x200)!=0?capacity():-capacity()),false);
     return true;
    }
@@ -2850,13 +2877,16 @@ index 126e4a5..273c6a9 100644
     boolean mods=contentKind==ProsperoModrinth.Kind.MOD;
     if((b&0x80)!=0)row=!mods&&row==2?0:Math.max(0,row-1);
     if((b&0x20)!=0)row=!mods&&row==0?2:Math.min(3,row+1);
-@@ -941,30 +1691,23 @@ public final class ProsperoLauncher {
+@@ -941,30 +1718,26 @@ public final class ProsperoLauncher {
   }
   private int contentRows(){return contentInstalled?Math.min(capacity(),Math.max(0,localContent.size()-contentOffset)):Math.min(capacity(),Math.max(0,hitStart+contentHits.size()-contentOffset));}
   private void contentInput(int buttons)throws Exception {
 -  if((buttons&0x2000)!=0){if(busy){cancel();message="Cancelled. Verified downloads are kept.";}else{stopThumbnails();page=5;row=2+contentKind.ordinal();}return;}
++  if(!confirmPack.isEmpty()&&buttons!=0&&buttons!=0x4000){
++   confirmPack="";message="";cached=null;if((buttons&0x2000)!=0)return;
++  }
 +  if(confirmPreset&&(row!=PRESET||(buttons!=0&&buttons!=0x4000))){confirmPreset=false;message="";cached=null;}
-+  if((buttons&0x2000)!=0){if(busy){cancel();message="Cancelled. Verified downloads are kept.";}else{rememberMods();stopThumbnails();page=5;row=2+contentKind.ordinal();}return;}
++  if((buttons&0x2000)!=0){if(busy){cancel();message=packBrowse?"Modpack task cancelled.":"Cancelled. Verified downloads are kept.";}else{rememberMods();stopThumbnails();page=5;row=2+contentKind.ordinal();}return;}
    if(busy)return;
    if(buttons==0)return;
 -  if(contentInstalled){
@@ -2890,7 +2920,7 @@ index 126e4a5..273c6a9 100644
     }
     synchronized(this){if(!cancelled(attempt)){message="Downloads and required dependencies complete.";feedback("success");cached=null;}}
    });
-@@ -980,23 +1723,33 @@ public final class ProsperoLauncher {
+@@ -980,23 +1753,33 @@ public final class ProsperoLauncher {
     int expected=(command>>>20)&255,kind=(command>>>16)&15,target=command&0x7fff;
     if(expected!=page||page==5&&kind==3&&target==2&&!canUseMods())return state();
     boolean click=(command&0x8000)!=0;
@@ -2931,11 +2961,11 @@ index 126e4a5..273c6a9 100644
 -    if(click)return tickModel(0x4000);
 -   }
 -   else if(kind==3&&(page==10?target<choices().size():page==13?target<23:page==2?target<SETTINGS_ROWS:page==SERVER_SETTINGS_PAGE?target<SERVER_SETTING_ROWS.length:page==STORAGE_PAGE?target<2:target<32)){row=target;top=false;if(click)return tickModel(0x4000);}
-+   else if(kind==3&&(page==10?target<choices().size():page==13?target<23:page==2?target<SETTINGS_ROWS:page==STORAGE_PAGE?target<2:target<32)){row=target;top=false;if(click)return tickModel(0x4000);}
++   else if(kind==3&&(page==10?target<choices().size():page==13?target<23:page==2?target<SETTINGS_ROWS:page==STORAGE_PAGE?target<2:target<32||(page==12&&contentKind==ProsperoModrinth.Kind.MOD&&target==PACK_TAB))){row=target;top=false;if(click)return tickModel(0x4000);}
    }else if(tag==2){int key=command&255;
     if(key==1)return tickModel(page==6?0x8000:0x4000);
     if(key==2&&page==6){if(!keyboard.isEmpty())keyboard=keyboard.substring(0,keyboard.offsetByCodePoints(keyboard.length(),-1));}
-@@ -1005,26 +1758,33 @@ public final class ProsperoLauncher {
+@@ -1005,26 +1788,33 @@ public final class ProsperoLauncher {
    cached=null;return state();
   }
   private String[] tickModel(int buttons){
@@ -2981,7 +3011,7 @@ index 126e4a5..273c6a9 100644
      else if(!webMutating&&web!=null){var status=web.status();if(!status.addresses().isEmpty()&&(buttons&0xa0)!=0)webAddress=Math.floorMod(webAddress+((buttons&0x20)!=0?1:-1),status.addresses().size());}
      if(buttons!=0)cached=null;return state();
     }
-@@ -1034,7 +1794,7 @@ public final class ProsperoLauncher {
+@@ -1034,7 +1824,7 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
      else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
       if((buttons&0x4000)!=0){if(row==0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
@@ -2990,7 +3020,7 @@ index 126e4a5..273c6a9 100644
       }
      }if(buttons!=0)cached=null;return state();
     }
-@@ -1042,57 +1802,69 @@ public final class ProsperoLauncher {
+@@ -1042,57 +1832,69 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=2;row=SETTINGS_CONTROLS;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(22,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(22,row+1);if((buttons&0x4000)!=0){if(row==0){library.settings().controllerKeys=ProsperoInput.DEFAULT.clone();library.save();message="Default controller bindings restored.";}else{bindingIndex=row+7;int choice=ProsperoInput.CODES.indexOf(library.settings().controllerKeys[bindingIndex]);dropdown(7,Math.max(0,choice));}}}if(buttons!=0)cached=null;return state();
     }
     if(page==12){contentInput(buttons);if(buttons!=0)cached=null;return state();}
@@ -3080,7 +3110,7 @@ index 126e4a5..273c6a9 100644
     feedback("error");
    }
    return state();
-@@ -1114,17 +1886,32 @@ public final class ProsperoLauncher {
+@@ -1114,17 +1916,32 @@ public final class ProsperoLauncher {
    return String.format(Locale.ROOT,"  ·  %.1f MB/s  ·  %s",bytesPerSecond/1048576.0,left);
   }
   private String[] state(){
@@ -3115,11 +3145,11 @@ index 126e4a5..273c6a9 100644
 -  if(page==1)f[82]=draftLoader==1?fabricLabel():"Vanilla";
 -  if(page==12){f[82]=contentKind.title;f[83]=""+contentTotal;f[84]=""+contentOffset;f[91]=""+contentQueue.size();f[92]=contentQuery.isEmpty()?"Search Modrinth...":contentQuery;f[93]=""+contentRows();f[103]=contentInstalled?"INSTALLED":"BROWSE";f[102]=activeContentIcon;for(int n=0;n<contentRows();n++){
 +  if(page==1)f[82]=draftLoaderLabel();
-+  if(page==12){f[82]=contentKind.title;f[83]=""+contentTotal;f[84]=""+contentOffset;f[91]=""+contentQueue.size();f[92]=contentQuery.isEmpty()?"Search Modrinth...":contentQuery;f[93]=""+contentRows();f[103]=contentInstalled?"INSTALLED":approvedView?"APPROVED":"BROWSE";f[102]=activeContentIcon;for(int n=0;n<contentRows();n++){
++  if(page==12){f[82]=contentKind.title;f[83]=""+contentTotal;f[84]=""+contentOffset;f[91]=""+contentQueue.size();f[92]=contentQuery.isEmpty()?"Search Modrinth...":contentQuery;f[93]=""+contentRows();f[103]=packBrowse?"PACKS":contentInstalled?"INSTALLED":approvedView?"APPROVED":"BROWSE";f[102]=activeContentIcon;for(int n=0;n<contentRows();n++){
     if(contentInstalled){
      var item=localContent.get(contentOffset+n);
      f[111+n]=(item.disabled()?"[D] ":"[I] ")+item.title();
-@@ -1135,23 +1922,33 @@ public final class ProsperoLauncher {
+@@ -1135,23 +1952,39 @@ public final class ProsperoLauncher {
      var hit=visibleHit(n);
      boolean queued=contentQueue.stream().anyMatch(q->q.project().equals(hit.id())&&q.kind()==contentKind);
      boolean installed=localContent.stream().anyMatch(i->i.project().equals(hit.id()));
@@ -3153,13 +3183,19 @@ index 126e4a5..273c6a9 100644
 +   f[107]=detail.loaderLabel()+"   "+detail.version+"   /   "+detail.name;
 +   f[7]="X  Select / Details     TRIANGLE  Versions     L2 / R2  Jump     CIRCLE  Back";
 +   if(!contentInstalled&&contentQuery.isEmpty())f[92]=approvedView?"Search approved":"Search Modrinth";
++   if(packBrowse){
++    f[95]="";
++    f[7]="X  Create new instance     L2 / R2  Jump     CIRCLE  Back";
++    if(contentQuery.isEmpty())f[92]="Search modpacks";
++    f[70]="Fabric "+detail.version+"   /   Installs required client files in a new instance. Only install trusted packs.";
++   }
 +   if(row==PRESET)f[70]="Optional preset includes Fabric API, Sodium, Sodium Extra, ImmediatelyFast and Vitrail.";
 +   else if(row==APPROVED_TAB&&!hasApproved())f[70]="Approved mods are available for Fabric 26.3.";
 +  }
    if(page==15){
     f[7]="CIRCLE  Close browser management";f[107]=web==null?webError:web.status().state();f[108]="";f[109]="";f[110]="";
     if(web!=null){var status=web.status();if(!status.addresses().isEmpty()&&status.state().equals("Ready")){
-@@ -1160,7 +1957,7 @@ public final class ProsperoLauncher {
+@@ -1160,7 +1993,7 @@ public final class ProsperoLauncher {
      var qr=ProsperoQrCode.encodeText(address,ProsperoQrCode.Ecc.MEDIUM);StringBuilder matrix=new StringBuilder();int size=qr.size+8;matrix.append(size).append(':');for(int y=-4;y<qr.size+4;y++)for(int x=-4;x<qr.size+4;x++)matrix.append(qr.getModule(x,y)?'1':'0');f[102]=matrix.toString();
     }}
    }
@@ -3168,7 +3204,7 @@ index 126e4a5..273c6a9 100644
    if(page==4&&detail!=null&&lastFailure!=null&&detail.id.equals(lastFailure.instance())){
     f[107]=lastFailure.reason().title;f[108]=lastFailure.reason().action;
    }
-@@ -1179,56 +1976,37 @@ public final class ProsperoLauncher {
+@@ -1179,56 +2012,37 @@ public final class ProsperoLauncher {
     f[7]="L1 / R1  Tabs     X  Select     CIRCLE  Back     OPTIONS  Controls";
     settingsFirst=Math.min(settingsFirst,row);
     if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
@@ -3252,7 +3288,7 @@ index 126e4a5..273c6a9 100644
   synchronized String[] arguments(Path ignoredWork,Path ignoredAssets)throws Exception {
    if(!launch||detail==null||receipt==null)throw new IllegalStateException("No installed instance selected");
 diff --git a/client/launcher/java/ProsperoLibrary.java b/client/launcher/java/ProsperoLibrary.java
-index d6d24b4..17d5920 100644
+index d6d24b4..764e42e 100644
 --- a/client/launcher/java/ProsperoLibrary.java
 +++ b/client/launcher/java/ProsperoLibrary.java
 @@ -5,13 +5,22 @@ import java.util.*;
@@ -3356,7 +3392,7 @@ index d6d24b4..17d5920 100644
   }
   static Path instanceDir(Path library,Instance i){return library.resolve("instances").resolve(i.id);}
   Path gameRoot(Instance i){return legacyInstances.contains(i.id)?legacy:root;}
-@@ -222,7 +270,7 @@ public final class ProsperoLibrary {
+@@ -222,15 +270,12 @@ public final class ProsperoLibrary {
     if(state.instances.size()>=256)throw new IOException("This library is full");
     String name;int n=1;var names=state.instances.stream().map(instance->instance.name).toList();
     do{String suffix=n==1?" Copy":" Copy "+n;name=original.name.substring(0,Math.min(original.name.length(),40-suffix.length())).stripTrailing()+suffix;n++;}while(names.contains(name));
@@ -3364,8 +3400,59 @@ index d6d24b4..17d5920 100644
 +   copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;copy.unified=original.mcvr();copy.removed=original.removed;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
     source=game(original).getParent();
    }
-   noLink(root.resolve("instances"));noLink(source);Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
-@@ -256,8 +304,79 @@ public final class ProsperoLibrary {
+-  noLink(root.resolve("instances"));noLink(source);Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
+-  Path journal=base.resolve(copy.id),staged=journal.resolve("files"),target=game(copy).getParent();noLink(target);
+-  if(Files.exists(target,LinkOption.NOFOLLOW_LINKS))throw new IOException("Duplicate destination already exists");
+-  Files.createDirectory(journal);long[] size={0},done={0};boolean[] moved={false},committed={false};
+-  try{
+-   Files.writeString(journal.resolve("id"),copy.id,StandardOpenOption.CREATE_NEW);
++  noLink(source);
++  return stageCopy(copy,cancel,staged->{
++   long[] size={0},done={0};
+    Files.walkFileTree(source,new SimpleFileVisitor<Path>(){
+     public FileVisitResult preVisitDirectory(Path dir,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{ProsperoInstall.active(cancel);return FileVisitResult.CONTINUE;}
+     public FileVisitResult visitFile(Path file,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{ProsperoInstall.active(cancel);if(!attrs.isRegularFile()||attrs.isSymbolicLink())throw new IOException("Cannot duplicate linked or special files");size[0]=Math.addExact(size[0],attrs.size());return FileVisitResult.CONTINUE;}
+@@ -244,6 +289,39 @@ public final class ProsperoLibrary {
+      }return FileVisitResult.CONTINUE;
+     }
+    });
++  });
++ }
++ Instance importPack(Instance original,Path archive,ProsperoDownloads downloads,ProsperoInstall.Progress progress,java.util.function.BooleanSupplier cancel)throws Exception {
++  final Instance copy;
++  synchronized(this){
++   if(!state.instances.contains(original)||!"fabric".equals(original.loader))throw new IOException("Choose a Fabric instance first");
++   if(state.instances.size()>=256)throw new IOException("This library is full");
++   copy=new Instance("Modpack",original.version,original.icon);
++   copy.loader="fabric";copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;
++   copy.unified=original.mcvr();copy.removed=original.removed;
++  }
++  return stageCopy(copy,cancel,staged->{
++   Path game=Files.createDirectories(staged.resolve("game"));
++   String title=ProsperoModpack.install(archive,game,copy,downloads,progress,cancel);
++   synchronized(this){
++    var names=state.instances.stream().map(i->i.name).toList();
++    copy.name=title;
++    for(int n=2;names.contains(copy.name);n++){
++     String suffix=" ("+n+")";
++     copy.name=title.substring(0,Math.min(title.length(),40-suffix.length())).stripTrailing()+suffix;
++    }
++   }
++  });
++ }
++ private interface Populate {void fill(Path staged)throws Exception;}
++ private Instance stageCopy(Instance copy,java.util.function.BooleanSupplier cancel,Populate populate)throws Exception {
++  noLink(root.resolve("instances"));Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
++  Path journal=base.resolve(copy.id),staged=journal.resolve("files"),target=game(copy).getParent();noLink(target);
++  if(Files.exists(target,LinkOption.NOFOLLOW_LINKS))throw new IOException("Duplicate destination already exists");
++  Files.createDirectory(journal);boolean[] moved={false},committed={false};
++  try{
++   Files.writeString(journal.resolve("id"),copy.id,StandardOpenOption.CREATE_NEW);
++   populate.fill(staged);
+    ProsperoInstall.active(cancel);Files.move(staged,target);moved[0]=true;
+    synchronized(this){
+     ProsperoInstall.active(cancel);if(state.instances.size()>=256)throw new IOException("This library is full");state.instances.add(copy);
+@@ -256,8 +334,79 @@ public final class ProsperoLibrary {
     throw failure;
    }
   }
@@ -3446,8 +3533,141 @@ index d6d24b4..17d5920 100644
   synchronized void defaultContentInstalled(Instance i)throws Exception{boolean before=i.defaultContentPending;i.defaultContentPending=false;try{save();}catch(Exception error){i.defaultContentPending=before;throw error;}}
   synchronized void ready(Instance i,boolean value)throws Exception{i.ready=value;save();}
   synchronized void save()throws Exception {
+diff --git a/client/launcher/java/ProsperoModpack.java b/client/launcher/java/ProsperoModpack.java
+new file mode 100644
+index 0000000..ac420a6
+--- /dev/null
++++ b/client/launcher/java/ProsperoModpack.java
+@@ -0,0 +1,127 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++import com.google.gson.*;
++import java.io.*;
++import java.nio.file.*;
++import java.util.*;
++import java.util.function.BooleanSupplier;
++import java.util.zip.*;
++
++final class ProsperoModpack {
++ static final long LIMIT=256L<<20;
++ private static final String INDEX="modrinth.index.json";
++ private record Item(String path,ProsperoDownloads.Pin pin,ZipEntry entry,int layer){}
++ private final Map<String,Item> files=new LinkedHashMap<>();
++ private long bytes;
++ private static void check(boolean ok,String reason)throws IOException{
++  if(!ok)throw new IOException(reason);
++ }
++ private static ProsperoDownloads.Pin pin(JsonObject file,String url,String size)throws IOException{
++  check(url.startsWith("https://cdn.modrinth.com/"),"Pack requires a download outside Modrinth");
++  ProsperoDownloads.safe(url);
++  String hash=file.getAsJsonObject("hashes").get("sha512").getAsString().toLowerCase(Locale.ROOT);
++  check(hash.matches("[a-f0-9]{128}"),"Missing SHA-512 checksum");
++  return new ProsperoDownloads.Pin(url,"SHA-512",hash,file.get(size).getAsLong());
++ }
++ static ProsperoDownloads.Pin archive(JsonObject version)throws IOException{
++  JsonObject best=null;
++  for(var element:version.getAsJsonArray("files")){
++   var f=element.getAsJsonObject();
++   if(!ProsperoDownloads.text(f,"filename").endsWith(".mrpack"))continue;
++   if(best==null||"true".equals(ProsperoDownloads.text(f,"primary")))best=f;
++  }
++  check(best!=null,"No Modrinth pack file available");
++  var result=pin(best,best.get("url").getAsString(),"size");
++  check(result.size()>0&&result.size()<=LIMIT,"Modpack exceeds 256 MiB");
++  return result;
++ }
++ private void add(Item file)throws IOException{
++  String path=file.path,key=path.toLowerCase(Locale.ROOT);
++  check(path.length()<=360&&!path.contains("\\")&&!path.contains(":")&&path.chars().noneMatch(Character::isISOControl),"Unsafe pack path");
++  String[] parts=path.split("/",-1);
++  check(parts.length<=20,"Pack path too deep");
++  for(String part:parts)check(!part.isBlank()&&!part.startsWith(".")&&part.length()<=200&&!part.endsWith(" "),"Unsafe pack path");
++  boolean allowed=switch(parts[0]){
++   case "mods"->parts.length==2&&key.endsWith(".jar");
++   case "resourcepacks","shaderpacks"->parts.length>1;
++   case "config","defaultconfigs"->parts.length>1&&!key.equals("config/fabric_loader_dependencies.json");
++   case "options.txt"->parts.length==1;
++   default->false;
++  };
++  check(allowed&&!key.endsWith(".part")&&(parts[0].equals("mods")||!key.endsWith(".jar")),"Unsupported modpack file: "+path);
++  long size=file.pin==null?file.entry.getSize():file.pin.size();
++  check(size>=0&&size<=LIMIT&&(bytes+=size)<=(2L<<30)&&files.size()<8192,"Pack exceeds file or storage limits");
++  var old=files.get(key);
++  check(old==null||old.path.equals(path)&&old.layer!=file.layer,"Duplicate pack path: "+path);
++  if(old==null||file.layer>old.layer)files.put(key,file);
++ }
++ private String read(ZipFile zip,String game)throws IOException{
++  check(zip.size()<=10000,"Too many modpack entries");
++  var index=zip.getEntry(INDEX);
++  check(index!=null&&index.getSize()>0&&index.getSize()<=(4<<20),"Expected modrinth.index.json");
++  JsonObject data;
++  try(var input=zip.getInputStream(index)){
++   byte[] raw=input.readNBytes((4<<20)+1);
++   check(raw.length==index.getSize(),"Invalid pack index size");
++   data=JsonParser.parseString(new String(raw,java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
++  }
++  check("1".equals(ProsperoDownloads.text(data,"formatVersion"))&&"minecraft".equals(ProsperoDownloads.text(data,"game")),"Expected a Minecraft Modrinth pack");
++  var deps=data.getAsJsonObject("dependencies");
++  check(game.equals(ProsperoDownloads.text(deps,"minecraft")),"Select a Minecraft "+ProsperoDownloads.text(deps,"minecraft")+" instance first");
++  check(deps.keySet().equals(Set.of("minecraft","fabric-loader"))&&!ProsperoDownloads.text(deps,"fabric-loader").isBlank(),"Only Fabric modpacks are supported");
++  for(var e:data.getAsJsonArray("files")){
++   var file=e.getAsJsonObject();
++   if(file.has("env")){
++    String side=ProsperoDownloads.text(file.getAsJsonObject("env"),"client");
++    if(side.equals("optional")||side.equals("unsupported"))continue;
++    check(side.equals("required"),"Invalid pack client requirement");
++   }
++   String url="";
++   for(var link:file.getAsJsonArray("downloads"))if(link.getAsString().startsWith("https://cdn.modrinth.com/")){url=link.getAsString();break;}
++   add(new Item(file.get("path").getAsString(),pin(file,url,"fileSize"),null,0));
++  }
++  int indices=0;
++  for(var entries=zip.entries();entries.hasMoreElements();){
++   var entry=entries.nextElement();String name=entry.getName();
++   if(name.equals(INDEX))indices++;
++   if(entry.isDirectory())continue;
++   int layer=name.startsWith("client-overrides/")?2:name.startsWith("overrides/")?1:0;
++   if(layer>0)add(new Item(name.substring(name.indexOf('/')+1),null,entry,layer));
++  }
++  check(indices==1&&!files.isEmpty(),"Empty or ambiguous modpack");
++  String title=ProsperoDownloads.text(data,"name").replaceAll("[^A-Za-z0-9 ._()!+-]"," ").strip();
++  return title.isEmpty()?"Modpack":title.substring(0,Math.min(40,title.length())).strip();
++ }
++ static String install(Path archive,Path target,ProsperoLibrary.Instance template,ProsperoDownloads downloads,ProsperoInstall.Progress progress,BooleanSupplier cancel)throws Exception{
++  check(Files.size(archive)<=LIMIT,"Choose a .mrpack up to 256 MiB");
++  try(var zip=new ZipFile(archive.toFile())){
++   var pack=new ProsperoModpack();
++   String name;
++   try{name=pack.read(zip,template.version);}
++   catch(RuntimeException bad){throw new IOException("Malformed Modrinth pack index",bad);}
++   Set<String> ids=new HashSet<>();
++   int done=0;
++   for(var item:pack.files.values()){
++    ProsperoInstall.active(cancel);
++    Path dest=target.resolve(item.path);
++    progress.update("Installing "+dest.getFileName(),done++,pack.files.size());
++    if(item.pin!=null)downloads.obtain(item.pin,dest,cancel);
++    else{
++     Files.createDirectories(dest.getParent());
++     try(var in=zip.getInputStream(item.entry);var out=Files.newOutputStream(dest,StandardOpenOption.CREATE_NEW)){
++      var crc=new CRC32();long left=item.entry.getSize();byte[] buf=new byte[65536];
++      for(int n;(n=in.read(buf))!=-1;){
++       ProsperoInstall.active(cancel);check((left-=n)>=0,"Oversized pack entry");crc.update(buf,0,n);out.write(buf,0,n);
++      }
++      check(left==0&&crc.getValue()==item.entry.getCrc(),"Damaged pack entry");
++     }
++    }
++    if(item.path.startsWith("mods/")){
++     String id=ProsperoDependencies.rootModule(dest).id();
++     check(ids.add(id),"Duplicate mod: "+id);
++     check(!template.mcvr()||!Set.of("controlify","vivecraft","couchcraft").contains(id),"Use plain Fabric for packs containing "+id);
++    }
++   }
++   progress.update("Saving "+name,done,done);return name;
++  }
++ }
++}
 diff --git a/client/launcher/java/ProsperoModrinth.java b/client/launcher/java/ProsperoModrinth.java
-index c04bc76..a18245e 100644
+index c04bc76..da41aba 100644
 --- a/client/launcher/java/ProsperoModrinth.java
 +++ b/client/launcher/java/ProsperoModrinth.java
 @@ -11,12 +11,314 @@ final class ProsperoModrinth {
@@ -3767,7 +3987,21 @@ index c04bc76..a18245e 100644
   static void id(String id)throws IOException {if(id==null||!id.matches("[A-Za-z0-9_-]{1,80}"))throw new IOException("Invalid Modrinth identifier");}
   static boolean validFilename(String name,Kind kind){
    if(name==null||kind==null||name.isEmpty()||name.startsWith(".")||name.endsWith(" ")||name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>180||!name.endsWith(kind==Kind.MOD?".jar":".zip"))return false;
-@@ -207,12 +509,15 @@ final class ProsperoModrinth {
+@@ -42,9 +344,12 @@ final class ProsperoModrinth {
+  static String array(String s){return new Gson().toJson(List.of(s));}
+  static final int SEARCH_LIMIT=32;
+  Results search(Kind kind,String game,String loader,String query,int offset,BooleanSupplier cancel)throws Exception {
++  return search(kind,game,loader,query,offset,cancel,false);
++ }
++ Results search(Kind kind,String game,String loader,String query,int offset,BooleanSupplier cancel,boolean packs)throws Exception {
+   if(!ProsperoVersions.valid(game))throw new IOException("Invalid content game version");if(query.length()>80||offset<0||offset>100000)throw new IOException("Invalid content search");
+   if(kind==Kind.MOD&&!loader.equals("fabric"))return new Results(List.of(),0);
+-  var facets=new ArrayList<List<String>>();facets.add(List.of("project_type:"+kind.type));facets.add(List.of("versions:"+game));
++  var facets=new ArrayList<List<String>>();facets.add(List.of("project_type:"+(packs?"modpack":kind.type)));facets.add(List.of("versions:"+game));
+   if(kind==Kind.MOD){facets.add(List.of("categories:fabric"));facets.add(List.of("client_side:required","client_side:optional"));}
+   String url=API+"search?index=downloads&limit="+SEARCH_LIMIT+"&offset="+offset+"&query="+ProsperoDownloads.encode(query)+"&facets="+ProsperoDownloads.encode(new Gson().toJson(facets));
+   var data=download.json(url,cancel).getAsJsonObject();ArrayList<Hit> hits=new ArrayList<>();
+@@ -207,12 +512,15 @@ final class ProsperoModrinth {
   }
   private void resolve(Selection s,JsonObject dependency,String game,LinkedHashMap<String,File> plan,Set<String> active,List<JsonObject> versions,BooleanSupplier cancel,Map<String,String> constraints,Map<String,String> required)throws Exception {
    String key=s.kind+":"+s.project;
@@ -3784,7 +4018,7 @@ index c04bc76..a18245e 100644
    if(v.has("dependencies"))for(var element:v.getAsJsonArray("dependencies")){
     var dep=element.getAsJsonObject();if(!"required".equals(ProsperoDownloads.text(dep,"dependency_type")))continue;
     String project=ProsperoDownloads.text(dep,"project_id"),id=ProsperoDownloads.text(dep,"version_id");
-@@ -238,6 +543,11 @@ final class ProsperoModrinth {
+@@ -238,6 +546,11 @@ final class ProsperoModrinth {
     boolean matches=true;for(var entry:required.entrySet()){
      File f=plan.get("MOD:"+entry.getKey());if(f==null||!f.version.equals(entry.getValue())){matches=false;break;}
     }
@@ -3796,7 +4030,7 @@ index c04bc76..a18245e 100644
     if(matches)return;
     constraints=new HashMap<>(pins);constraints.putAll(required);
    }
-@@ -256,7 +566,7 @@ final class ProsperoModrinth {
+@@ -256,7 +569,7 @@ final class ProsperoModrinth {
    Map<String,Path> paths=new LinkedHashMap<>();for(Local local:local(game,Kind.MOD)){if(local.disabled)continue;Path path=game.resolve("mods").resolve(local.filename);if(!replaced.contains(path))paths.put(local.filename,path);}
    for(File f:plan.values())if(f.kind==Kind.MOD)paths.put(f.filename,stage.resolve(f.pin.hash()+".bin"));return List.copyOf(paths.values());
   }
@@ -3805,7 +4039,7 @@ index c04bc76..a18245e 100644
    Map<Path,File> replaced=new LinkedHashMap<>();
    for(File next:plan.values())for(File old:receipt.files)if(old.kind==next.kind&&old.project.equals(next.project)&&!old.version.equals(next.version)){
     Path path=game.resolve(old.kind.folder).resolve(old.filename);ProsperoDownloads.noLinks(path);
-@@ -264,7 +574,12 @@ final class ProsperoModrinth {
+@@ -264,7 +577,12 @@ final class ProsperoModrinth {
     if(next.kind!=Kind.MOD||checker==null)throw new IOException("Another version is already installed. Keep it or remove it before adding a new version.");
     if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||!ProsperoDownloads.hash(path,old.pin.algorithm()).equals(old.pin.hash()))throw new IOException("Installed mod was modified: "+old.filename+". Keep it or uninstall it before updating.");
     var before=ProsperoDependencies.rootModule(path);var after=ProsperoDependencies.rootModule(stage.resolve(next.pin.hash()+".bin"));
@@ -3819,7 +4053,7 @@ index c04bc76..a18245e 100644
     if(replaced.put(path,next)!=null)throw new IOException("Duplicate installed mod update target");
    }
    return replaced;
-@@ -273,7 +588,7 @@ final class ProsperoModrinth {
+@@ -273,7 +591,7 @@ final class ProsperoModrinth {
    Path backup=state(game,"content-updates").resolve(UUID.randomUUID().toString());ProsperoDownloads.noLinks(backup);Files.createDirectories(backup);
    Map<Path,Path> moved=new LinkedHashMap<>();List<Path> created=new ArrayList<>();
    try{
@@ -3828,7 +4062,7 @@ index c04bc76..a18245e 100644
     for(File f:plan.values()){
      ProsperoInstall.active(cancel);Path target=game.resolve(f.kind.folder).resolve(f.filename);ProsperoDownloads.noLinks(target);Files.createDirectories(target.getParent());
      if(!Files.exists(target)){Path part=target.resolveSibling(f.filename+".part");ProsperoDownloads.noLinks(part);try{Files.copy(stage.resolve(f.pin.hash()+".bin"),part,StandardCopyOption.REPLACE_EXISTING);ProsperoInstall.active(cancel);Files.move(part,target);created.add(target);}finally{Files.deleteIfExists(part);}}
-@@ -286,6 +601,7 @@ final class ProsperoModrinth {
+@@ -286,6 +604,7 @@ final class ProsperoModrinth {
     for(var entry:moved.entrySet())try{Files.move(entry.getValue(),entry.getKey());}catch(Exception rollback){failure.addSuppressed(rollback);}
     try{Files.delete(backup);}catch(Exception cleanup){failure.addSuppressed(cleanup);}throw failure;
    }
@@ -3836,7 +4070,7 @@ index c04bc76..a18245e 100644
    // A cleanup failure leaves private backups outside mods; the committed instance stays valid.
    try{for(Path saved:moved.values())Files.delete(saved);Files.delete(backup);}catch(IOException cleanup){System.err.println("PS5_CONTENT update backup cleanup pending");}
   }
-@@ -329,8 +645,9 @@ final class ProsperoModrinth {
+@@ -329,8 +648,9 @@ final class ProsperoModrinth {
    List<List<Selection>> groups=new ArrayList<>();List<Set<String>> keys=new ArrayList<>();Map<Selection,Set<String>> requiredByRoot=new HashMap<>();
    for(Selection root:selected){
     ProsperoInstall.active(cancel);var plan=new LinkedHashMap<String,File>();Set<String> linked=new HashSet<>();linked.add(root.kind+":"+root.project);
@@ -3848,7 +4082,7 @@ index c04bc76..a18245e 100644
     for(int i=groups.size()-1;i>=0;i--)if(!Collections.disjoint(linked,keys.get(i))){group.addAll(groups.remove(i));linked.addAll(keys.remove(i));}
     groups.add(group);keys.add(linked);
    }
-@@ -354,12 +671,26 @@ final class ProsperoModrinth {
+@@ -354,12 +674,26 @@ final class ProsperoModrinth {
    }
    ProsperoInstall.save(state(game,"content-download-errors.json"),new Gson().toJson(failures));
    if(!failures.isEmpty()){
@@ -3875,7 +4109,7 @@ index c04bc76..a18245e 100644
    if(clearQueue&&selected.isEmpty())throw new IOException("Select something for the queue first");
    if(!loader.equals("fabric")&&selected.stream().anyMatch(s->s.kind==Kind.MOD))throw new IOException("Mods require a Fabric instance");
    LinkedHashMap<String,File> plan=new LinkedHashMap<>();ArrayList<JsonObject> versions=new ArrayList<>();
-@@ -371,12 +702,32 @@ final class ProsperoModrinth {
+@@ -371,12 +705,32 @@ final class ProsperoModrinth {
     checkDisabledPlan(game,plan);
     total=plan.values().stream().mapToLong(f->f.pin.size()).sum();done=0;
     for(File f:plan.values()){ProsperoInstall.active(cancel);current.accept(f);progress.update("Downloading "+f.filename,done,total);try{download.obtain(f.pin,stage.resolve(f.pin.hash()+".bin"),cancel);}catch(IOException failure){ProsperoInstall.active(cancel);throw new ContentDownloadFailure(f,failure);}done+=f.pin.size();progress.update("Downloading "+f.filename,done,total);}
@@ -3910,7 +4144,7 @@ index c04bc76..a18245e 100644
     if(!needs.isEmpty())checkDisabledNeeds(game,needs);
     if(needs.isEmpty())break;
     if(pass<15){
-@@ -387,7 +738,8 @@ final class ProsperoModrinth {
+@@ -387,7 +741,8 @@ final class ProsperoModrinth {
      }
      boolean changed=false;
      for(String project:projects){
@@ -3922,10 +4156,10 @@ index c04bc76..a18245e 100644
       if(roots.stream().noneMatch(s->s.project.equals(project)))roots.add(new Selection(project,project,Kind.MOD));rootPins.put(project,latest);changed=true;
 diff --git a/client/launcher/java/ProsperoPacks.java b/client/launcher/java/ProsperoPacks.java
 new file mode 100644
-index 0000000..2b2e427
+index 0000000..5df6c16
 --- /dev/null
 +++ b/client/launcher/java/ProsperoPacks.java
-@@ -0,0 +1,319 @@
+@@ -0,0 +1,333 @@
 +/* SPDX-License-Identifier: GPL-3.0-or-later */
 +import com.google.gson.*;
 +import java.io.*;
@@ -4205,7 +4439,21 @@ index 0000000..2b2e427
 +    require(Set.of("SHA-256","SHA-512").contains(pin.algorithm()),"Missing map checksum.");
 +    Path archive=Files.createTempFile(game.getParent(),".mcvr-map-",".zip");
 +    try{
-+     downloads.obtain(pin,archive,cancel);
++     if(pin.url().startsWith("bundled:")){
++      require(world.id.matches("[a-z][a-z0-9_]{0,31}")&&pin.url().equals("bundled:"+world.id)&&pin.size()>0&&pin.size()<=LIMIT,"Invalid bundled map.");
++      try(var in=ProsperoPacks.class.getResourceAsStream("/"+world.id+"-map.zip")){
++       require(in!=null,"Missing bundled map.");
++       try(var output=Files.newOutputStream(archive)){
++        byte[] buffer=new byte[65536];long left=pin.size();
++        for(int n;(n=in.read(buffer))!=-1;){
++         ProsperoInstall.active(cancel);
++         require((left-=n)>=0,"Oversized bundled map.");output.write(buffer,0,n);
++        }
++        require(left==0,"Incomplete bundled map.");
++       }
++      }
++      require(ProsperoDownloads.hash(archive,pin.algorithm()).equals(pin.hash()),"Invalid bundled map checksum.");
++     }else downloads.obtain(pin,archive,cancel);
 +     var meta=ProsperoWorlds.extractZip(archive,stage,cancel);
 +     require(meta.version.equals(version),"Map version does not match the instance.");
 +     meta.rename(stage,name);
@@ -4585,7 +4833,7 @@ index 0000000..c047e17
 + }
 +}
 diff --git a/client/launcher/java/ProsperoWeb.java b/client/launcher/java/ProsperoWeb.java
-index ac706b8..7e3ca99 100644
+index ac706b8..fb12920 100644
 --- a/client/launcher/java/ProsperoWeb.java
 +++ b/client/launcher/java/ProsperoWeb.java
 @@ -22,10 +22,6 @@ final class ProsperoWeb implements AutoCloseable {
@@ -4614,7 +4862,7 @@ index ac706b8..7e3ca99 100644
     if(method.equals("POST")&&path.equals("/pair")){
      require(length==0,400,"Unexpected pairing body");long now=clock.getAsLong();if(now-attemptWindow>=60_000){attemptWindow=now;attempts=0;}require(++attempts<=5,429,"Too many attempts. Wait one minute");
      require(now<pairingExpires,401,"Pairing code expired. Use the new code on your PS5");String supplied=normalizeCode(headers.getOrDefault("x-pair-code",""));require(!closed&&!supplied.isEmpty()&&MessageDigest.isEqual(normalizeCode(pairing).getBytes(StandardCharsets.US_ASCII),supplied.getBytes(StandardCharsets.US_ASCII)),401,"Pairing code did not match");
-@@ -116,24 +112,36 @@ final class ProsperoWeb implements AutoCloseable {
+@@ -116,24 +112,53 @@ final class ProsperoWeb implements AutoCloseable {
     require(authorized&&clock.getAsLong()<expires,401,"Session expired. Pair using the code on your PS5");
     if(method.equals("POST")&&path.equals("/revoke")){session="";expires=0;respond(out,200,"application/json","{}","Set-Cookie: prospero=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0\r\n");return;}
     if(method.equals("GET")&&path.equals("/api")){respond(out,200,"application/json",new Gson().toJson(owner.snapshot()),"");return;}
@@ -4637,6 +4885,23 @@ index ac706b8..7e3ca99 100644
     var instance=library.instances().stream().filter(i->i.id.equals(route[2])).findFirst().orElseThrow(()->new Refused(404,"Instance unavailable"));
 -   String kind=route[3];require(DESTINATIONS.containsKey(kind),400,"Invalid content destination");
 +   String kind=route[3];
++   if(kind.equals("modpacks")&&route[4].equals("import")){
++    require(method.equals("PUT")&&instance.loader.equals("fabric"),409,"Choose a Fabric instance.");
++    require(length>0&&length<=ProsperoModpack.LIMIT,413,"Choose a .mrpack up to 256 MiB.");
++    owner.begin();boolean changed=false;Path temp=null;
++    try{
++     temp=Files.createTempFile(library.root,"pack-",".mrpack");
++     receive(socket,in,temp,length);
++     var copy=library.importPack(instance,temp,new ProsperoDownloads(),(label,n,total)->{},()->closed);
++     changed=true;
++     respond(out,200,"application/json",new Gson().toJson(Map.of("id",copy.id,"name",copy.name)),"");
++    }catch(Refused denied){throw denied;}
++    catch(IOException invalid){
++     String why=invalid.getMessage();
++     throw new Refused(400,why==null||why.contains(library.root.toString())?"Could not import pack. Check the archive and available storage.":why);
++    }finally{try{if(temp!=null)Files.deleteIfExists(temp);}finally{owner.end(changed);}}
++    return;
++   }
 +   if(kind.equals("icon")&&route[4].equals("custom")){
 +    if(method.equals("GET")){
 +     byte[] png=library.artworkBytes(instance);
@@ -4667,7 +4932,7 @@ index ac706b8..7e3ca99 100644
     boolean mutate=!method.equals("GET");boolean entered=false,changed=false;
     try{
      if(mutate){owner.begin();entered=true;}
-@@ -150,11 +158,7 @@ final class ProsperoWeb implements AutoCloseable {
+@@ -150,11 +175,7 @@ final class ProsperoWeb implements AutoCloseable {
       Path staging=Files.createTempFile(folder,".prospero-upload-",".part");
       try{
        // Capacity query is unsupported on the console; ENOSPC/quota write errors are authoritative.
@@ -4680,7 +4945,7 @@ index ac706b8..7e3ca99 100644
        // No replacement flag: a racing existing filename is never overwritten.
        Files.move(staging,target);changed=true;
       }finally{Files.deleteIfExists(staging);}
-@@ -242,4 +246,123 @@ final class ProsperoWeb implements AutoCloseable {
+@@ -242,4 +263,123 @@ final class ProsperoWeb implements AutoCloseable {
   }
   @Override public void close(){closed=true;pairing="";session="";expires=0;status=new Status("Stopped",List.of(),0);hosts=List.of();try{server.close();}catch(IOException ignored){}Socket socket=active;if(socket!=null)try{socket.close();}catch(IOException ignored){} }
   boolean stopped()throws InterruptedException{thread.join(6000);return !thread.isAlive();}
@@ -4805,10 +5070,10 @@ index ac706b8..7e3ca99 100644
 + }
  }
 diff --git a/client/launcher/java/ProsperoWebPage.java b/client/launcher/java/ProsperoWebPage.java
-index acf31f7..3b87813 100644
+index acf31f7..5fa504b 100644
 --- a/client/launcher/java/ProsperoWebPage.java
 +++ b/client/launcher/java/ProsperoWebPage.java
-@@ -1,99 +1,389 @@
+@@ -1,99 +1,412 @@
  /* SPDX-License-Identifier: GPL-3.0-or-later */
  final class ProsperoWebPage {
 + static final String MARK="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";
@@ -5008,6 +5273,11 @@ index acf31f7..3b87813 100644
 +  <path d="M3 9h18" />
 +  <path d="M9 21V9" />
 +</svg><span>Schematics<small>Your next build</small></span></button></div>
++<details id="modpack-panel" class="panel" hidden><summary>Import a Modrinth modpack (.mrpack)</summary>
++<p id="modpack-version"></p>
++<p class="subtle">Only import packs you trust. Mods run code. MCVR downloads required client files from Modrinth and skips optional files. Maximum archive size is 256 MiB.</p>
++<div class="world-actions"><input id="modpack-file" aria-label="Modrinth modpack" type="file" accept=".mrpack"><button id="modpack-import">Create new instance</button></div>
++<p id="modpack-status" role="status"></p></details>
  <section class="panel"><div class="section-head"><div><div class="eyebrow">Add to this instance</div><h2 id="category-title">Mods</h2></div><span id="file-count" class="badge">0 installed</span></div>
  <label id="schematic-choice" hidden>Schematic mod <select id="schematic-mod"><option value="litematica">Litematica · .litematic</option><option value="worldedit">WorldEdit · .schem / .schematic</option></select></label>
  <p id="destination" class="subtle"></p><div id="drop" class="upload-box"><p class="drop-hint">Drop files here</p><label for="files">or choose files to upload</label><input id="files" type="file" multiple><small>Up to @@UPLOAD_LABEL@@ per file. Existing files are kept.</small></div><div class="upload-actions"><button id="upload" class="primary">↑ Upload files</button><button id="cancel" hidden>Cancel upload</button></div><div id="queue" class="queue" aria-live="polite"></div></section>
@@ -5063,6 +5333,22 @@ index acf31f7..3b87813 100644
 +  if(pendingNavigation){pendingNavigation=false;refresh()}
 + }
 +}
++$('modpack-import').onclick=async()=>{
++ if(working||refreshing)return;
++ const input=$('modpack-file'),file=input.files[0],note=$('modpack-status');
++ if(!file||!file.name.toLowerCase().endsWith('.mrpack')||!file.size||file.size>268435456){note.textContent='Choose a .mrpack up to 256 MiB.';return}
++ working=true;input.disabled=$('modpack-import').disabled=true;
++ note.textContent='Importing and downloading mods… Keep the PS5 manager open.';
++ try{
++  const pack=await api('/content/'+instance+'/modpacks/import','PUT',{},file);
++  input.value='';note.textContent='';$('modpack-panel').open=false;
++  history.pushState(null,'','/instance/'+pack.id);pendingNavigation=true;
++ }catch(e){note.textContent=e.message}
++ finally{
++  working=false;input.disabled=$('modpack-import').disabled=false;
++  if(pendingNavigation){pendingNavigation=false;refresh()}
++ }
++};
 +$('retry').onclick=refresh;
 +$('manager').addEventListener('click',event=>{
 + let link=event.target.closest('a.instance-card,#all-link');
@@ -5121,7 +5407,7 @@ index acf31f7..3b87813 100644
 + for(let g of games){
 +  let panel=element('article','','game-card'),controls=element('div','','world-actions');
 +  let map=document.createElement('select');map.setAttribute('aria-label','Starting map');
-+  for(let w of g.worlds)map.add(new Option(w.title+(w.map?' (download)':''),'map:'+w.id));
++  for(let w of g.worlds)map.add(new Option(w.title+(w.map?.url?.startsWith('bundled:')?' (included)':w.map?' (download)':''),'map:'+w.id));
 +  if(g.worlds.some(w=>!w.map))for(let w of files)map.add(new Option('Copy of '+w.name,w.id));
 +  let preview=element('p','','subtle');
 +  map.onchange=()=>{
@@ -5256,7 +5542,9 @@ index acf31f7..3b87813 100644
 +}
 +listGeneration++;$('list').replaceChildren();instance=location.pathname.startsWith('/instance/')?location.pathname.split('/')[2]:'';$('instances').replaceChildren();$('detail').hidden=!instance;$('home-heading').hidden=!!instance;
 +if(!instance){for(let i of snapshot.instances){let card=document.createElement('a');card.className='instance-card';card.href='/instance/'+i.id;let icon=document.createElement('img');icon.src=iconUrl(i);icon.alt='';let name=document.createElement('strong');name.textContent=i.name;let meta=document.createElement('small');meta.textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));let arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');card.append(icon,name,meta,arrow);$('instances').append(card)}if(!snapshot.instances.length)$('instances').textContent='No instances yet. Create one in the launcher.'}
-+else{let i=snapshot.instances.find(i=>i.id===instance);if(!i){$('detail').hidden=true;throw Error('Instance unavailable. Return to All instances.')} $('name').textContent=i.name;$('version').textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));$('instance-icon').src=iconUrl(i);$('reset-icon').hidden=!i.customIcon;document.querySelector('[data-kind="mods"]').hidden=i.loader!=='fabric';chooseKind(i.loader!=='fabric'&&selectedKind==='mods'?'resources':selectedKind)}status('Connected to your PS5')}catch(e){status(e.message||'Disconnected. Reopen the management screen on your PS5.')}}
++else{let i=snapshot.instances.find(i=>i.id===instance);if(!i){$('detail').hidden=true;throw Error('Instance unavailable. Return to All instances.')} $('modpack-panel').hidden=i.loader!=='fabric';
++$('modpack-version').textContent='Creates a separate instance using '+(i.profile||'Fabric')+' for Minecraft '+i.version+'. Your existing files stay in place.';
++$('name').textContent=i.name;$('version').textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));$('instance-icon').src=iconUrl(i);$('reset-icon').hidden=!i.customIcon;document.querySelector('[data-kind="mods"]').hidden=i.loader!=='fabric';chooseKind(i.loader!=='fabric'&&selectedKind==='mods'?'resources':selectedKind)}status('Connected to your PS5')}catch(e){status(e.message||'Disconnected. Reopen the management screen on your PS5.')}}
 +async function list(){let kind=selectedKind,requestedInstance=instance,generation=++listGeneration;$('list').textContent='Loading installed files…';$('destination').textContent=categories[kind].hint;try{let files=await api('/content/'+requestedInstance+'/'+kind+'/list');if(generation!==listGeneration)return;$('list').replaceChildren();$('file-count').textContent=files.length+' installed';if(kind==='worlds'){
 + if(!files.length)$('list').textContent='No worlds yet. Create a minigame or upload a Java save.';
 + const base='/content/'+requestedInstance+'/worlds/';
@@ -5276,7 +5564,7 @@ index acf31f7..3b87813 100644
  $('cancel').onclick=()=>upload?.abort();
  let queueRows=[];
  function fmtSize(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GiB':(b/1048576).toFixed(1)+' MiB'}
-@@ -105,126 +395,14 @@ drop.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffec
+@@ -105,126 +418,14 @@ drop.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffec
  drop.addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;drop.classList.remove('drag')}});
  drop.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;drop.classList.remove('drag');if(working||!e.dataTransfer.files.length)return;let transfer=new DataTransfer();for(let f of e.dataTransfer.files)transfer.items.add(f);$('files').files=transfer.files;renderQueue();status(e.dataTransfer.files.length+' file(s) ready. Choose Upload files.')});
  for(let ev of ['dragover','drop'])window.addEventListener(ev,e=>{if(!drop.contains(e.target))e.preventDefault()});
@@ -5934,7 +6222,7 @@ index 0000000..340e24c
 +}
 +}
 diff --git a/client/launcher/native_menu.hpp b/client/launcher/native_menu.hpp
-index e4d76c0..26e697a 100644
+index e4d76c0..bc7360b 100644
 --- a/client/launcher/native_menu.hpp
 +++ b/client/launcher/native_menu.hpp
 @@ -9,6 +9,10 @@
@@ -6012,7 +6300,7 @@ index e4d76c0..26e697a 100644
 + int x=item.x,w=item.width,h=y==173?68:76;
 + if(focus)selection(c,x,y,w,h);
 + c.rounded(x,y,w,h,16,ink(focus?0x355c48:selected?0x244438:0x14251e));
-+ menu_symbol(c,x+19,y+h/2-16,item.row==3&&!std::strcmp(text,"List view")?26:item.row,selected?0xd0ff9a:0xc7f4cf);
++ menu_symbol(c,x+19,y+h/2-16,item.row==32?34:item.row==3&&!std::strcmp(text,"List view")?26:item.row,selected?0xd0ff9a:0xc7f4cf);
 + title(c,x+64,y+h/2-16,text,27,w-78);
 + if(selected)c.rounded(x+24,y+h-6,w-48,4,2,ink(0xd0ff9a));
 +}
@@ -6110,13 +6398,13 @@ index e4d76c0..26e697a 100644
 +   title(c,235,199,total,23,215,0x9cb9a7);
 +   title(c,1310,194,fields[107].data(),23,530,0x9cb9a7);
 +   for(auto item:mod_tabs){
-+    const char* name=item.row==18?"Browse":item.row==16?"Approved":"Installed";
-+    mod_button(c,item,173,name,row==item.row,item.row==(local?17:approved?16:18));
++    const char* name=item.row==32?"Modpacks":item.row==18?"Browse":item.row==16?"Approved":"Installed";
++    mod_button(c,item,173,name,row==item.row,item.row==(local?17:approved?16:!std::strcmp(fields[103].data(),"PACKS")?32:18));
 +   }
 +   char queue[64];std::snprintf(queue,sizeof queue,"Download all (%d)",number(91));
 +   for(auto item:mod_tools){
 +    if(!mod_tool_visible(item.row,local,extraButton))continue;
-+    const char* text=item.row==0?fields[92].data():item.row==1?queue:item.row==2?fields[124].data():item.row==3?(grid?"List view":"Grid view"):fields[95].data();
++    const char* text=item.row==0?fields[92].data():item.row==1?(!std::strcmp(fields[103].data(),"PACKS")?"How to install":queue):item.row==2?fields[124].data():item.row==3?(grid?"List view":"Grid view"):fields[95].data();
 +    mod_button(c,item,258,text,row==item.row,false);
 +   }
 +  }else{
@@ -6143,7 +6431,7 @@ index e4d76c0..26e697a 100644
    float position=float(first);
  #ifdef PROSPERO_TOOLKIT
    if(!prospero_ui::outgoing){
-@@ -382,14 +435,15 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -382,24 +435,79 @@ inline void compose_content(Canvas& c) noexcept {
  #endif
      content_icon(c,x+14,y+(grid?16:9),grid?80:42,(*src)[k<6?96+k:125+k-6].data());
      title(c,x+(grid?110:76),y+(grid?24:17),name+4,24,grid?294:1230);
@@ -6162,8 +6450,11 @@ index e4d76c0..26e697a 100644
      }
     }
    }
-@@ -399,7 +453,61 @@ inline void compose_content(Canvas& c) noexcept {
-   int slot=row>=20?row-20:row-4;
+ #ifdef PROSPERO_TOOLKIT
+   list.pop_clip();c.scrollbar(1840,352,544,position,grid?3:8,(number(83)+cols-1)/cols);
+ #endif
+-  int slot=row>=20?row-20:row-4;
++  int slot=row==32?-1:row>=20?row-20:row-4;
    if(slot>=0&&slot<number(93))title(c,76,914,fields[111+slot].data()+4,22,1210,0x9cb9a7);
  
 -  if(slot<0&&!local)title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);
@@ -7713,7 +8004,7 @@ index 0000000..4b1954e
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..242379a
+index 0000000..99f4046
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -7746,7 +8037,7 @@ index 0000000..242379a
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T92 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T95 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -7762,7 +8053,7 @@ index 0000000..242379a
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T92 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T95 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -8426,10 +8717,10 @@ index 0000000..a1c8415
 +4. Verify Sense poses, handedness, controls and seated DualSense fallback, pause and resume, tracking loss, VR off/on and clean exit. Measure missed frames and memory before raising resolution.
 diff --git a/tests/psvr2/ApprovedMenuTest.java b/tests/psvr2/ApprovedMenuTest.java
 new file mode 100644
-index 0000000..79f8ad7
+index 0000000..2254c75
 --- /dev/null
 +++ b/tests/psvr2/ApprovedMenuTest.java
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,144 @@
 +import java.nio.file.*;
 +import java.util.Comparator;
 +
@@ -8552,6 +8843,22 @@ index 0000000..79f8ad7
 +   assert menu[95].equals("Apply shader preset") && menu[111].equals("[ ] Sodium");
 +   assert menu[112].equals("[ ] FerriteCore") && menu[113].equals("[ ] Mod Menu");
 +   assert tv.tick(click|19)[95].equals("Confirm preset");
++   var client=new ProsperoModrinth(new ProsperoDownloads(url->{
++    if(!url.contains("modpack"))throw new java.io.IOException("Expected modpack search");
++    return new java.io.ByteArrayInputStream("""
++      {"hits":[{"project_id":"MockPack","title":"Demo","description":"Test pack","downloads":123}],"total_hits":1}
++      """.getBytes());
++   }));
++   set(tv,"modrinth",client);
++   tv.tick(click|17);waitIdle(tv);
++   assert tv.tick(0x20)[15].equals("32");
++   tv.tick(click|32);
++   var packs=waitIdle(tv);
++   assert packs[103].equals("PACKS")&&packs[111].equals("[ ] Demo"):packs[2];
++   assert tv.tick(click|4)[2].contains("Press X again");
++   assert tv.tick(0x2000)[11].equals("12");
++   tv.tick(click|16);assert waitIdle(tv)[103].equals("APPROVED");
++   System.out.println("PASS modpack tab, pointer, confirmation and cancel");
 +   System.out.println("PASS fixed tabs, remembered selection, mod actions, disabled filter, uninstall cancel and presets");
 +  }finally{
 +   try(var paths=Files.walk(root)){for(var p:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(p);}
@@ -9165,6 +9472,101 @@ index 0000000..abea880
 +   System.out.println("VR instance selection, duplicate detection and mod path checks passed");
 +  } finally {
 +   Files.deleteIfExists(installed);Files.delete(mods);Files.delete(game);
++  }
++ }
++}
+diff --git a/tests/psvr2/ModpackTest.java b/tests/psvr2/ModpackTest.java
+new file mode 100644
+index 0000000..d2403ef
+--- /dev/null
++++ b/tests/psvr2/ModpackTest.java
+@@ -0,0 +1,89 @@
++import java.io.*;
++import java.nio.file.*;
++import java.util.*;
++import java.util.zip.*;
++import java.security.MessageDigest;
++import java.net.*;
++import java.net.http.*;
++
++public class ModpackTest {
++ static byte[] zip(Map<String,String> entries)throws Exception{
++  var bytes=new ByteArrayOutputStream();
++  try(var out=new ZipOutputStream(bytes)){
++   for(var entry:entries.entrySet()){
++    out.putNextEntry(new ZipEntry(entry.getKey()));
++    out.write(entry.getValue().getBytes());out.closeEntry();
++   }
++  }
++  return bytes.toByteArray();
++ }
++ public static void main(String[] args)throws Exception{
++  var dir=Files.createTempDirectory("mcvr-modpacks").toRealPath();
++  try{
++   var lib=new ProsperoLibrary(dir);
++   var original=lib.add("Demo","26.3",32,"fabric",true);
++   Files.writeString(lib.game(original).resolve("options.txt"),"keep");
++   var jar=zip(Map.of("fabric.mod.json","{\"schemaVersion\":1,\"id\":\"demo\",\"version\":\"1.0.0\"}"));
++   String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-512").digest(jar));
++   String index="""
++    {"formatVersion":1,"game":"minecraft","name":"Demo","dependencies":{"minecraft":"26.3","fabric-loader":"0.20.1"},
++    "files":[{"path":"mods/demo.jar","fileSize":%d,"hashes":{"sha512":"%s"},"downloads":["https://cdn.modrinth.com/demo.jar"]},
++    {"env":{"client":"unsupported"}},{"env":{"client":"optional"}}]}
++    """.formatted(jar.length,hash);
++   var file=dir.resolve("demo.mrpack");
++   var downloads=new ProsperoDownloads(url->{assert url.equals("https://cdn.modrinth.com/demo.jar");return new ByteArrayInputStream(jar);});
++   var entries=new LinkedHashMap<String,String>();
++   entries.put("client-overrides/config/test.json","client");
++   entries.put("overrides/config/test.json","common");
++   entries.put("server-overrides/config/drop.json","server");
++   entries.put("modrinth.index.json",index);
++   Files.write(file,zip(entries));
++   var copy=lib.importPack(original,file,downloads,(t,n,m)->{},()->false);
++   assert copy.name.equals("Demo (2)")&&copy.psvr2&&!copy.defaultContentPending;
++   assert Files.readString(lib.game(copy).resolve("config/test.json")).equals("client");
++   assert !Files.exists(lib.game(copy).resolve("config/drop.json"));
++   assert Arrays.equals(Files.readAllBytes(lib.game(copy).resolve("mods/demo.jar")),jar);
++   for(String bad:List.of(index.replace("26.3","1.21.1"),index.replace("fabric-loader","neoforge"),index.replace(hash,"0".repeat(128)),index.replace("cdn.modrinth.com","example.com"),index.replace("mods/demo","../demo"),index)){
++    entries.put("modrinth.index.json",bad);Files.write(file,zip(entries));
++    try{lib.importPack(original,file,downloads,(t,n,m)->{},()->bad.equals(index));throw new AssertionError("Imported bad pack");}
++    catch(IOException expected){}
++    assert lib.instances().size()==2;
++    try(var pending=Files.list(dir.resolve("pending-copy"))){assert pending.count()==0;}
++   }
++   assert new ProsperoLibrary(dir).instances().size()==2;
++   assert Files.readString(lib.game(original).resolve("options.txt")).equals("keep");
++   var search=new ProsperoModrinth(new ProsperoDownloads(url->{
++    assert url.contains("modpack")&&url.contains("fabric")&&url.contains("26.3");
++    return new ByteArrayInputStream("{\"hits\":[],\"total_hits\":0}".getBytes());
++   }));
++   search.search(ProsperoModrinth.Kind.MOD,"26.3","fabric","",0,()->false,true);
++   if(Arrays.asList(args).contains("--web")){
++   var owner=new ProsperoWeb.Owner(){
++    public Object snapshot(){return Map.of();}
++    public void begin(){}
++    public void end(boolean changed){assert changed;}
++   };
++   try(var web=new ProsperoWeb(lib,owner,0,()->List.of("127.0.0.1"),System::currentTimeMillis);
++       var http=HttpClient.newHttpClient()){
++    String host="http://127.0.0.1:"+web.port();
++    var auth=HttpRequest.newBuilder(URI.create(host+"/pair")).header("Origin",host)
++     .header("X-Prospero-Request","1").header("X-Pair-Code",web.pairing()).POST(HttpRequest.BodyPublishers.noBody()).build();
++    var reply=http.send(auth,HttpResponse.BodyHandlers.ofString());
++    assert reply.statusCode()==200:reply.body();
++    String cookie=reply.headers().firstValue("set-cookie").orElseThrow().split(";")[0];
++    byte[] local=zip(Map.of("modrinth.index.json",index.substring(0,index.indexOf('['))+"[]}", "overrides/options.txt","from browser"));
++    var upload=HttpRequest.newBuilder(URI.create(host+"/content/"+original.id+"/modpacks/import")).header("Origin",host)
++     .header("X-Prospero-Request","1").header("Cookie",cookie).PUT(HttpRequest.BodyPublishers.ofByteArray(local)).build();
++    reply=http.send(upload,HttpResponse.BodyHandlers.ofString());
++    assert reply.statusCode()==200:reply.body();
++    assert lib.instances().size()==3;
++    assert Files.readString(lib.game(lib.instances().get(2)).resolve("options.txt")).equals("from browser");
++   }
++   System.out.println("Paired browser upload passed");
++   }
++   System.out.println("Modpack search, install, isolation, rollback and reload passed");
++  }finally{
++   try(var tree=Files.walk(dir)){for(var p:tree.sorted(Comparator.reverseOrder()).toList())Files.delete(p);}
 +  }
 + }
 +}
@@ -9969,7 +10371,7 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..ff6344b
+index 0000000..b9230d2
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,42 @@
@@ -9994,14 +10396,14 @@ index 0000000..ff6344b
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T92 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T95 S00 early.begin' "$tmp/psvr2.log")" = 4
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T92 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T95 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T92 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T95 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

@@ -237,7 +237,7 @@ inline void mod_button(Canvas& c,SearchButton item,int y,const char* text,bool f
  int x=item.x,w=item.width,h=y==173?68:76;
  if(focus)selection(c,x,y,w,h);
  c.rounded(x,y,w,h,16,ink(focus?0x355c48:selected?0x244438:0x14251e));
- menu_symbol(c,x+19,y+h/2-16,item.row==3&&!std::strcmp(text,"List view")?26:item.row,selected?0xd0ff9a:0xc7f4cf);
+ menu_symbol(c,x+19,y+h/2-16,item.row==32?34:item.row==3&&!std::strcmp(text,"List view")?26:item.row,selected?0xd0ff9a:0xc7f4cf);
  title(c,x+64,y+h/2-16,text,27,w-78);
  if(selected)c.rounded(x+24,y+h-6,w-48,4,2,ink(0xd0ff9a));
 }
@@ -373,13 +373,13 @@ inline void compose_content(Canvas& c) noexcept {
    title(c,235,199,total,23,215,0x9cb9a7);
    title(c,1310,194,fields[107].data(),23,530,0x9cb9a7);
    for(auto item:mod_tabs){
-    const char* name=item.row==18?"Browse":item.row==16?"Approved":"Installed";
-    mod_button(c,item,173,name,row==item.row,item.row==(local?17:approved?16:18));
+    const char* name=item.row==32?"Modpacks":item.row==18?"Browse":item.row==16?"Approved":"Installed";
+    mod_button(c,item,173,name,row==item.row,item.row==(local?17:approved?16:!std::strcmp(fields[103].data(),"PACKS")?32:18));
    }
    char queue[64];std::snprintf(queue,sizeof queue,"Download all (%d)",number(91));
    for(auto item:mod_tools){
     if(!mod_tool_visible(item.row,local,extraButton))continue;
-    const char* text=item.row==0?fields[92].data():item.row==1?queue:item.row==2?fields[124].data():item.row==3?(grid?"List view":"Grid view"):fields[95].data();
+    const char* text=item.row==0?fields[92].data():item.row==1?(!std::strcmp(fields[103].data(),"PACKS")?"How to install":queue):item.row==2?fields[124].data():item.row==3?(grid?"List view":"Grid view"):fields[95].data();
     mod_button(c,item,258,text,row==item.row,false);
    }
   }else{
@@ -450,7 +450,7 @@ inline void compose_content(Canvas& c) noexcept {
 #ifdef PROSPERO_TOOLKIT
   list.pop_clip();c.scrollbar(1840,352,544,position,grid?3:8,(number(83)+cols-1)/cols);
 #endif
-  int slot=row>=20?row-20:row-4;
+  int slot=row==32?-1:row>=20?row-20:row-4;
   if(slot>=0&&slot<number(93))title(c,76,914,fields[111+slot].data()+4,22,1210,0x9cb9a7);
 
   if((slot<0||row>=16)&&(!local||mods))title(c,76,914,fields[70].data(),22,1750,0x9cb9a7);

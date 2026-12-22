@@ -1,12 +1,13 @@
 # MCVR Minigames
 
-Community data packs and map definitions for [MCVR](https://github.com/Shadow1363/MCVR) on Minecraft Java 26.3. This catalog targets the Test 86 launcher and Couchcraft integration. Existing MCVR installs need an updated build to see new entries.
+Community data packs and map definitions for [MCVR](https://github.com/Shadow1363/MCVR) on Minecraft Java 26.3. This catalog targets the Test 94 launcher and Couchcraft integration. Existing MCVR installs need an updated build to see new entries.
 
 | Game | Goal | Terrain | Manual start |
 | --- | --- | --- | --- |
 | [Lava Rises](lava/) | Outlast the rising lava | Generated | `/trigger setup set 20` |
 | [Infection](infection/) | Survive the infected or convert the survivors | Generated | `/trigger setup set 100` |
 | [Manhunt](manhunt/) | Hunt the runners or beat the dragon | Generated | `/trigger setup set 101` |
+| [Tumble](tumble/) | Last player or team on the floor | Tumble - Default | `/trigger setup set 102` |
 
 ## Play together
 
@@ -15,6 +16,8 @@ Community data packs and map definitions for [MCVR](https://github.com/Shadow136
 3. Create the world. Join other players with Options. The host can still change rules through **Options → Minigame settings** in the lobby.
 4. In Manhunt, hold the rabbit foot to run or the sword to hunt. Put at least one player on each side.
 5. P1 holds D-pad Right for 0.6 seconds to start a three-second countdown. Circle cancels before the round starts.
+
+Tumble needs the supplied arena. Its rounds reset in place. Use Save and Quit when finished.
 
 Use one game per fresh world. The MCVR host handles controller shortcuts, presets, map installation and return to the menu. Plain Java players can install a built pack in a new world's datapacks folder and use the manual start command.
 

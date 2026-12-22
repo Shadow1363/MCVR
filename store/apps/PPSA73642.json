@@ -6,9 +6,9 @@
   "description": "Minecraft Java on PS5 with up to four players in local or online split screen, PS VR2 with Sense, VR + TV co-op and optional playit.gg hosting. Requires Java Edition.",
   "license": "GPL-3.0-or-later",
   "author": "Shadow1363",
-  "version": "v0.9.1",
+  "version": "v0.9.2",
   "source_repo": "https://github.com/Shadow1363/MCVR",
-  "artifact_url": "https://github.com/Shadow1363/MCVR/releases/download/v0.9.1/PPSA73642.zip",
-  "sha256": "12cb66f6795d3b95e463de90f97425f7ead77b4aed4591648ece400b2f2d3743",
-  "icon_url": "https://raw.githubusercontent.com/Shadow1363/MCVR/v0.9.1/sce_sys/icon0.png"
+  "artifact_url": "https://github.com/Shadow1363/MCVR/releases/download/v0.9.2/PPSA73642.zip",
+  "sha256": "714e280f7c2b3fc662a9088885717b1daba0e55b2f589d7f506c364b781de73f",
+  "icon_url": "https://raw.githubusercontent.com/Shadow1363/MCVR/v0.9.2/sce_sys/icon0.png"
 }

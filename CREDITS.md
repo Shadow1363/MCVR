@@ -15,6 +15,7 @@ MCVR is an independent fork by Shadow1363. Changes through 2026-12-17 include na
 ## Bundled minigames
 
 - [Manhunt](minigames/manhunt/README.md) is the MCVR data pack by Shadow1363, distributed under [GPL-3.0-or-later](minigames/manhunt/LICENSE).
+- [Tumble](minigames/tumble/README.md) is an MCVR [GPL-3.0-or-later data pack](minigames/tumble/LICENSE). The separate Tumble - Default arena was supplied by Shadow1363 for this build. The data pack license does not cover the map.
 - [Infection](https://github.com/Shadow1363/infection/tree/df7bb1a6b2066fff2634eb4fac375a3c5f9c9a06) from Shadow1363’s repository, originally by [Plexion](https://l.plexion.dev/infection). See the [adaptation notes](minigames/infection/README.md) and [GPLv3 license](minigames/infection/LICENSE).
 - [Lava Rises](https://github.com/Shadow1363/LavaRises/tree/0afcc5c2b207269afb97c428f44ec5877a029969) from Shadow1363's repository, with the original breathofshadows.com attribution, functions, pack metadata and [GPL v3 license](minigames/lava/LICENSE). The source is in `minigames/lava`. MCVR provides the world creator and browser integration.
 

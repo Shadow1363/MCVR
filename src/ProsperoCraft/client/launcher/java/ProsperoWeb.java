@@ -115,6 +115,23 @@ final class ProsperoWeb implements AutoCloseable {
    String[] route=path.split("/");require(route.length==5&&route[1].equals("content"),404,"Page unavailable");
    var instance=library.instances().stream().filter(i->i.id.equals(route[2])).findFirst().orElseThrow(()->new Refused(404,"Instance unavailable"));
    String kind=route[3];
+   if(kind.equals("modpacks")&&route[4].equals("import")){
+    require(method.equals("PUT")&&instance.loader.equals("fabric"),409,"Choose a Fabric instance.");
+    require(length>0&&length<=ProsperoModpack.LIMIT,413,"Choose a .mrpack up to 256 MiB.");
+    owner.begin();boolean changed=false;Path temp=null;
+    try{
+     temp=Files.createTempFile(library.root,"pack-",".mrpack");
+     receive(socket,in,temp,length);
+     var copy=library.importPack(instance,temp,new ProsperoDownloads(),(label,n,total)->{},()->closed);
+     changed=true;
+     respond(out,200,"application/json",new Gson().toJson(Map.of("id",copy.id,"name",copy.name)),"");
+    }catch(Refused denied){throw denied;}
+    catch(IOException invalid){
+     String why=invalid.getMessage();
+     throw new Refused(400,why==null||why.contains(library.root.toString())?"Could not import pack. Check the archive and available storage.":why);
+    }finally{try{if(temp!=null)Files.deleteIfExists(temp);}finally{owner.end(changed);}}
+    return;
+   }
    if(kind.equals("icon")&&route[4].equals("custom")){
     if(method.equals("GET")){
      byte[] png=library.artworkBytes(instance);

@@ -120,6 +120,22 @@ public class ApprovedMenuTest {
    assert menu[95].equals("Apply shader preset") && menu[111].equals("[ ] Sodium");
    assert menu[112].equals("[ ] FerriteCore") && menu[113].equals("[ ] Mod Menu");
    assert tv.tick(click|19)[95].equals("Confirm preset");
+   var client=new ProsperoModrinth(new ProsperoDownloads(url->{
+    if(!url.contains("modpack"))throw new java.io.IOException("Expected modpack search");
+    return new java.io.ByteArrayInputStream("""
+      {"hits":[{"project_id":"MockPack","title":"Demo","description":"Test pack","downloads":123}],"total_hits":1}
+      """.getBytes());
+   }));
+   set(tv,"modrinth",client);
+   tv.tick(click|17);waitIdle(tv);
+   assert tv.tick(0x20)[15].equals("32");
+   tv.tick(click|32);
+   var packs=waitIdle(tv);
+   assert packs[103].equals("PACKS")&&packs[111].equals("[ ] Demo"):packs[2];
+   assert tv.tick(click|4)[2].contains("Press X again");
+   assert tv.tick(0x2000)[11].equals("12");
+   tv.tick(click|16);assert waitIdle(tv)[103].equals("APPROVED");
+   System.out.println("PASS modpack tab, pointer, confirmation and cancel");
    System.out.println("PASS fixed tabs, remembered selection, mod actions, disabled filter, uninstall cancel and presets");
   }finally{
    try(var paths=Files.walk(root)){for(var p:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(p);}

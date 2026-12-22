@@ -22,7 +22,7 @@ def world(w):
     if 'map' in w:
         pin=w['map']
         u=urlsplit(pin['url'])
-        check(u.scheme=='https' and u.netloc=='cdn.modrinth.com' and not u.fragment,'Map must be on the Modrinth CDN')
+        check(pin['url']=='bundled:'+w['id'] or (u.scheme=='https' and u.netloc=='cdn.modrinth.com' and not u.fragment),'Expected a bundled map or Modrinth CDN URL')
         length={'SHA-256':64,'SHA-512':128}[pin['algorithm']]
         check(re.fullmatch('[0-9a-f]{%d}'%length,pin['hash']) and type(pin['size']) is int and 0<pin['size']<=512*1024*1024,'Missing map digest or size')
     else:

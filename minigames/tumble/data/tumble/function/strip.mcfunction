@@ -1,0 +1,12 @@
+$fill $(r) 61 -$(r) $(r) 63 $(r) air
+$fill -$(r) 61 -$(r) -$(r) 63 $(r) air
+$fill -$(r) 61 $(r) $(r) 63 $(r) air
+$fill -$(r) 61 -$(r) $(r) 63 -$(r) air
+$fill $(r) 47 -$(r) $(r) 49 $(r) air
+$fill -$(r) 47 -$(r) -$(r) 49 $(r) air
+$fill -$(r) 47 $(r) $(r) 49 $(r) air
+$fill -$(r) 47 -$(r) $(r) 49 -$(r) air
+$fill $(r) 33 -$(r) $(r) 35 $(r) air
+$fill -$(r) 33 -$(r) -$(r) 35 $(r) air
+$fill -$(r) 33 $(r) $(r) 35 $(r) air
+$fill -$(r) 33 -$(r) $(r) 35 -$(r) air

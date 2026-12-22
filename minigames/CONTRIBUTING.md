@@ -28,7 +28,7 @@ Keep the folder, namespace and game ID unique. IDs use lowercase letters, digits
   "version": "26.3",
   "hint": "Fly through every ring.",
   "detect": "sky_race:start",
-  "trigger": 102,
+  "trigger": 103,
   "settings": [
     {"key":"laps","objective":"global","label":"Laps","values":[1,3,5],"labels":["1","3","5"]}
   ],
@@ -58,7 +58,7 @@ In tick.mcfunction accept the request while in the lobby. Check minimum players 
 
 ```mcfunction
 execute if score period internal matches -1 run scoreboard players enable @a setup
-execute if score period internal matches -1 if entity @a[scores={setup=102}] run function sky_race:start
+execute if score period internal matches -1 if entity @a[scores={setup=103}] run function sky_race:start
 scoreboard players reset @a setup
 ```
 
@@ -97,3 +97,10 @@ A pack can iterate those points or pass a point to a function macro. A point des
 Run `python3 tools/validate.py dist`. Test the ZIP in Java 26.3 and include test results, credit links and known limitations in the PR. Test every offered map, at least two players, cancellation, death, victory and reconnects. Check for command errors and excessive per-tick scans. Do not submit compiled code, credentials, logs containing private data, or copyrighted maps without permission.
 
 Pull requests run a read-only validation job. Maintainers review changes and test on console before promoting an approved catalog revision into MCVR. The console never installs unreviewed code from a pull request.
+
+
+## Reusable maps
+
+Tumble uses a reviewed local map declared as `bundled:tumble`. This resolves to a checksum-verified `tumble-map.zip` in the launcher. A local build needs that separate map in `build-display/`. The map is outside the data pack and its license. Use the CDN option for community maps with distribution permission. Do not include personal saves in a PR.
+
+Tumble signals phase 3 and the finish flag for one tick, then clears the flag and restores the lobby. That keeps the five-second exit timer from closing the session. Run `python3 tools/test_tumble.py` to check the spawn pads, floors and cleanup limits.

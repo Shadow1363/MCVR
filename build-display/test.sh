@@ -18,7 +18,8 @@ c++ -std=c++20 -Wall -Wextra -Werror ProsperoCraft/tests/psvr2/heap.cpp -o "$w/t
 javac -cp "$w/classes" -d "$w/test" ProsperoCraft/tests/psvr2/HeapTest.java
 java -ea -cp "$w/test:$w/classes" HeapTest "$PWD/$w/test/heap"
 cp26="$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*"
-javac -cp "$cp26" -d "$w/test" ProsperoCraft/tests/psvr2/{PresetTest,WorldTest,ApprovedMenuTest,GuestAccountTest,HomeTileTest}.java
+javac -cp "$cp26" -d "$w/test" ProsperoCraft/tests/psvr2/{PresetTest,WorldTest,ModpackTest,ApprovedMenuTest,GuestAccountTest,HomeTileTest}.java
+java -ea -cp "$cp26" ModpackTest
 java -ea -cp "$cp26" ApprovedMenuTest
 python3 minigames/tools/validate.py "$w/test"
 java -ea -cp "$cp26" WorldTest

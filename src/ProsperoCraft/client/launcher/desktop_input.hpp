@@ -47,7 +47,7 @@ inline DesktopHit search_toolbar_hit(bool shader,int x,int y){
  return {};
 }
 // The Mods toolbar shares geometry between painting and desktop picking.
-inline constexpr SearchButton mod_tabs[]={{18,470,245},{16,730,270},{17,1015,265}};
+inline constexpr SearchButton mod_tabs[]={{18,460,180},{16,650,205},{17,865,195},{32,1070,220}};
 inline constexpr SearchButton mod_tools[]={{0,70,495},{1,580,335},{3,930,225},{2,1170,240},{19,1425,415}};
 inline bool mod_tool_visible(int row,bool installed,bool preset){
  return (row!=2||installed)&&(row!=19||preset);

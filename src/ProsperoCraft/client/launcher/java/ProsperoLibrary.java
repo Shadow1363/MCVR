@@ -273,12 +273,9 @@ public final class ProsperoLibrary {
    copy=new Instance(name,original.version,original.icon);copy.loader=original.loader;copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;copy.unified=original.mcvr();copy.removed=original.removed;copy.ready=original.ready;copy.defaultContentPending=original.defaultContentPending;
    source=game(original).getParent();
   }
-  noLink(root.resolve("instances"));noLink(source);Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
-  Path journal=base.resolve(copy.id),staged=journal.resolve("files"),target=game(copy).getParent();noLink(target);
-  if(Files.exists(target,LinkOption.NOFOLLOW_LINKS))throw new IOException("Duplicate destination already exists");
-  Files.createDirectory(journal);long[] size={0},done={0};boolean[] moved={false},committed={false};
-  try{
-   Files.writeString(journal.resolve("id"),copy.id,StandardOpenOption.CREATE_NEW);
+  noLink(source);
+  return stageCopy(copy,cancel,staged->{
+   long[] size={0},done={0};
    Files.walkFileTree(source,new SimpleFileVisitor<Path>(){
     public FileVisitResult preVisitDirectory(Path dir,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{ProsperoInstall.active(cancel);return FileVisitResult.CONTINUE;}
     public FileVisitResult visitFile(Path file,java.nio.file.attribute.BasicFileAttributes attrs)throws IOException{ProsperoInstall.active(cancel);if(!attrs.isRegularFile()||attrs.isSymbolicLink())throw new IOException("Cannot duplicate linked or special files");size[0]=Math.addExact(size[0],attrs.size());return FileVisitResult.CONTINUE;}
@@ -292,6 +289,39 @@ public final class ProsperoLibrary {
      }return FileVisitResult.CONTINUE;
     }
    });
+  });
+ }
+ Instance importPack(Instance original,Path archive,ProsperoDownloads downloads,ProsperoInstall.Progress progress,java.util.function.BooleanSupplier cancel)throws Exception {
+  final Instance copy;
+  synchronized(this){
+   if(!state.instances.contains(original)||!"fabric".equals(original.loader))throw new IOException("Choose a Fabric instance first");
+   if(state.instances.size()>=256)throw new IOException("This library is full");
+   copy=new Instance("Modpack",original.version,original.icon);
+   copy.loader="fabric";copy.psvr2=original.psvr2;copy.couch=original.couch;copy.hybrid=original.hybrid;
+   copy.unified=original.mcvr();copy.removed=original.removed;
+  }
+  return stageCopy(copy,cancel,staged->{
+   Path game=Files.createDirectories(staged.resolve("game"));
+   String title=ProsperoModpack.install(archive,game,copy,downloads,progress,cancel);
+   synchronized(this){
+    var names=state.instances.stream().map(i->i.name).toList();
+    copy.name=title;
+    for(int n=2;names.contains(copy.name);n++){
+     String suffix=" ("+n+")";
+     copy.name=title.substring(0,Math.min(title.length(),40-suffix.length())).stripTrailing()+suffix;
+    }
+   }
+  });
+ }
+ private interface Populate {void fill(Path staged)throws Exception;}
+ private Instance stageCopy(Instance copy,java.util.function.BooleanSupplier cancel,Populate populate)throws Exception {
+  noLink(root.resolve("instances"));Path base=root.resolve("pending-copy");noLink(base);Files.createDirectories(base);
+  Path journal=base.resolve(copy.id),staged=journal.resolve("files"),target=game(copy).getParent();noLink(target);
+  if(Files.exists(target,LinkOption.NOFOLLOW_LINKS))throw new IOException("Duplicate destination already exists");
+  Files.createDirectory(journal);boolean[] moved={false},committed={false};
+  try{
+   Files.writeString(journal.resolve("id"),copy.id,StandardOpenOption.CREATE_NEW);
+   populate.fill(staged);
    ProsperoInstall.active(cancel);Files.move(staged,target);moved[0]=true;
    synchronized(this){
     ProsperoInstall.active(cancel);if(state.instances.size()>=256)throw new IOException("This library is full");state.instances.add(copy);

@@ -130,6 +130,11 @@ final class ProsperoWebPage {
   <path d="M3 9h18" />
   <path d="M9 21V9" />
 </svg><span>Schematics<small>Your next build</small></span></button></div>
+<details id="modpack-panel" class="panel" hidden><summary>Import a Modrinth modpack (.mrpack)</summary>
+<p id="modpack-version"></p>
+<p class="subtle">Only import packs you trust. Mods run code. MCVR downloads required client files from Modrinth and skips optional files. Maximum archive size is 256 MiB.</p>
+<div class="world-actions"><input id="modpack-file" aria-label="Modrinth modpack" type="file" accept=".mrpack"><button id="modpack-import">Create new instance</button></div>
+<p id="modpack-status" role="status"></p></details>
 <section class="panel"><div class="section-head"><div><div class="eyebrow">Add to this instance</div><h2 id="category-title">Mods</h2></div><span id="file-count" class="badge">0 installed</span></div>
 <label id="schematic-choice" hidden>Schematic mod <select id="schematic-mod"><option value="litematica">Litematica · .litematic</option><option value="worldedit">WorldEdit · .schem / .schematic</option></select></label>
 <p id="destination" class="subtle"></p><div id="drop" class="upload-box"><p class="drop-hint">Drop files here</p><label for="files">or choose files to upload</label><input id="files" type="file" multiple><small>Up to @@UPLOAD_LABEL@@ per file. Existing files are kept.</small></div><div class="upload-actions"><button id="upload" class="primary">↑ Upload files</button><button id="cancel" hidden>Cancel upload</button></div><div id="queue" class="queue" aria-live="polite"></div></section>
@@ -175,6 +180,22 @@ async function refresh(){
   if(pendingNavigation){pendingNavigation=false;refresh()}
  }
 }
+$('modpack-import').onclick=async()=>{
+ if(working||refreshing)return;
+ const input=$('modpack-file'),file=input.files[0],note=$('modpack-status');
+ if(!file||!file.name.toLowerCase().endsWith('.mrpack')||!file.size||file.size>268435456){note.textContent='Choose a .mrpack up to 256 MiB.';return}
+ working=true;input.disabled=$('modpack-import').disabled=true;
+ note.textContent='Importing and downloading mods… Keep the PS5 manager open.';
+ try{
+  const pack=await api('/content/'+instance+'/modpacks/import','PUT',{},file);
+  input.value='';note.textContent='';$('modpack-panel').open=false;
+  history.pushState(null,'','/instance/'+pack.id);pendingNavigation=true;
+ }catch(e){note.textContent=e.message}
+ finally{
+  working=false;input.disabled=$('modpack-import').disabled=false;
+  if(pendingNavigation){pendingNavigation=false;refresh()}
+ }
+};
 $('retry').onclick=refresh;
 $('manager').addEventListener('click',event=>{
  let link=event.target.closest('a.instance-card,#all-link');
@@ -233,7 +254,7 @@ async function renderGames(files,base,generation){
  for(let g of games){
   let panel=element('article','','game-card'),controls=element('div','','world-actions');
   let map=document.createElement('select');map.setAttribute('aria-label','Starting map');
-  for(let w of g.worlds)map.add(new Option(w.title+(w.map?' (download)':''),'map:'+w.id));
+  for(let w of g.worlds)map.add(new Option(w.title+(w.map?.url?.startsWith('bundled:')?' (included)':w.map?' (download)':''),'map:'+w.id));
   if(g.worlds.some(w=>!w.map))for(let w of files)map.add(new Option('Copy of '+w.name,w.id));
   let preview=element('p','','subtle');
   map.onchange=()=>{
@@ -368,7 +389,9 @@ async function loadPage(){try{snapshot=await api('/api');theme(snapshot.theme);$
 }
 listGeneration++;$('list').replaceChildren();instance=location.pathname.startsWith('/instance/')?location.pathname.split('/')[2]:'';$('instances').replaceChildren();$('detail').hidden=!instance;$('home-heading').hidden=!!instance;
 if(!instance){for(let i of snapshot.instances){let card=document.createElement('a');card.className='instance-card';card.href='/instance/'+i.id;let icon=document.createElement('img');icon.src=iconUrl(i);icon.alt='';let name=document.createElement('strong');name.textContent=i.name;let meta=document.createElement('small');meta.textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));let arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='↗';arrow.setAttribute('aria-hidden','true');card.append(icon,name,meta,arrow);$('instances').append(card)}if(!snapshot.instances.length)$('instances').textContent='No instances yet. Create one in the launcher.'}
-else{let i=snapshot.instances.find(i=>i.id===instance);if(!i){$('detail').hidden=true;throw Error('Instance unavailable. Return to All instances.')} $('name').textContent=i.name;$('version').textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));$('instance-icon').src=iconUrl(i);$('reset-icon').hidden=!i.customIcon;document.querySelector('[data-kind="mods"]').hidden=i.loader!=='fabric';chooseKind(i.loader!=='fabric'&&selectedKind==='mods'?'resources':selectedKind)}status('Connected to your PS5')}catch(e){status(e.message||'Disconnected. Reopen the management screen on your PS5.')}}
+else{let i=snapshot.instances.find(i=>i.id===instance);if(!i){$('detail').hidden=true;throw Error('Instance unavailable. Return to All instances.')} $('modpack-panel').hidden=i.loader!=='fabric';
+$('modpack-version').textContent='Creates a separate instance using '+(i.profile||'Fabric')+' for Minecraft '+i.version+'. Your existing files stay in place.';
+$('name').textContent=i.name;$('version').textContent=i.version+' · '+(i.profile||(i.loader==='fabric'?'Fabric':'Vanilla'));$('instance-icon').src=iconUrl(i);$('reset-icon').hidden=!i.customIcon;document.querySelector('[data-kind="mods"]').hidden=i.loader!=='fabric';chooseKind(i.loader!=='fabric'&&selectedKind==='mods'?'resources':selectedKind)}status('Connected to your PS5')}catch(e){status(e.message||'Disconnected. Reopen the management screen on your PS5.')}}
 async function list(){let kind=selectedKind,requestedInstance=instance,generation=++listGeneration;$('list').textContent='Loading installed files…';$('destination').textContent=categories[kind].hint;try{let files=await api('/content/'+requestedInstance+'/'+kind+'/list');if(generation!==listGeneration)return;$('list').replaceChildren();$('file-count').textContent=files.length+' installed';if(kind==='worlds'){
  if(!files.length)$('list').textContent='No worlds yet. Create a minigame or upload a Java save.';
  const base='/content/'+requestedInstance+'/worlds/';

@@ -1,12 +1,16 @@
 # Data packs and minigames
 
-MCVR v0.9.1 · Co-op Minigames for Minecraft Java 26.3.
+MCVR v0.9.2 · Co-op Minigames for Minecraft Java 26.3.
 
 ### Match settings
 
 New Lava Rises, Infection and Manhunt worlds use immediate respawn. Players who can rejoin spend 60 game ticks (normally three seconds) in spectator mode before returning to survival at their respawn point. Lava Rises eliminations during the main event stay in spectator mode. In Infection the pack assigns the new role before the countdown. The countdown may run longer if the server falls behind.
 
-**Save Worlds** defaults to **On**. Change it below the Minecraft Minigames list or press Square in the launcher’s Couch Co-op Minigames panel. This setting persists across restarts and applies to all new Couch Co-op matches in the same library, including games created through the browser. Existing saves keep the choice made at creation. With **Off**, Minecraft still writes a temporary save during play. At victory, the pack announces the result and Couch Co-op returns to Minigames after five seconds. The launcher keeps the original map when you create a copy. Only the newly created temporary match is eligible for deletion. Early exits and crashes leave the save in Singleplayer. Finishing that match later can still remove it. Existing worlds keep their installed pack versions.
+**Save Worlds** defaults to **On**. Change it below the Minecraft Minigames list or press Square in the launcher’s Couch Co-op Minigames panel. This setting persists across restarts and applies to all new Couch Co-op matches in the same library, including games created through the browser. Existing saves keep the choice made at creation. With **Off**, Minecraft still writes a temporary save during play. In Lava Rises, Infection and Manhunt, the pack announces the result and Couch Co-op returns to Minigames after five seconds. The launcher keeps the original map when you create a copy. Only the newly created temporary match is eligible for deletion. Early exits and crashes leave the save in Singleplayer. Finishing that match later can still remove it. Existing worlds keep their installed pack versions.
+
+### Tumble
+
+Choose **Tumble** to load the included arena offline. Use **Minigame settings** to pick a mode, layout, teams and timer. When the round ends, players return to the spawn room in the same world. Use Save and Quit to leave. Create a new world after upgrading from Test 94. [Tumble guide](TUMBLE.md)
 
 ### Manhunt
 
@@ -21,7 +25,7 @@ New Fabric MCVR instances download Sodium, Sodium Extra, ImmediatelyFast, Fabric
 ### Play from Minecraft
 
 1. Choose **Fabric MCVR** on Minecraft 26.3. On the instance screen, press **Square** to select TV or VR + TV for minigames. New instances start in TV mode. Existing Hybrid and Couch instances retain their last mode. Each instance keeps its own worlds, mods and profiles across switches. Separate existing instances stay separate. Use TV mode for online guest accounts.
-2. Select **Minigames** beside **Singleplayer** on the Minecraft title screen. Pick **Lava Rises**, **Infection** or **Manhunt** and select **Create world and play**. Each match gets a new generated save. To resume a previous match choose Singleplayer.
+2. Select **Minigames** beside **Singleplayer** on the Minecraft title screen. Pick **Lava Rises**, **Infection**, **Manhunt** or **Tumble** and select **Create world and play**. Each new world gets a new generated save. To resume a previous match choose Singleplayer.
 3. Join with Options. Once everyone is ready, P1 holds D-pad Right. Press Circle during the countdown to cancel. Test the lobby and start shortcut on TV first. Check the headset and TV views separately in VR + TV.
 
 ### Launcher world tools
