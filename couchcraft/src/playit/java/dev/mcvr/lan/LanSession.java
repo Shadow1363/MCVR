@@ -52,7 +52,7 @@ public final class LanSession implements Platform, Runnable {
                 agent.run();
                 if (!ready.await(45,TimeUnit.SECONDS) || domain == null)
                     throw new java.io.IOException("No registered tunnel");
-                stopped.await();
+                maintainListing();
             }
         } catch (InterruptedException cancelled) {
             Thread.currentThread().interrupt();
@@ -64,6 +64,35 @@ public final class LanSession implements Platform, Runnable {
         } finally {
             stopped.countDown();
             bridge = null;
+        }
+    }
+
+    // Run on the existing host worker after tunnel registration. Network delays
+    // must never block rendering, game ticks or the Playit callback thread.
+    private void maintainListing() throws InterruptedException {
+        String name = System.getProperty("mcvr.discord.host", "");
+        if (name.isEmpty()) {
+            stopped.await();
+            return;
+        }
+        DiscordListing listing = null;
+        try {
+            listing = DiscordListing.create(name, server.getWorldData().getLevelName());
+            boolean warned = false;
+            while (active()) {
+                boolean sent = listing.refresh(domain, server.getPlayerList().getMaxPlayers());
+                if (!sent && !warned) chat("Discord listing unavailable. Your Playit link still works.");
+                warned = !sent;
+                if (stopped.await(30, TimeUnit.SECONDS)) break;
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            chat("Discord listing unavailable. Your Playit link still works.");
+            stopped.await();
+        } finally {
+            // An interrupted host worker still needs to send its final DELETE.
+            boolean interrupted = Thread.interrupted();
+            if (listing != null) listing.close();
+            if (interrupted) Thread.currentThread().interrupt();
         }
     }
 

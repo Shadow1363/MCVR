@@ -13,6 +13,8 @@
 2. Select **playit.gg → Make Open to LAN public for all Fabric 26.3 worlds**. Sharing starts off. This setting covers existing and future Fabric 26.3 instances on this console.
 3. In a world or minigame, choose **Open to LAN**. Send the public address shown in chat to your friends. Anyone with the address can try to join. Close the world to stop forwarding.
 
+In Test 102, **Accounts → playit.gg → Send to Discord** is off by default. Turn it on for your signed-in Minecraft profile to list public worlds in the official MCVR Discord. Anyone who sees the listing can try to join. The listing includes your Minecraft name, world name, public address and player limit. Closing the world requests removal. A lost connection expires after roughly 100 seconds. This feature requires the Discord service to be running. It never lists local-only LAN games.
+
 To keep future LAN games local, select **Accounts → playit.gg → Stop public sharing**. Unlinking removes the shared key from the console. Manage agents and reserved addresses on playit.gg. Hosting supports Java TCP game traffic. Proximity chat needs a separate UDP connection.
 
 ## One Fabric MCVR instance

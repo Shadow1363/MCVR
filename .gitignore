@@ -29,3 +29,6 @@ lsfg-vk.[Dd][Ll][Ll]
 /couchcraft/.gradle/
 /couchcraft/build/
 /couchcraft/logs/
+
+# Separate private Discord service repository
+/MCVR-Discord/

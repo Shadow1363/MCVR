@@ -509,12 +509,16 @@ public final class ProsperoLauncher {
  static void prepareCouch()throws java.io.IOException{
   if(current.detail.hasOrganizer()&&current.detail.organizer==0)
    ProsperoVR.addMod(Path.of("/app0/assets/java25/ports/organiz-inventory.jar"));
+  System.clearProperty("mcvr.discord.host");
   System.clearProperty("mcvr.playit.path");
   if(ProsperoLibrary.supportsLan(current.detail)){
    // The integrated server port fallback also applies to local-only LAN games.
    ProsperoVR.addMod(Path.of("/app0/assets/java25/ports/mcvr-playit.jar"));
-   if(current.library.shareEnabled(current.detail))
+   if(current.library.shareEnabled(current.detail)){
     System.setProperty("mcvr.playit.path",current.library.shareKey().toString());
+    if(!current.offlineLaunch&&current.library.announces(current.discordHostId()))
+     System.setProperty("mcvr.discord.host",current.session.name);
+   }
   }
   if(!current.detail.couch)return;
   System.setProperty("mcvr.minigames","true");
@@ -1331,8 +1335,12 @@ public final class ProsperoLauncher {
  private String claimUrl="";
  private int sharingRow(){return ProsperoChannel.tempGameTest()?3:1;}
  private List<ProsperoLibrary.Instance> previousLinks=List.of();
+ private String discordHostId(){
+  return session!=null&&!localProfileSelected()&&session.valid(System.currentTimeMillis())?session.id:"";
+ }
  private List<String> shareOptions(){
-  if(library.linked())return List.of("Cancel",library.settings().publicLan?"Stop public sharing for all instances":"Make Open to LAN public for all Fabric 26.3 worlds","Unlink playit.gg");
+  if(library.linked())return List.of("Cancel",library.settings().publicLan?"Stop public sharing for all instances":"Make Open to LAN public for all Fabric 26.3 worlds",
+   library.announces(discordHostId())?"Send to Discord  /  Yes":"Send to Discord  /  No","Unlink playit.gg");
   var options=new ArrayList<>(List.of("Cancel","Link playit.gg account on your phone"));
   for(var old:previousLinks)options.add("Use link from "+old.name);
   return options;
@@ -1357,7 +1365,15 @@ public final class ProsperoLauncher {
   if(action==0||busy)return;
   Path path=library.shareKey();
   if(library.linked()){
-   if(action==2){library.shareLan(false);Files.deleteIfExists(path);message="Unlinked locally. Manage the agent on playit.gg.";return;}
+   if(action==2){
+    String id=discordHostId();
+    if(id.isEmpty()){message="Sign in with Microsoft to announce your public worlds.";return;}
+    boolean enable=!library.announces(id);
+    library.announce(enable?id:"");
+    message=enable?"MCVR Discord will show your Minecraft name, world, address and player limit when hosting publicly.":"Discord announcements off.";
+    return;
+   }
+   if(action==3){library.announce("");library.shareLan(false);Files.deleteIfExists(path);message="Unlinked locally. Manage the agent on playit.gg.";return;}
    library.shareLan(!library.settings().publicLan);
    message=library.settings().publicLan?"Open to LAN is public for all Fabric 26.3 instances.":"LAN stays local for all instances.";return;
   }

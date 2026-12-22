@@ -22,7 +22,7 @@ public final class ProsperoLibrary {
  String loaderLabel(){return mcvr()?"Fabric MCVR":"fabric".equals(loader)?"Fabric":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}
- static final class Settings {boolean publicLan,playitMigrated;boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,showIntro=true,showControls=true;}
+ static final class Settings {boolean publicLan,playitMigrated;String discordHost="";boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,showIntro=true,showControls=true;}
  static record ServerInstance(String id,String name,String version){boolean legacy(){return id.equals(version);}}
  static final class State {int schema=1;ArrayList<Instance> instances=new ArrayList<>();Settings settings=new Settings();ArrayList<Favorite> favorites=new ArrayList<>();ArrayList<ServerInstance> serverInstances=new ArrayList<>();String selectedServer="";}
  final Path root,legacy;private State state;
@@ -364,6 +364,15 @@ public final class ProsperoLibrary {
  boolean linked(){return Files.isRegularFile(shareKey(),LinkOption.NOFOLLOW_LINKS);}
  static boolean supportsLan(Instance i){return i!=null&&"fabric".equals(i.loader)&&VR_VERSION.equals(i.version);}
  synchronized boolean shareEnabled(Instance i){return supportsLan(i)&&state.settings.publicLan&&linked();}
+ synchronized boolean announces(String hostId){
+  return hostId!=null&&!hostId.isBlank()&&hostId.equals(state.settings.discordHost)&&linked();
+ }
+ synchronized void announce(String hostId)throws Exception{
+  if(!hostId.isEmpty()&&!linked())throw new IOException("Link playit.gg first.");
+  String before=state.settings.discordHost;
+  state.settings.discordHost=hostId;
+  try{save();}catch(Exception failure){state.settings.discordHost=before;throw failure;}
+ }
  synchronized void shareLan(boolean enabled)throws Exception{
   if(enabled&&!linked())throw new IOException("Link playit.gg in Accounts first.");
   boolean before=state.settings.publicLan;state.settings.publicLan=enabled;

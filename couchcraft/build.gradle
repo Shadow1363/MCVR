@@ -144,7 +144,11 @@ tasks.register('playitJar', Jar) {
     dependsOn classes
     archiveFileName = 'mcvr-playit.jar'
     from(sourceSets.main.output.classesDirs) { include 'gg/playit/**', 'dev/mcvr/lan/**' }
-    from('src/playit/resources')
+    from('src/playit/resources') {
+        def origin = providers.environmentVariable('MCVR_DISCORD_URL').orElse('https://notsureyet.breathofshadows.com').get()
+        inputs.property('discordOrigin', origin)
+        filesMatching('mcvr-discord-url.txt') { expand origin: origin }
+    }
 }
 tasks.named('assemble') { dependsOn playitJar }
 tasks.named('processTestResources') { from('src/playit/resources') { include 'mcvr-playit.mixins.json' } }
