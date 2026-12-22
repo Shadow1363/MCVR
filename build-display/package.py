@@ -4,10 +4,10 @@ from hashlib import sha256
 from io import BytesIO
 import json,shutil,subprocess
 w=Path('build-display')
-out=Path('PSVR2-test-102')
+out=Path('PSVR2-test-104')
 out.mkdir(exist_ok=True)
 title='PPSA73642'
-version='00.008.102'
+version='00.008.104'
 app=w/title
 j=app/'assets/java25'
 candidate=out/(title+'.zip')
@@ -16,13 +16,13 @@ if not app.exists(): shutil.copytree(w/'PPSA99874',app)
 # ProsperoBuild.VERSION gates 316-only Fabric startup. Keep the upstream compatibility version.
 identity=f'app_version=01.000.316\ntitle_id={title}\n'.encode()
 (j/'classes/prosperocraft-build.properties').write_bytes(identity)
-assert 'BUILD SUCCESSFUL' in (w/'fabric98.log').read_text()
-assert 'PASS inventory button and 500 sort plans' in (w/'couch102.log').read_text()
-assert 'PASS Vivecraft loaded, TV seats and headset transitions' in (w/'couch102.log').read_text()
-assert 'PASS hybrid renderer mixins and headset state restoration' in (w/'couch102.log').read_text()
-assert 'BUILD SUCCESSFUL' in (w/'couch102.log').read_text()
+assert 'BUILD SUCCESSFUL' in (w/'fabric104.log').read_text()
+assert 'PASS inventory button and 500 sort plans' in (w/'couch104.log').read_text()
+assert 'PASS Vivecraft loaded, TV seats and headset transitions' in (w/'couch104.log').read_text()
+assert 'PASS hybrid renderer mixins and headset state restoration' in (w/'couch104.log').read_text()
+assert 'BUILD SUCCESSFUL' in (w/'couch104.log').read_text()
 for check in ('PASS spectator bumpers with closed menu','PASS shared forcefield texture mixin','PASS Lava Rises hold threshold, lobby gate, cancel, single start'):
- assert check in (w/'couch102.log').read_text()
+ assert check in (w/'couch104.log').read_text()
 assert 'integrity: valid' in (w/'link2.log').read_text()
 
 base=Path('inputs/PPSA99874.zip')
@@ -37,7 +37,7 @@ assert str(runtime_object) in (w/'psvr2.rsp').read_text()
 assert digest(runtime_object)==(w/'zgc10/verified.sha256').read_text().strip()
 assert '129-embedded-jvm.o' not in (w/'psvr2.rsp').read_text()
 assert b'PPSA99874' not in binary and b'Forest\0' not in binary
-for tag in [b'output.firstStereo',b'mirror.disable',b'output.hybridTV',b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T102',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
+for tag in [b'output.firstStereo',b'mirror.disable',b'output.hybridTV',b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T104',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
  assert tag in binary,tag
 shutil.copyfile(w/'psvr2.bin',app/'eboot.bin')
 classes={p.name:p.read_bytes() for p in (w/'classes').glob('*.class')}
@@ -100,12 +100,12 @@ shutil.copyfile('couchcraft/build/libs/mcvr-playit.jar',playit)
 with ZipFile(playit) as lan:
  assert not lan.testzip() and json.loads(lan.read('fabric.mod.json'))['id']=='mcvr_playit'
  assert {'PLAYIT-LICENSE.txt','dev/mcvr/lan/mixin/LanMixin.class','gg/playit/PlayitAgent.class','dev/mcvr/lan/LanSession.class'} <= set(lan.namelist())
- assert 'PASS LAN port fallback and loopback' in (w/'couch102.log').read_text()
+ assert 'PASS LAN port fallback and loopback' in (w/'couch104.log').read_text()
  for hook in ['LanPortMixin','ListenerAccess','WorldPortMixin']:
   assert 'dev/mcvr/lan/mixin/'+hook+'.class' in lan.namelist()
  assert 'dev/mcvr/lan/DiscordListing.class' in lan.namelist()
  assert lan.read('mcvr-discord-url.txt').strip().startswith(b'https://')
- assert 'PASS LAN lifecycle and mixin' in (w/'couch102.log').read_text()
+ assert 'PASS LAN lifecycle and mixin' in (w/'couch104.log').read_text()
 with ZipFile(couch) as jar:
  assert 'gg/playit/PlayitAgent.class' not in jar.namelist()
  screen=jar.read('dev/couchcraft/gui/MinigamesScreen.class')
@@ -116,16 +116,16 @@ with ZipFile(couch) as jar:
   if icon.exists():assert jar.read('assets/couchcraft/textures/minigames/'+game+'/pack.png')==icon.read_bytes()
  assert b'deleteLevel' in jar.read('dev/couchcraft/context/MatchReturn.class')
  assert 'dev/couchcraft/context/JoinDelay.class' in jar.namelist()
- assert 'PASS local join delay' in (w/'couch102.log').read_text()
- assert 'PASS victory return' in (w/'couch102.log').read_text()
- assert 'PASS flooded arena model' in (w/'couch102.log').read_text()
+ assert 'PASS local join delay' in (w/'couch104.log').read_text()
+ assert 'PASS victory return' in (w/'couch104.log').read_text()
+ assert 'PASS flooded arena model' in (w/'couch104.log').read_text()
  for hook in ('LavaLevelMixin','LavaContactMixin'):
   assert hook in json.loads(jar.read('couchcraft.mixins.json'))['client']
   assert 'dev/couchcraft/mixin/'+hook+'.class' in jar.namelist()
  assert b'waterTicksSkipped' in jar.read('dev/couchcraft/context/LavaFront.class')
  assert 'MinigamesTitleMixin' in json.loads(jar.read('couchcraft.mixins.json'))['client']
  assert b'createCouchGame' in jar.read('dev/couchcraft/gui/MinigamesScreen.class')
- assert 'PASS Minigames title mixin' in (w/'couch102.log').read_text()
+ assert 'PASS Minigames title mixin' in (w/'couch104.log').read_text()
  assert 'WorldBorderRendererMixin' in json.loads(jar.read('couchcraft.mixins.json'))['client']
  assert b'shareForcefield' in jar.read('dev/couchcraft/mixin/WorldBorderRendererMixin.class')
  assert b'trigger setup set ' in jar.read('dev/couchcraft/input/PadController$Match.class')
@@ -190,7 +190,7 @@ shutil.copytree('Ghost-VR/LICENSES',app/'licenses/MCVR/src/Ghost-VR/LICENSES',di
 shutil.copyfile('ProsperoCraft/NOTICE',app/'licenses/ProsperoCraft-NOTICE.txt')
 for path,name in [('Ghost-VR/LICENSE','Ghost-VR-LICENSE.txt'),('Ghost-VR/THIRD_PARTY_NOTICES.md','Ghost-VR-NOTICES.md'),('VivecraftMod/LICENSE.md','Vivecraft-LICENSE.md')]:
  shutil.copyfile(path,app/'licenses'/name)
-(app/'licenses/PSVR2-TEST.txt').write_text("""MCVR Discord Test 102, 2026-12-22. No upstream endorsement or console validation.
+(app/'licenses/PSVR2-TEST.txt').write_text("""MCVR PS VR2 full resolution Test 104, 2026-12-22. No upstream endorsement or console validation.
 ProsperoCraft 01.000.316 modified with a VR startup bridge and optional Fabric mod selection.
 MCVR uses PPSA73642 and separate library storage. Reports and mod suggestions are optional.
 PS VR2 output uses Ghost-VR PS5XR and core/gvr_stats.c, modified from revision 676174a94f62cd0e0cc505efd60c35e051ded1d6
@@ -361,6 +361,9 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
    assert hook in mixin,hook
   assert b'recordShaderGui' in provider and b'frame.ui.lateEyes' in binary
   assert b'activeRate' in provider and b'tvSkipped' in binary
+  assert labels['vivecraft.options.eyeprofile.full']=='2000 × 2040'
+  assert b'FULL' in vr.read('org/vivecraft/client_vr/settings/VRSettings$EyeProfile.class')
+  assert b'output.eye.height' in binary
   assert labels['vivecraft.options.PSVR_NEXT90']=='Native 90 Hz'
   assert '90 Hz' in labels['vivecraft.options.screen.psvr.90']
   assert '120 Hz' in labels['vivecraft.options.screen.psvr.120']
@@ -375,7 +378,7 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'recordMirror' in vr.read('org/vivecraft/mixin/client_vr/MinecraftVRMixin.class')
   assert b'FrameStats' in provider and b'psBatch' in vr.read('org/vivecraft/client_vr/provider/psvr2/PSVR2$1.class')
   assert b'vkCmdCopyImageToBuffer' in vr.read('org/vivecraft/client_vr/provider/psvr2/StereoBuffers.class')
- record={'build':'MCVR Discord Test 102','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
+ record={'build':'MCVR PS VR2 full resolution Test 104','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.316','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/client316-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
  # Promote root metadata from the tested ZIP separately after hardware approval.
  (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n')
  (out/'SHA256SUMS').write_text(record['zip_sha256']+'  PPSA73642.zip\n')

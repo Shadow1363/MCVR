@@ -131,9 +131,10 @@ public class VRSettings {
     }
 
     public enum EyeProfile implements OptionEnum<EyeProfile> {
-        BASELINE(1024), PERFORMANCE(1280), BALANCED(1440), QUALITY(1600);
-        public final int size;
-        EyeProfile(int size) { this.size = size; }
+        BASELINE(1024), PERFORMANCE(1280), BALANCED(1440), QUALITY(1600), FULL(2000, 2040);
+        public final int width, height;
+        EyeProfile(int size) { this(size, size); }
+        EyeProfile(int width, int height) { this.width = width; this.height = height; }
     }
 
     @SettingField(VrOptions.PSVR_EYE)

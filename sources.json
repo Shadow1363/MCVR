@@ -3,13 +3,13 @@
     "url": "https://github.com/mateo-cogeanu/ProsperoCraft.git",
     "base": "4c65ac123fde8e09553fca636a0fa6258efbe191",
     "head": "f57f159d6c9125ace84f1010f3d4fa432f5c384e",
-    "tree": "2e7aca1bbdab7a7dd99b56ed29271b531626a9cf"
+    "tree": "994c84f148f7a0ee52d8c4746eb91d1697639936"
   },
   "VivecraftMod": {
     "url": "https://github.com/Vivecraft/VivecraftMod.git",
     "base": "64ab33eb730962d7764000c49250c174742ffed6",
     "head": "83dffe49d1c3bc4915c8c6fba2292317376bca15",
-    "tree": "a32df796c543216bd6fc8200c5e2de6da8209734"
+    "tree": "3dbd2a4c6d9ccaa580330bd87ae2db5827f50cf6"
   },
   "Ghost-VR": {
     "url": "https://theghostonline.dev/theghostonline/Ghost-VR.git",

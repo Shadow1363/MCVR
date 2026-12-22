@@ -13,7 +13,7 @@ import static org.lwjgl.vulkan.VK10.*;
 
 /** Dedicated, coherent, side-by-side RGBA8 output buffers shared with Hmd2. */
 final class StereoBuffers {
-    final int eye;
+    final int width, height;
     private final int bytes;
     private final VulkanHelper helper;
     private final VkDevice device;
@@ -22,9 +22,10 @@ final class StereoBuffers {
     private final long[] memory = new long[3];
     final ByteBuffer[] mapped = new ByteBuffer[3];
 
-    StereoBuffers(VulkanHelper helper, int size) {
-        eye = size;
-        bytes = eye * eye * 8;
+    StereoBuffers(VulkanHelper helper, int width, int height) {
+        this.width = width;
+        this.height = height;
+        bytes = width * height * 8;
         this.helper = helper;
         device = helper.getVulkanDevice().vkDevice();
         gpu = new GpuTimings(helper.getVulkanDevice());
@@ -72,8 +73,8 @@ final class StereoBuffers {
 
     void copy(int slot, GpuTexture left, GpuTexture right, boolean batch) {
         if (slot < 0 || slot >= buffer.length || mapped[slot] == null ||
-            left.getWidth(0) != eye || left.getHeight(0) != eye ||
-            right.getWidth(0) != eye || right.getHeight(0) != eye)
+            left.getWidth(0) != width || left.getHeight(0) != height ||
+            right.getWidth(0) != width || right.getHeight(0) != height)
             throw new IllegalStateException("Invalid PS VR2 stereo target");
         gpu.mark(1);
         long start = System.nanoTime();
@@ -86,12 +87,12 @@ final class StereoBuffers {
                 .srcAccessMask(VK_ACCESS_MEMORY_WRITE_BIT).dstAccessMask(VK_ACCESS_TRANSFER_READ_BIT);
             vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                 0, barrier, null, null);
-            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(eye * 2);
+            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(width * 2);
             region.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
-            region.imageExtent().set(eye, eye, 1);
+            region.imageExtent().set(width, height, 1);
             for (int i = 0; i < 2; ++i) {
                 GpuTexture image = i == 0 ? left : right;
-                region.bufferOffset((long) i * eye * 4);
+                region.bufferOffset((long) i * width * 4);
                 vkCmdCopyImageToBuffer(cmd, helper.getTextureHandle(image), VK_IMAGE_LAYOUT_GENERAL,
                     buffer[slot], region);
             }

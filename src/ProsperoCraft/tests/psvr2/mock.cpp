@@ -112,7 +112,8 @@ int psvr2_vblank(uint64_t *count,uint64_t *time){
 }
 int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
     assert(mirror == 1);
-    assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3);
+    if(starts==7) assert(w==2000 && h==2040 && count==3);
+    else assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3);
     assert(mode == ((starts==2 || starts==5) ? PSVR2_MODE_90 : starts==6 ? PSVR2_MODE_120 : PSVR2_MODE_120_HALF));
     rate = mode == PSVR2_MODE_120 ? 120 : mode == PSVR2_MODE_90 ? 90 : 60;
     if(starts==2) pc_vr_step(19,"video.enable",static_cast<int>(0x80290019u));

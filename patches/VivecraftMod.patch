@@ -668,10 +668,10 @@ index 0000000..dbd308b
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 new file mode 100644
-index 0000000..f03737e
+index 0000000..db5fc4b
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
-@@ -0,0 +1,519 @@
+@@ -0,0 +1,521 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +import java.lang.Math;
 +
@@ -824,7 +824,9 @@ index 0000000..f03737e
 +        boolean try120 = dh.vrSettings.psTry120;
 +        boolean native90 = !try120 && dh.vrSettings.psNext90;
 +        boolean four = dh.vrSettings.psLossless4;
-+        boolean requestFG = try120 && (four || dh.vrSettings.psLossless);
++        var profile = dh.vrSettings.psEye;
++        // The current frame generator accepts only square eye textures.
++        boolean requestFG = profile.width == profile.height && try120 && (four || dh.vrSettings.psLossless);
 +        activeFour = lossless = false;
 +        priorLevel = null;
 +        sampleStart = rendered = generated = 0;
@@ -840,7 +842,7 @@ index 0000000..f03737e
 +            dh.vrSettings.saveOptions();
 +        }
 +        timings.mode(try120 ? 120 : native90 ? 90 : 60);
-+        output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
++        output = new StereoBuffers(vk, profile.width, profile.height);
 +        try {
 +            output.allocate();
 +        } catch (IllegalStateException failure) {
@@ -1144,7 +1146,7 @@ index 0000000..f03737e
 +            @Override public String getName() { return "PS VR2"; }
 +
 +            @Override public Vector2ic getRenderTextureSizes() {
-+                if (resolution == null) resolution = new Vector2i(output.eye, output.eye);
++                if (resolution == null) resolution = new Vector2i(output.width, output.height);
 +                return resolution;
 +            }
 +
@@ -1573,10 +1575,10 @@ index 0000000..e1403a5
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/StereoBuffers.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/StereoBuffers.java
 new file mode 100644
-index 0000000..2510bfc
+index 0000000..62ed859
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/StereoBuffers.java
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,127 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +
 +import com.mojang.blaze3d.systems.RenderSystem;
@@ -1592,7 +1594,7 @@ index 0000000..2510bfc
 +
 +/** Dedicated, coherent, side-by-side RGBA8 output buffers shared with Hmd2. */
 +final class StereoBuffers {
-+    final int eye;
++    final int width, height;
 +    private final int bytes;
 +    private final VulkanHelper helper;
 +    private final VkDevice device;
@@ -1601,9 +1603,10 @@ index 0000000..2510bfc
 +    private final long[] memory = new long[3];
 +    final ByteBuffer[] mapped = new ByteBuffer[3];
 +
-+    StereoBuffers(VulkanHelper helper, int size) {
-+        eye = size;
-+        bytes = eye * eye * 8;
++    StereoBuffers(VulkanHelper helper, int width, int height) {
++        this.width = width;
++        this.height = height;
++        bytes = width * height * 8;
 +        this.helper = helper;
 +        device = helper.getVulkanDevice().vkDevice();
 +        gpu = new GpuTimings(helper.getVulkanDevice());
@@ -1651,8 +1654,8 @@ index 0000000..2510bfc
 +
 +    void copy(int slot, GpuTexture left, GpuTexture right, boolean batch) {
 +        if (slot < 0 || slot >= buffer.length || mapped[slot] == null ||
-+            left.getWidth(0) != eye || left.getHeight(0) != eye ||
-+            right.getWidth(0) != eye || right.getHeight(0) != eye)
++            left.getWidth(0) != width || left.getHeight(0) != height ||
++            right.getWidth(0) != width || right.getHeight(0) != height)
 +            throw new IllegalStateException("Invalid PS VR2 stereo target");
 +        gpu.mark(1);
 +        long start = System.nanoTime();
@@ -1665,12 +1668,12 @@ index 0000000..2510bfc
 +                .srcAccessMask(VK_ACCESS_MEMORY_WRITE_BIT).dstAccessMask(VK_ACCESS_TRANSFER_READ_BIT);
 +            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
 +                0, barrier, null, null);
-+            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(eye * 2);
++            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(width * 2);
 +            region.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
-+            region.imageExtent().set(eye, eye, 1);
++            region.imageExtent().set(width, height, 1);
 +            for (int i = 0; i < 2; ++i) {
 +                GpuTexture image = i == 0 ? left : right;
-+                region.bufferOffset((long) i * eye * 4);
++                region.bufferOffset((long) i * width * 4);
 +                vkCmdCopyImageToBuffer(cmd, helper.getTextureHandle(image), VK_IMAGE_LAYOUT_GENERAL,
 +                    buffer[slot], region);
 +            }
@@ -1863,17 +1866,18 @@ index 6b01e7d..cd2651c 100644
          if (mc.level == null) {
              this.uiRenderMode = UiMode.MENU;
 diff --git a/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java b/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
-index 5c872e4..c674a33 100644
+index 5c872e4..c936b62 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
 +++ b/common/src/main/java/org/vivecraft/client_vr/settings/VRSettings.java
-@@ -130,6 +130,71 @@ public class VRSettings {
+@@ -130,6 +130,72 @@ public class VRSettings {
          SEPARATE
      }
  
 +    public enum EyeProfile implements OptionEnum<EyeProfile> {
-+        BASELINE(1024), PERFORMANCE(1280), BALANCED(1440), QUALITY(1600);
-+        public final int size;
-+        EyeProfile(int size) { this.size = size; }
++        BASELINE(1024), PERFORMANCE(1280), BALANCED(1440), QUALITY(1600), FULL(2000, 2040);
++        public final int width, height;
++        EyeProfile(int size) { this(size, size); }
++        EyeProfile(int width, int height) { this.width = width; this.height = height; }
 +    }
 +
 +    @SettingField(VrOptions.PSVR_EYE)
@@ -1938,7 +1942,7 @@ index 5c872e4..c674a33 100644
      public enum HUDLock implements OptionEnum<HUDLock> {
          WRIST,
          HAND,
-@@ -179,7 +244,8 @@ public class VRSettings {
+@@ -179,7 +245,8 @@ public class VRSettings {
  
      public enum VRProvider implements OptionEnum<VRProvider> {
          OPENVR,
@@ -1948,7 +1952,7 @@ index 5c872e4..c674a33 100644
      }
  
      public enum ChatServerMessage implements OptionEnum<ChatServerMessage>, BooleanSupplier {
-@@ -242,7 +308,8 @@ public class VRSettings {
+@@ -242,7 +309,8 @@ public class VRSettings {
      public int version = UNKNOWN_VERSION;
  
      @SettingField(VrOptions.VR_PLUGIN)
@@ -1958,7 +1962,7 @@ index 5c872e4..c674a33 100644
      public boolean storeDebugAim = false;
      @SettingField
      public int smoothRunTickCount = 20;
-@@ -1214,9 +1281,11 @@ public class VRSettings {
+@@ -1214,9 +1282,11 @@ public class VRSettings {
          return data;
      }
  
@@ -1973,7 +1977,7 @@ index 5c872e4..c674a33 100644
      public void loadOptions() {
          Map<String, String> settings = loadSettingsFile();
  
-@@ -1268,12 +1337,15 @@ public class VRSettings {
+@@ -1268,12 +1338,15 @@ public class VRSettings {
          }
  
          this.preservedSettingMap = settings;
@@ -1989,7 +1993,7 @@ index 5c872e4..c674a33 100644
          Map<String, String> data = new HashMap<>();
          saveOptions(data);
  
-@@ -1380,6 +1452,14 @@ public class VRSettings {
+@@ -1380,6 +1453,14 @@ public class VRSettings {
                  obj = this.overrides.getSetting(vrOption).getValue();
              }
  
@@ -2004,7 +2008,7 @@ index 5c872e4..c674a33 100644
              String str = vrOption.getDisplayString(label, obj);
              if (str != null) {
                  return str;
-@@ -1448,6 +1528,10 @@ public class VRSettings {
+@@ -1448,6 +1529,10 @@ public class VRSettings {
       * @param newValue value to set
       */
      public void setOptionValue(VrOptions vrOption, @Nullable Object newValue) {
@@ -2015,7 +2019,7 @@ index 5c872e4..c674a33 100644
          try {
              var mapping = this.fieldEnumMap.get(vrOption);
              if (mapping != null) {
-@@ -1578,6 +1662,61 @@ public class VRSettings {
+@@ -1578,6 +1663,61 @@ public class VRSettings {
                  return prefix + String.format("%.2f", (float) value) + "m";
              }
          },
@@ -2389,10 +2393,10 @@ index e8ecf94..68b20ac 100644
                  MCVR.get().triggerHapticPulse(
                      player.getMainHandItem().getItem() instanceof FishingRodItem ? ControllerType.RIGHT :
 diff --git a/common/src/main/resources/assets/vivecraft/lang/en_us.json b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-index e353190..4b04dc3 100644
+index e353190..1851f71 100644
 --- a/common/src/main/resources/assets/vivecraft/lang/en_us.json
 +++ b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-@@ -1,4 +1,76 @@
+@@ -1,4 +1,77 @@
  {
 +  "vivecraft.options.psbite": "Fish on! Reel in",
 +  "vivecraft.options.psleft": "Test L2 resistance",
@@ -2451,7 +2455,7 @@ index e353190..4b04dc3 100644
 +  "vivecraft.options.PSVR_BATCH": "Batch eye copies",
 +  "vivecraft.options.PSVR_BATCH.tooltip": "Experimental. Send eye rendering and copies together. Applies immediately. Turn off for the original v0.3.1 submission path.",
 +  "vivecraft.options.PSVR_EYE": "Eye size",
-+  "vivecraft.options.PSVR_EYE.tooltip": "Applies on next VR start. Keep Resolution at its default to compare. Choose 1024 for the original beta quality.",
++  "vivecraft.options.PSVR_EYE.tooltip": "Restart VR after changing eye size. Set Resolution to 100 percent to compare. 2000 × 2040 is experimental and disables Lossless frame generation. Choose 1024 for the original beta quality.",
 +  "vivecraft.options.PSVR_GRIP_HOTBAR": "L1 / R1 hotbar",
 +  "vivecraft.options.PSVR_GRIP_HOTBAR.tooltip": "L1 selects the previous slot and R1 selects the next. Grabbing, bow handling and wrist selection take priority. Turn off to cycle slots only with the stick.",
 +  "vivecraft.options.PSVR_SEATED": "Seated controls",
@@ -2466,10 +2470,11 @@ index e353190..4b04dc3 100644
 +  "vivecraft.options.eyeprofile.performance": "1280",
 +  "vivecraft.options.eyeprofile.balanced": "1440",
 +  "vivecraft.options.eyeprofile.quality": "1600",
++  "vivecraft.options.eyeprofile.full": "2000 × 2040",
    "_comment0": "Key bindings",
    "vivecraft.key.hotbarNext": "Hotbar Next",
    "vivecraft.key.hotbarPrev": "Hotbar Previous",
-@@ -564,6 +636,7 @@
+@@ -564,6 +637,7 @@
    "vivecraft.options.menuworldfallback.panorama": "Panorama",
    "vivecraft.options.vrprovider.openvr": "OpenVR/SteamVR",
    "vivecraft.options.vrprovider.nullvr": "NullVR",
@@ -2477,7 +2482,7 @@ index e353190..4b04dc3 100644
    "vivecraft.options.realisticjump.auto": "Auto",
    "vivecraft.options.autoopenkeyboard.chat": "Chat",
    "vivecraft.options.disableshaderoptimization.auto": "Auto",
-@@ -678,7 +751,7 @@
+@@ -678,7 +752,7 @@
    "vivecraft.options.GUI_ANISOTROPIC_FILTERING.tooltip": "Anisotropic Filtering reduces the blurriness of mipmaps at shallow angles.\nOnly active if 'Use Mipmaps' is enabled.",
    "vivecraft.options.VR_ENABLED.tooltip": "Change between VR/NONVR",
    "vivecraft.options.VR_REMEMBER_ENABLED.tooltip": "Activates VR on startup, if it was enabled the last time.",

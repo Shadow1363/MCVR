@@ -105,8 +105,12 @@ public class ClientStartup25 {
         assert call(3) == 0 && call(3) == 0;
         assert psvr2(46,null,null,null,null) == 0;
         verify();
-        for(int eye:new int[]{1280,1440,1600}){
-            int size=eye*eye*8;
+        for(int eye:new int[]{1280,1440,1600,2000}){
+            int size=eye*(eye==2000?2040:eye)*8;
+            if(eye==2000){
+                ByteBuffer square=ByteBuffer.allocateDirect(2000*2000*8);
+                assert psvr2(0,data,square,square,square)==-2;
+            }
             ByteBuffer[] eyes=new ByteBuffer[3];
             for(int i=0;i<3;i++)eyes[i]=ByteBuffer.allocateDirect(size+256).alignedSlice(256).slice(0,size);
             assert psvr2(0,data,eyes[0],eyes[1],a)==-2;
@@ -117,7 +121,7 @@ public class ClientStartup25 {
             stats[13]=eye==1440?60:90;
             assert psvr2(19,stats,null,null,null)==-8;
             stats[13]=eye==1600?120:eye==1440?90:60;
-            stats[18]=eye>=1440?1:0;
+            stats[18]=stats[13]>60?1:0;
             stats[24]=eye==1600?225:eye==1440?200:0;
             stats[25]=stats[29]=eye==1600?75:eye==1440?100:300;
             assert psvr2(19,stats,null,null,null)==0;

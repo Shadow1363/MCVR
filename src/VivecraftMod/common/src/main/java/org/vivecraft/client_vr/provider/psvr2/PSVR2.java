@@ -150,7 +150,9 @@ public final class PSVR2 extends NullVR {
         boolean try120 = dh.vrSettings.psTry120;
         boolean native90 = !try120 && dh.vrSettings.psNext90;
         boolean four = dh.vrSettings.psLossless4;
-        boolean requestFG = try120 && (four || dh.vrSettings.psLossless);
+        var profile = dh.vrSettings.psEye;
+        // The current frame generator accepts only square eye textures.
+        boolean requestFG = profile.width == profile.height && try120 && (four || dh.vrSettings.psLossless);
         activeFour = lossless = false;
         priorLevel = null;
         sampleStart = rendered = generated = 0;
@@ -166,7 +168,7 @@ public final class PSVR2 extends NullVR {
             dh.vrSettings.saveOptions();
         }
         timings.mode(try120 ? 120 : native90 ? 90 : 60);
-        output = new StereoBuffers(vk, dh.vrSettings.psEye.size);
+        output = new StereoBuffers(vk, profile.width, profile.height);
         try {
             output.allocate();
         } catch (IllegalStateException failure) {
@@ -470,7 +472,7 @@ public final class PSVR2 extends NullVR {
             @Override public String getName() { return "PS VR2"; }
 
             @Override public Vector2ic getRenderTextureSizes() {
-                if (resolution == null) resolution = new Vector2i(output.eye, output.eye);
+                if (resolution == null) resolution = new Vector2i(output.width, output.height);
                 return resolution;
             }
 

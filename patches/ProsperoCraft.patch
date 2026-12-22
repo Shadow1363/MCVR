@@ -7243,10 +7243,10 @@ index be39582..4f0ab61 100644
  }
 diff --git a/client/psvr2/bridge.hpp b/client/psvr2/bridge.hpp
 new file mode 100644
-index 0000000..28c45b4
+index 0000000..152833f
 --- /dev/null
 +++ b/client/psvr2/bridge.hpp
-@@ -0,0 +1,384 @@
+@@ -0,0 +1,385 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <jni.h>
@@ -7437,7 +7437,7 @@ index 0000000..28c45b4
 +        auto bytes=static_cast<const unsigned char*>(env->GetDirectBufferAddress(a));
 +        if(!bytes) return -2;
 +        if (op != 30) {
-+            if (fg.enabled || flow!=50) return -11;
++            if (fg.enabled || flow!=50 || eyeHeight(session.side)!=session.side) return -11;
 +            unsigned count = op == 36 ? 3 : 1;
 +            pc_vr_note("lsfg.live.multiplier",count+1);
 +            int result = mcvr_lsfg_start(50,bytes,int(size),session.side,count);
@@ -7589,7 +7589,7 @@ index 0000000..28c45b4
 +        if (!a) return -2;
 +        unsigned eye = eyeSize(env->GetDirectBufferCapacity(a));
 +        if (!eye) return -2;
-+        unsigned bytes = eye * eye * 8;
++        unsigned bytes = eye * eyeHeight(eye) * 8;
 +        void *buffers[3];
 +        for (int i = 0; i < 3; ++i) {
 +            if (!refs[i] || env->GetDirectBufferCapacity(refs[i]) != bytes) return -2;
@@ -7597,6 +7597,7 @@ index 0000000..28c45b4
 +        }
 +        pc_vr_begin();
 +        pc_vr_note("output.eye", eye);
++        pc_vr_note("output.eye.height", eyeHeight(eye));
 +        pc_vr_note("output.stereo.bytes", bytes * 3);
 +        start = last = worst = submitted = generated = slow = 0;
 +        blankCount = blankTime = 0;
@@ -8044,7 +8045,7 @@ index 0000000..f476117
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..267f9d9
+index 0000000..820f858
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -8077,7 +8078,7 @@ index 0000000..267f9d9
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T102 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T104 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -8093,7 +8094,7 @@ index 0000000..267f9d9
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T102 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T104 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -8229,10 +8230,10 @@ index 0000000..0da6db1
 +}
 diff --git a/client/psvr2/session.hpp b/client/psvr2/session.hpp
 new file mode 100644
-index 0000000..3b5c0a5
+index 0000000..5416884
 --- /dev/null
 +++ b/client/psvr2/session.hpp
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,164 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <cmath>
@@ -8241,9 +8242,10 @@ index 0000000..3b5c0a5
 +
 +namespace prospero_vr {
 +// Derive the eye size from exact stereo RGBA capacities, never a client-supplied stride.
++constexpr unsigned eyeHeight(unsigned width) { return width == 2000 ? 2040 : width; }
 +constexpr unsigned eyeSize(int64_t capacity) {
-+    for (unsigned size : {1024u,1280u,1440u,1600u})
-+        if (capacity == size * size * 8) return size;
++    for (unsigned size : {1024u,1280u,1440u,1600u,2000u})
++        if (capacity == size * eyeHeight(size) * 8) return size;
 +    return 0;
 +}
 +// Op 4 returns the HMD plus two physical hands (left first). Ghost-VR
@@ -8351,7 +8353,7 @@ index 0000000..3b5c0a5
 +            right[i] = info.fov[i < 2 ? 1-i : i];
 +        }
 +        data[4] = info.ipd;
-+        if (psvr2_output_start(eye, eye, buffers, 3,
++        if (psvr2_output_start(eye, eyeHeight(eye), buffers, 3,
 +                target == 120 ? PSVR2_MODE_120 : target == 90 ? PSVR2_MODE_90 : PSVR2_MODE_120_HALF)) {
 +            close();
 +            return -5;
@@ -8907,10 +8909,10 @@ index 0000000..0d1869b
 +}
 diff --git a/tests/psvr2/ClientStartup25.java b/tests/psvr2/ClientStartup25.java
 new file mode 100644
-index 0000000..d71ddf2
+index 0000000..942d6d8
 --- /dev/null
 +++ b/tests/psvr2/ClientStartup25.java
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,149 @@
 +import java.nio.ByteBuffer;
 +
 +public class ClientStartup25 {
@@ -9018,8 +9020,12 @@ index 0000000..d71ddf2
 +        assert call(3) == 0 && call(3) == 0;
 +        assert psvr2(46,null,null,null,null) == 0;
 +        verify();
-+        for(int eye:new int[]{1280,1440,1600}){
-+            int size=eye*eye*8;
++        for(int eye:new int[]{1280,1440,1600,2000}){
++            int size=eye*(eye==2000?2040:eye)*8;
++            if(eye==2000){
++                ByteBuffer square=ByteBuffer.allocateDirect(2000*2000*8);
++                assert psvr2(0,data,square,square,square)==-2;
++            }
 +            ByteBuffer[] eyes=new ByteBuffer[3];
 +            for(int i=0;i<3;i++)eyes[i]=ByteBuffer.allocateDirect(size+256).alignedSlice(256).slice(0,size);
 +            assert psvr2(0,data,eyes[0],eyes[1],a)==-2;
@@ -9030,7 +9036,7 @@ index 0000000..d71ddf2
 +            stats[13]=eye==1440?60:90;
 +            assert psvr2(19,stats,null,null,null)==-8;
 +            stats[13]=eye==1600?120:eye==1440?90:60;
-+            stats[18]=eye>=1440?1:0;
++            stats[18]=stats[13]>60?1:0;
 +            stats[24]=eye==1600?225:eye==1440?200:0;
 +            stats[25]=stats[29]=eye==1600?75:eye==1440?100:300;
 +            assert psvr2(19,stats,null,null,null)==0;
@@ -10231,10 +10237,10 @@ index 0000000..afd8dcc
 +}
 diff --git a/tests/psvr2/mock.cpp b/tests/psvr2/mock.cpp
 new file mode 100644
-index 0000000..54cb73a
+index 0000000..2822cf1
 --- /dev/null
 +++ b/tests/psvr2/mock.cpp
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,185 @@
 +#define MCVR_LSFG 1
 +#include "../../client/psvr2/bridge.hpp"
 +extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
@@ -10349,7 +10355,8 @@ index 0000000..54cb73a
 +}
 +int psvr2_output_start(uint32_t w,uint32_t h,void *const *,int count,int mode) {
 +    assert(mirror == 1);
-+    assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3);
++    if(starts==7) assert(w==2000 && h==2040 && count==3);
++    else assert(w == h && w == (starts<=3 ? 1024u : starts==4 ? 1280u : starts==5 ? 1440u : 1600u) && count == 3);
 +    assert(mode == ((starts==2 || starts==5) ? PSVR2_MODE_90 : starts==6 ? PSVR2_MODE_120 : PSVR2_MODE_120_HALF));
 +    rate = mode == PSVR2_MODE_120 ? 120 : mode == PSVR2_MODE_90 ? 90 : 60;
 +    if(starts==2) pc_vr_step(19,"video.enable",static_cast<int>(0x80290019u));
@@ -10421,10 +10428,10 @@ index 0000000..54cb73a
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..3ff44b4
+index 0000000..a3fcbbf
 --- /dev/null
 +++ b/tests/psvr2/run.sh
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,45 @@
 +#!/bin/sh
 +set -eu
 +cd "$(dirname "$0")"
@@ -10446,14 +10453,17 @@ index 0000000..3ff44b4
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T102 S00 early.begin' "$tmp/psvr2.log")" = 4
++test "$(grep -c 'T104 S00 early.begin' "$tmp/psvr2.log")" = 5
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T102 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T104 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++grep -q 'output.eye 2000' "$tmp/psvr2.log"
++grep -q 'output.eye.height 2040' "$tmp/psvr2.log"
++grep -q 'output.stereo.bytes 97920000' "$tmp/psvr2.log"
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T102 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T104 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

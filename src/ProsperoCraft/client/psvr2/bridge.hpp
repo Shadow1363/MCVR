@@ -188,7 +188,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         auto bytes=static_cast<const unsigned char*>(env->GetDirectBufferAddress(a));
         if(!bytes) return -2;
         if (op != 30) {
-            if (fg.enabled || flow!=50) return -11;
+            if (fg.enabled || flow!=50 || eyeHeight(session.side)!=session.side) return -11;
             unsigned count = op == 36 ? 3 : 1;
             pc_vr_note("lsfg.live.multiplier",count+1);
             int result = mcvr_lsfg_start(50,bytes,int(size),session.side,count);
@@ -340,7 +340,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         if (!a) return -2;
         unsigned eye = eyeSize(env->GetDirectBufferCapacity(a));
         if (!eye) return -2;
-        unsigned bytes = eye * eye * 8;
+        unsigned bytes = eye * eyeHeight(eye) * 8;
         void *buffers[3];
         for (int i = 0; i < 3; ++i) {
             if (!refs[i] || env->GetDirectBufferCapacity(refs[i]) != bytes) return -2;
@@ -348,6 +348,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         }
         pc_vr_begin();
         pc_vr_note("output.eye", eye);
+        pc_vr_note("output.eye.height", eyeHeight(eye));
         pc_vr_note("output.stereo.bytes", bytes * 3);
         start = last = worst = submitted = generated = slow = 0;
         blankCount = blankTime = 0;
