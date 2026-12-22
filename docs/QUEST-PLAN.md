@@ -1,6 +1,6 @@
 # MCVR Quest Test 103
 
-**Awaiting Quest 3 testing** on the v0.9.3 codebase. [Instructions and log markers](../quest/TESTING.md)
+**Experimental Quest support with occasional brief freezes** on the v0.9.3 codebase. [Instructions and log markers](../quest/TESTING.md)
 
 Test 53 reached the wireless listener, completed a headset connection and then aborted with an uncaught native thread creation error. Its log ends before output startup completed. It does not pinpoint the failed worker.
 

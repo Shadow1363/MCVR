@@ -1,6 +1,6 @@
 # MCVR Quest Test 103
 
-**Awaiting hardware test.** Based on [MCVR v0.9.3](https://github.com/Shadow1363/MCVR/releases/tag/v0.9.3).
+**Experimental. A tester confirmed video works with occasional brief freezes.** Based on [MCVR v0.9.3](https://github.com/Shadow1363/MCVR/releases/tag/v0.9.3).
 
 Minecraft Java 26.3 runs on PS5. Ghost VR Wireless carries the picture, audio and tracking between the PS5 and a standalone Quest. Quest 3 is the first test target. No PS VR2 is needed for this path.
 
