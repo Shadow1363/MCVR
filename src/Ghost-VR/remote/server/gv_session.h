@@ -7,7 +7,7 @@
 // inputs, and the headset's frame feedback for the encoder.
 //
 // Follows WiVRn v26.9 server/driver/wivrn_session.cpp (GPL-3.0, Copyright the
-// WiVRn authors): a network thread hands every packet to its handler, a worker
+// WiVRn authors): a network thread hands every packet to its handler, the same
 // thread asks for timesync samples (every 10 ms, then 100 ms once 100 are in)
 // and resolves tracking control every second. The pieces themselves are
 // WiVRn's own, built unchanged (clock_offset, tracking_control, view_list,
@@ -120,9 +120,7 @@ private:
 	std::atomic<bool> center{false};
 	std::atomic<bool> running = true;
 	small_jthread network;
-	small_jthread worker;
 
 	void run_network(std::stop_token stop);
-	void run_worker(std::stop_token stop);
 };
 } // namespace gv::wivrn_remote

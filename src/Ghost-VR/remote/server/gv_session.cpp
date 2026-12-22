@@ -28,7 +28,9 @@ session::session(wv::wivrn_connection & cnx, XrDuration frame_duration) :
 	               device_id::RIGHT_PALM, device_id::EYE_GAZE})
 		poses.emplace(id, std::make_unique<wv::pose_list>(id));
 	network = small_jthread([this](std::stop_token s) { run_network(s); });
-	worker = small_jthread([this](std::stop_token s) { run_worker(s); });
+#ifdef MCVR_QUEST
+	pc_vr_note("quest.session.shared", 1);
+#endif
 }
 
 session::~session()
@@ -44,11 +46,8 @@ session::~session()
 void session::stop()
 {
 	network.request_stop();
-	worker.request_stop();
 	if (network.joinable())
 		network.join();
-	if (worker.joinable())
-		worker.join();
 	running = false;
 }
 
@@ -62,11 +61,25 @@ void session::run_network(std::stop_token stop)
 {
 	while (not stop.stop_requested())
 	{
+		auto now = std::chrono::steady_clock::now();
+		try
+		{
+			offset_est.request_sample(now, cnx);
+			if (control.advance(now))
+				control.resolve(frame_duration, latency.load());
+		}
+		catch (const std::exception & e)
+		{
+			U_LOG_E("session timing: %s", e.what());
+		}
 		try
 		{
 			if (not cnx.is_active())
 				throw std::runtime_error("connection closed");
-			cnx.poll(*this, 50);
+			// Bound idle polling by the next clock or tracking deadline.
+			auto due = std::min(control.next, offset_est.next());
+			auto wait = std::chrono::ceil<std::chrono::milliseconds>(due - std::chrono::steady_clock::now());
+			cnx.poll(*this, static_cast<int>(std::clamp(wait, 0ms, 50ms).count()));
 		}
 		catch (const std::exception & e)
 		{
@@ -77,26 +90,6 @@ void session::run_network(std::stop_token stop)
 			U_LOG_W("headset connection lost: %s", e.what());
 			running = false;
 			return;
-		}
-	}
-}
-
-void session::run_worker(std::stop_token stop)
-{
-	while (not stop.stop_requested() and running)
-	{
-		auto wake = std::min({control.next, offset_est.next(), std::chrono::steady_clock::now() + 50ms});
-		std::this_thread::sleep_until(wake);
-		auto now = std::chrono::steady_clock::now();
-		try
-		{
-			offset_est.request_sample(now, cnx);
-			if (control.advance(now))
-				control.resolve(frame_duration, latency.load());
-		}
-		catch (const std::exception & e)
-		{
-			U_LOG_E("worker: %s", e.what());
 		}
 	}
 }

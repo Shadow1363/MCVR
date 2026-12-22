@@ -1,10 +1,12 @@
-# MCVR Quest Test 101
+# MCVR Quest Test 103
 
 **Awaiting Quest 3 testing** on the v0.9.3 codebase. [Instructions and log markers](../quest/TESTING.md)
 
 Test 53 reached the wireless listener, completed a headset connection and then aborted with an uncaught native thread creation error. Its log ends before output startup completed. It does not pinpoint the failed worker.
 
 Test 101 checks the connection from the title screen and attempts VR once, without waiting on the render thread. The TV capture path records presentation timestamps directly, saving one native worker. Capture startup now reports failures back to Vivecraft. PS VR2 remains the default.
+
+Test 101 connected and failed twice while starting capture with thread error 35. Test 103 runs clock sync and tracking control on the network thread, with polling bounded by the next deadline. One 256 KiB emergency stack is available when heap allocation fails. Verify tracking, disconnect and reconnect, and initial video on hardware.
 
 ## Hardware checks
 

@@ -692,7 +692,7 @@ index 0000000..dbd308b
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 new file mode 100644
-index 0000000..90f198d
+index 0000000..7cd173a
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 @@ -0,0 +1,579 @@
@@ -920,7 +920,7 @@ index 0000000..90f198d
 +            if (quest()) {
 +                output.close();
 +                output = null;
-+                initStatus = status == -5 ? "Quest video could not start. Close other apps and retry VR."
++                initStatus = status == -5 ? "Quest video startup failed. Check the VR log in MCVR Support."
 +                    : "Quest unavailable (" + status + "). Connect in Ghost VR Wireless and retry VR.";
 +                return false;
 +            }

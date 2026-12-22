@@ -27,7 +27,7 @@ for src in "${srcs[@]}"; do
  o="$B/obj/$(basename "$src").o"
  extra=(-DMCVR_QUEST=1)
  if [[ $src == */psvr2_remote.cpp ]]; then extra=(-DMCVR_QUEST=1 -include "$B/dispatch/remote_rename.h"); fi
- if [[ ! -f "$o" || "$src" -nt "$o" || "$0" -nt "$o" ]]; then
+ if [[ ! -f "$o" || "$src" -nt "$o" || "$R/server/gv_thread.h" -nt "$o" || "$R/server/gv_session.h" -nt "$o" || "$0" -nt "$o" ]]; then
  clang++ "${flags[@]}" "${cxx[@]}" "${extra[@]}" -w -c "$src" -o "$o" 2>"$o.err" &
  pids+=("$!")
  while [ "$(jobs -r|wc -l)" -ge 4 ]; do sleep .2; done

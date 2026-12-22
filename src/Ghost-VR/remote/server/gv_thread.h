@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 theghostonline
 //
-// Adapted from the tester’s thread-stack patch. Requests a 256 KiB stack and
-// falls back to the default stack if that fails. On this console plain
-// pthread_create with the default stack can fail with EAGAIN
-// ("thread constructor failed: Resource temporarily unavailable") while the
-// Java runtime's direct-stack fallback keeps working; the Ghost VR C++ threads
-// had no such fallback.
+// Quest can exhaust default thread stacks while the Java heap still has room.
+// Keep one aligned fallback for a failed heap allocation until the worker joins.
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cerrno>
 #include <cstdlib>
@@ -78,7 +75,7 @@ public:
 		if (joinable_)
 		{
 			if (pthread_join(thread, nullptr) != 0) std::terminate();
-			std::free(std::exchange(storage, nullptr));
+			release_storage();
 			joinable_ = false;
 		}
 	}
@@ -86,6 +83,21 @@ public:
 	std::stop_token get_stop_token() const noexcept { return stop.get_token(); }
 
 private:
+#ifdef MCVR_QUEST
+	alignas(16384) static inline unsigned char reserve[stack_size];
+	static inline std::atomic_flag reserved = ATOMIC_FLAG_INIT;
+#endif
+	void release_storage() noexcept
+	{
+		auto *ptr = std::exchange(storage, nullptr);
+#ifdef MCVR_QUEST
+		if (ptr == reserve) {
+			reserved.clear();
+			return;
+		}
+#endif
+		std::free(ptr);
+	}
 	struct task_base
 	{
 		std::stop_token token;
@@ -122,11 +134,22 @@ private:
 #ifdef MCVR_QUEST
 			// The console can run out of default thread stacks even with Java heap free.
 			// A successful fallback belongs to this joinable worker until pthread_join.
-			if (rc == EAGAIN && !posix_memalign(&storage, 16384, stack_size)) {
+			if (rc == EAGAIN) {
+				void *ptr = nullptr;
+				int alloc = posix_memalign(&ptr, 16384, stack_size);
+				if (!alloc) storage = ptr;
+				else {
+					pc_vr_note("quest.worker.alloc", alloc);
+					if (!reserved.test_and_set()) storage = reserve;
+					pc_vr_note("quest.worker.reserve", storage != nullptr);
+				}
+			}
+			if (storage) {
 				rc = pthread_attr_setstack(&attr, storage, stack_size);
-				if (!rc) rc = pthread_create(&thread, &attr, &small_jthread::trampoline, t);
+				if (rc) pc_vr_note("quest.worker.setstack", rc);
+				else rc = pthread_create(&thread, &attr, &small_jthread::trampoline, t);
 				pc_vr_note("quest.worker.stack", rc);
-				if (rc) std::free(std::exchange(storage, nullptr));
+				if (rc) release_storage();
 			}
 #endif
 			pthread_attr_destroy(&attr);

@@ -222,7 +222,7 @@ public final class PSVR2 extends NullVR {
             if (quest()) {
                 output.close();
                 output = null;
-                initStatus = status == -5 ? "Quest video could not start. Close other apps and retry VR."
+                initStatus = status == -5 ? "Quest video startup failed. Check the VR log in MCVR Support."
                     : "Quest unavailable (" + status + "). Connect in Ghost VR Wireless and retry VR.";
                 return false;
             }
