@@ -1,5 +1,5 @@
 diff --git a/pc/ps5xr/runtime/src/psvr2.c b/pc/ps5xr/runtime/src/psvr2.c
-index c89f489..9ea3917 100644
+index c89f489..83a2fc7 100644
 --- a/pc/ps5xr/runtime/src/psvr2.c
 +++ b/pc/ps5xr/runtime/src/psvr2.c
 @@ -13,6 +13,13 @@
@@ -398,7 +398,26 @@ index c89f489..9ea3917 100644
  }
  
  int psvr2_vblank(uint64_t *count, uint64_t *time_us)
-@@ -2109,7 +2226,13 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
+@@ -2099,6 +2216,18 @@ int psvr2_vblank(uint64_t *count, uint64_t *time_us)
+     return 0;
+ }
+ 
++// Linear texture width includes any trailing row padding. The two eye
++// rectangles retain their actual dimensions and are adjacent in each row.
++static uint32_t stereo_pitch(uint32_t width, uint32_t height)
++{
++#ifdef PROSPERO_PSVR2
++    if (width == 2000 && height == 2040) return 4096;
++#else
++    (void)height;
++#endif
++    return 2 * width;
++}
++
+ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int count, int mode)
+ {
+     if (!H.loaded || H.active || count < 2 || count > MAX_BUFFERS)
+@@ -2109,7 +2238,13 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
      mirror_apply(); /* before VR mode, as Horizon does */
      const uint64_t vr = mode == PSVR2_MODE_90 ? VR_MODE_90HZ : VR_MODE_120HZ;
      int rc = sceHmd2ReprojectionEnableVrMode(vr);
@@ -412,7 +431,16 @@ index c89f489..9ea3917 100644
      XRLOG("psvr2: EnableVrMode(0x%lx) -> 0x%08x, VR port 0x%08x", (unsigned long)vr, rc, H.vh);
      static int told_output;
      if (H.vh < 0) {
-@@ -2135,6 +2258,7 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
+@@ -2118,7 +2253,7 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
+             psvr2_tell("sceVideoOutOpen", H.vh, TELL_HEADSET);
+         return -1;
+     }
+-    const uint32_t tw = 2 * eye_w, th = eye_h;
++    const uint32_t tw = stereo_pitch(eye_w, eye_h), th = eye_h;
+     vo_buffer_t bufs[MAX_BUFFERS];
+     memset(bufs, 0, sizeof bufs);
+     memset(H.layers, 0, sizeof H.layers);
+@@ -2135,6 +2270,7 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
      memset(&attr, 0, sizeof attr);
      sceVideoOutSetBufferAttribute2(&attr, 0x8000000000000000ull, 0, tw, th, 0, 0, 0);
      rc = sceVideoOutRegisterBuffers2(H.vh, 0, 0, bufs, count, &attr, 0x10, NULL);
@@ -420,7 +448,7 @@ index c89f489..9ea3917 100644
      XRLOG("psvr2: RegisterBuffers2 %ux%u x%d -> 0x%08x", tw, th, count, rc);
      if (rc != 0) {
          sceVideoOutClose(H.vh);
-@@ -2145,8 +2269,22 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
+@@ -2145,8 +2281,22 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
          return -1;
      }
      H.mode = PSVR2_MODE_90;
@@ -443,7 +471,16 @@ index c89f489..9ea3917 100644
      H.last_display_us = H.last_begin_us = 0;
      H.npending = H.have_last = 0;
      H.pace_vb = H.pace_frames = 0;
-@@ -2465,8 +2603,12 @@ static int submit_flip(int buf, uint64_t frame, uint64_t display_us, const psvr2
+@@ -2434,7 +2584,7 @@ static int submit_flip(int buf, uint64_t frame, uint64_t display_us, const psvr2
+         return -1;
+     static uint8_t lp[0x148] __attribute__((aligned(16)));
+     struct { void *layers; int32_t count; int32_t pad; void *ext; } param = {lp, 1, 0, NULL};
+-    const uint32_t tw = 2 * H.eye_w, th = H.eye_h;
++    const uint32_t tw = stereo_pitch(H.eye_w, H.eye_h), th = H.eye_h;
+     memset(lp, 0, sizeof lp);
+     uint32_t *u = (uint32_t *)lp;
+     u[0x00 / 4] = 0x10;
+@@ -2465,8 +2615,12 @@ static int submit_flip(int buf, uint64_t frame, uint64_t display_us, const psvr2
  
  void psvr2_shutdown(void)
  {
@@ -456,7 +493,7 @@ index c89f489..9ea3917 100644
          /* A start that stopped after the tracker came up (reprojection refused, its memory short) left
           * the tracker and its threads running past Hmd2's end: undo what it brought up. */
          int r1 = 0, r2 = 0;
-@@ -2481,6 +2623,7 @@ void psvr2_shutdown(void)
+@@ -2481,6 +2635,7 @@ void psvr2_shutdown(void)
          if (H.opened) {
              const int r4 = sceHmd2Close(H.hmd), r5 = sceHmd2Terminate();
              H.opened = 0;

@@ -305,6 +305,8 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
                 worst = submitted = generated = slow = 0;
             }
         }
+        if (session.side == 2000 && (session.frame == 2 || session.frame == 10 || session.frame == 60))
+            pc_vr_note("output.frame", int(session.frame));
         if (session.frame == 1 || session.frame == 60 || rc<0) pc_vr_note("frame.submit",rc);
         return rc ? rc : extra;
     }
@@ -340,7 +342,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         if (!a) return -2;
         unsigned eye = eyeSize(env->GetDirectBufferCapacity(a));
         if (!eye) return -2;
-        unsigned bytes = eye * eyeHeight(eye) * 8;
+        unsigned bytes = stereoPitch(eye) * eyeHeight(eye) * 4;
         void *buffers[3];
         for (int i = 0; i < 3; ++i) {
             if (!refs[i] || env->GetDirectBufferCapacity(refs[i]) != bytes) return -2;
@@ -349,6 +351,7 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
         pc_vr_begin();
         pc_vr_note("output.eye", eye);
         pc_vr_note("output.eye.height", eyeHeight(eye));
+        pc_vr_note("output.row.pixels", stereoPitch(eye));
         pc_vr_note("output.stereo.bytes", bytes * 3);
         start = last = worst = submitted = generated = slow = 0;
         blankCount = blankTime = 0;

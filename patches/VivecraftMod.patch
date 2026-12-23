@@ -222,7 +222,7 @@ index 0000000..33616a2
 +    }
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/VRState.java b/common/src/main/java/org/vivecraft/client_vr/VRState.java
-index 42ada17..4c8b08d 100644
+index 42ada17..310f7ef 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/VRState.java
 +++ b/common/src/main/java/org/vivecraft/client_vr/VRState.java
 @@ -66,6 +66,8 @@ public class VRState {
@@ -234,6 +234,21 @@ index 42ada17..4c8b08d 100644
              } else {
                  dh.vr = new NullVR(Minecraft.getInstance(), dh);
              }
+@@ -95,7 +97,13 @@ public class VRState {
+ 
+             dh.menuWorldRenderer = new MenuWorldRenderer();
+ 
+-            dh.menuWorldRenderer.init();
++            // Follow the disabled-menu-world path during full-resolution bring-up.
++            if (dh.vrSettings.stereoProviderPluginID == VRSettings.VRProvider.PSVR2 &&
++                dh.vrSettings.psEye == VRSettings.EyeProfile.FULL) {
++                VRSettings.LOGGER.info("MCVR: full resolution at 60 fps, skipping 3D menu world");
++            } else {
++                dh.menuWorldRenderer.init();
++            }
+ 
+             VRShaders.init();
+ 
 diff --git a/common/src/main/java/org/vivecraft/client_vr/gameplay/interact_modules/InteractiveHotbarModule.java b/common/src/main/java/org/vivecraft/client_vr/gameplay/interact_modules/InteractiveHotbarModule.java
 index d4357d4..cf8813b 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/gameplay/interact_modules/InteractiveHotbarModule.java
@@ -668,10 +683,10 @@ index 0000000..dbd308b
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
 new file mode 100644
-index 0000000..db5fc4b
+index 0000000..2af9118
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/PSVR2.java
-@@ -0,0 +1,521 @@
+@@ -0,0 +1,523 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +import java.lang.Math;
 +
@@ -821,8 +836,10 @@ index 0000000..db5fc4b
 +            initStatus = "Requires a PS VR2 build of MCVR";
 +            return false;
 +        }
-+        boolean try120 = dh.vrSettings.psTry120;
-+        boolean native90 = !try120 && dh.vrSettings.psNext90;
++        boolean full = dh.vrSettings.psEye == VRSettings.EyeProfile.FULL;
++        // Isolate full-resolution startup without changing the saved refresh preference.
++        boolean try120 = !full && dh.vrSettings.psTry120;
++        boolean native90 = !full && !try120 && dh.vrSettings.psNext90;
 +        boolean four = dh.vrSettings.psLossless4;
 +        var profile = dh.vrSettings.psEye;
 +        // The current frame generator accepts only square eye textures.
@@ -1575,10 +1592,10 @@ index 0000000..e1403a5
 +}
 diff --git a/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/StereoBuffers.java b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/StereoBuffers.java
 new file mode 100644
-index 0000000..62ed859
+index 0000000..b560f75
 --- /dev/null
 +++ b/common/src/main/java/org/vivecraft/client_vr/provider/psvr2/StereoBuffers.java
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,129 @@
 +package org.vivecraft.client_vr.provider.psvr2;
 +
 +import com.mojang.blaze3d.systems.RenderSystem;
@@ -1595,7 +1612,7 @@ index 0000000..62ed859
 +/** Dedicated, coherent, side-by-side RGBA8 output buffers shared with Hmd2. */
 +final class StereoBuffers {
 +    final int width, height;
-+    private final int bytes;
++    private final int bytes, rowPixels;
 +    private final VulkanHelper helper;
 +    private final VkDevice device;
 +    final GpuTimings gpu;
@@ -1606,7 +1623,9 @@ index 0000000..62ed859
 +    StereoBuffers(VulkanHelper helper, int width, int height) {
 +        this.width = width;
 +        this.height = height;
-+        bytes = width * height * 8;
++        // Match the linear Hmd2 texture pitch. Padding follows the right eye only.
++        rowPixels = width == 2000 ? 4096 : width * 2;
++        bytes = rowPixels * height * 4;
 +        this.helper = helper;
 +        device = helper.getVulkanDevice().vkDevice();
 +        gpu = new GpuTimings(helper.getVulkanDevice());
@@ -1668,7 +1687,7 @@ index 0000000..62ed859
 +                .srcAccessMask(VK_ACCESS_MEMORY_WRITE_BIT).dstAccessMask(VK_ACCESS_TRANSFER_READ_BIT);
 +            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
 +                0, barrier, null, null);
-+            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(width * 2);
++            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(rowPixels);
 +            region.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
 +            region.imageExtent().set(width, height, 1);
 +            for (int i = 0; i < 2; ++i) {
@@ -2393,7 +2412,7 @@ index e8ecf94..68b20ac 100644
                  MCVR.get().triggerHapticPulse(
                      player.getMainHandItem().getItem() instanceof FishingRodItem ? ControllerType.RIGHT :
 diff --git a/common/src/main/resources/assets/vivecraft/lang/en_us.json b/common/src/main/resources/assets/vivecraft/lang/en_us.json
-index e353190..1851f71 100644
+index e353190..9cb8598 100644
 --- a/common/src/main/resources/assets/vivecraft/lang/en_us.json
 +++ b/common/src/main/resources/assets/vivecraft/lang/en_us.json
 @@ -1,4 +1,77 @@
@@ -2455,7 +2474,7 @@ index e353190..1851f71 100644
 +  "vivecraft.options.PSVR_BATCH": "Batch eye copies",
 +  "vivecraft.options.PSVR_BATCH.tooltip": "Experimental. Send eye rendering and copies together. Applies immediately. Turn off for the original v0.3.1 submission path.",
 +  "vivecraft.options.PSVR_EYE": "Eye size",
-+  "vivecraft.options.PSVR_EYE.tooltip": "Restart VR after changing eye size. Set Resolution to 100 percent to compare. 2000 × 2040 is experimental and disables Lossless frame generation. Choose 1024 for the original beta quality.",
++  "vivecraft.options.PSVR_EYE.tooltip": "Restart VR after changing eye size. Set Resolution to 100 percent to compare. 2000 × 2040 tests at 60 fps without a 3D menu world or Lossless frame generation. Choose 1024 for the original beta quality.",
 +  "vivecraft.options.PSVR_GRIP_HOTBAR": "L1 / R1 hotbar",
 +  "vivecraft.options.PSVR_GRIP_HOTBAR.tooltip": "L1 selects the previous slot and R1 selects the next. Grabbing, bow handling and wrist selection take priority. Turn off to cycle slots only with the stick.",
 +  "vivecraft.options.PSVR_SEATED": "Seated controls",

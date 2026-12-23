@@ -7,9 +7,10 @@
 namespace prospero_vr {
 // Derive the eye size from exact stereo RGBA capacities, never a client-supplied stride.
 constexpr unsigned eyeHeight(unsigned width) { return width == 2000 ? 2040 : width; }
+constexpr unsigned stereoPitch(unsigned width) { return width == 2000 ? 4096 : 2 * width; }
 constexpr unsigned eyeSize(int64_t capacity) {
     for (unsigned size : {1024u,1280u,1440u,1600u,2000u})
-        if (capacity == size * eyeHeight(size) * 8) return size;
+        if (capacity == stereoPitch(size) * eyeHeight(size) * 4) return size;
     return 0;
 }
 // Op 4 returns the HMD plus two physical hands (left first). Ghost-VR

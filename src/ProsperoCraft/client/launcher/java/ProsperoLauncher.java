@@ -1340,7 +1340,7 @@ public final class ProsperoLauncher {
  }
  private List<String> shareOptions(){
   if(library.linked())return List.of("Cancel",library.settings().publicLan?"Stop public sharing for all instances":"Make Open to LAN public for all Fabric 26.3 worlds",
-   library.announces(discordHostId())?"Send to Discord  /  Yes":"Send to Discord  /  No","Unlink playit.gg");
+   library.announces(discordHostId())?"Send to Discord  /  Currently Active":"Send to Discord  /  Currently Off","Unlink playit.gg");
   var options=new ArrayList<>(List.of("Cancel","Link playit.gg account on your phone"));
   for(var old:previousLinks)options.add("Use link from "+old.name);
   return options;

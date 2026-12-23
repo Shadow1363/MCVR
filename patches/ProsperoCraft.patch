@@ -1208,7 +1208,7 @@ index 0000000..81c03ae
 +    }
 +}
 diff --git a/client/launcher/java/ProsperoLauncher.java b/client/launcher/java/ProsperoLauncher.java
-index 126e4a5..c1b3bfb 100644
+index 126e4a5..4ed50ff 100644
 --- a/client/launcher/java/ProsperoLauncher.java
 +++ b/client/launcher/java/ProsperoLauncher.java
 @@ -4,10 +4,327 @@ import java.util.*;
@@ -2585,7 +2585,7 @@ index 126e4a5..c1b3bfb 100644
 + }
 + private List<String> shareOptions(){
 +  if(library.linked())return List.of("Cancel",library.settings().publicLan?"Stop public sharing for all instances":"Make Open to LAN public for all Fabric 26.3 worlds",
-+   library.announces(discordHostId())?"Send to Discord  /  Yes":"Send to Discord  /  No","Unlink playit.gg");
++   library.announces(discordHostId())?"Send to Discord  /  Currently Active":"Send to Discord  /  Currently Off","Unlink playit.gg");
 +  var options=new ArrayList<>(List.of("Cancel","Link playit.gg account on your phone"));
 +  for(var old:previousLinks)options.add("Use link from "+old.name);
 +  return options;
@@ -7243,10 +7243,10 @@ index be39582..4f0ab61 100644
  }
 diff --git a/client/psvr2/bridge.hpp b/client/psvr2/bridge.hpp
 new file mode 100644
-index 0000000..152833f
+index 0000000..10118d4
 --- /dev/null
 +++ b/client/psvr2/bridge.hpp
-@@ -0,0 +1,385 @@
+@@ -0,0 +1,388 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <jni.h>
@@ -7554,6 +7554,8 @@ index 0000000..152833f
 +                worst = submitted = generated = slow = 0;
 +            }
 +        }
++        if (session.side == 2000 && (session.frame == 2 || session.frame == 10 || session.frame == 60))
++            pc_vr_note("output.frame", int(session.frame));
 +        if (session.frame == 1 || session.frame == 60 || rc<0) pc_vr_note("frame.submit",rc);
 +        return rc ? rc : extra;
 +    }
@@ -7589,7 +7591,7 @@ index 0000000..152833f
 +        if (!a) return -2;
 +        unsigned eye = eyeSize(env->GetDirectBufferCapacity(a));
 +        if (!eye) return -2;
-+        unsigned bytes = eye * eyeHeight(eye) * 8;
++        unsigned bytes = stereoPitch(eye) * eyeHeight(eye) * 4;
 +        void *buffers[3];
 +        for (int i = 0; i < 3; ++i) {
 +            if (!refs[i] || env->GetDirectBufferCapacity(refs[i]) != bytes) return -2;
@@ -7598,6 +7600,7 @@ index 0000000..152833f
 +        pc_vr_begin();
 +        pc_vr_note("output.eye", eye);
 +        pc_vr_note("output.eye.height", eyeHeight(eye));
++        pc_vr_note("output.row.pixels", stereoPitch(eye));
 +        pc_vr_note("output.stereo.bytes", bytes * 3);
 +        start = last = worst = submitted = generated = slow = 0;
 +        blankCount = blankTime = 0;
@@ -8045,7 +8048,7 @@ index 0000000..f476117
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..820f858
+index 0000000..b57791f
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -8078,7 +8081,7 @@ index 0000000..820f858
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T104 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T105 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -8094,7 +8097,7 @@ index 0000000..820f858
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T104 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T105 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -8230,10 +8233,10 @@ index 0000000..0da6db1
 +}
 diff --git a/client/psvr2/session.hpp b/client/psvr2/session.hpp
 new file mode 100644
-index 0000000..5416884
+index 0000000..ddbae24
 --- /dev/null
 +++ b/client/psvr2/session.hpp
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,165 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <cmath>
@@ -8243,9 +8246,10 @@ index 0000000..5416884
 +namespace prospero_vr {
 +// Derive the eye size from exact stereo RGBA capacities, never a client-supplied stride.
 +constexpr unsigned eyeHeight(unsigned width) { return width == 2000 ? 2040 : width; }
++constexpr unsigned stereoPitch(unsigned width) { return width == 2000 ? 4096 : 2 * width; }
 +constexpr unsigned eyeSize(int64_t capacity) {
 +    for (unsigned size : {1024u,1280u,1440u,1600u,2000u})
-+        if (capacity == size * eyeHeight(size) * 8) return size;
++        if (capacity == stereoPitch(size) * eyeHeight(size) * 4) return size;
 +    return 0;
 +}
 +// Op 4 returns the HMD plus two physical hands (left first). Ghost-VR
@@ -8909,10 +8913,10 @@ index 0000000..0d1869b
 +}
 diff --git a/tests/psvr2/ClientStartup25.java b/tests/psvr2/ClientStartup25.java
 new file mode 100644
-index 0000000..942d6d8
+index 0000000..c71c9ae
 --- /dev/null
 +++ b/tests/psvr2/ClientStartup25.java
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,151 @@
 +import java.nio.ByteBuffer;
 +
 +public class ClientStartup25 {
@@ -9021,10 +9025,12 @@ index 0000000..942d6d8
 +        assert psvr2(46,null,null,null,null) == 0;
 +        verify();
 +        for(int eye:new int[]{1280,1440,1600,2000}){
-+            int size=eye*(eye==2000?2040:eye)*8;
++            int size=eye==2000?4096*2040*4:eye*eye*8;
 +            if(eye==2000){
 +                ByteBuffer square=ByteBuffer.allocateDirect(2000*2000*8);
 +                assert psvr2(0,data,square,square,square)==-2;
++                ByteBuffer tight=ByteBuffer.allocateDirect(4000*2040*4);
++                assert psvr2(0,data,tight,tight,tight)==-2;
 +            }
 +            ByteBuffer[] eyes=new ByteBuffer[3];
 +            for(int i=0;i<3;i++)eyes[i]=ByteBuffer.allocateDirect(size+256).alignedSlice(256).slice(0,size);
@@ -10428,10 +10434,10 @@ index 0000000..2822cf1
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..a3fcbbf
+index 0000000..1b22f87
 --- /dev/null
 +++ b/tests/psvr2/run.sh
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,46 @@
 +#!/bin/sh
 +set -eu
 +cd "$(dirname "$0")"
@@ -10453,17 +10459,18 @@ index 0000000..a3fcbbf
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T104 S00 early.begin' "$tmp/psvr2.log")" = 5
++test "$(grep -c 'T105 S00 early.begin' "$tmp/psvr2.log")" = 5
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T104 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T105 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 2000' "$tmp/psvr2.log"
 +grep -q 'output.eye.height 2040' "$tmp/psvr2.log"
-+grep -q 'output.stereo.bytes 97920000' "$tmp/psvr2.log"
++grep -q 'output.row.pixels 4096' "$tmp/psvr2.log"
++grep -q 'output.stereo.bytes 100270080' "$tmp/psvr2.log"
 +grep -q 'output.eye 1440' "$tmp/psvr2.log"
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T104 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T105 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

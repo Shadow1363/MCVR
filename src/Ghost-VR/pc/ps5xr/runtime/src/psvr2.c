@@ -2216,6 +2216,18 @@ int psvr2_vblank(uint64_t *count, uint64_t *time_us)
     return 0;
 }
 
+// Linear texture width includes any trailing row padding. The two eye
+// rectangles retain their actual dimensions and are adjacent in each row.
+static uint32_t stereo_pitch(uint32_t width, uint32_t height)
+{
+#ifdef PROSPERO_PSVR2
+    if (width == 2000 && height == 2040) return 4096;
+#else
+    (void)height;
+#endif
+    return 2 * width;
+}
+
 int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int count, int mode)
 {
     if (!H.loaded || H.active || count < 2 || count > MAX_BUFFERS)
@@ -2241,7 +2253,7 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
             psvr2_tell("sceVideoOutOpen", H.vh, TELL_HEADSET);
         return -1;
     }
-    const uint32_t tw = 2 * eye_w, th = eye_h;
+    const uint32_t tw = stereo_pitch(eye_w, eye_h), th = eye_h;
     vo_buffer_t bufs[MAX_BUFFERS];
     memset(bufs, 0, sizeof bufs);
     memset(H.layers, 0, sizeof H.layers);
@@ -2572,7 +2584,7 @@ static int submit_flip(int buf, uint64_t frame, uint64_t display_us, const psvr2
         return -1;
     static uint8_t lp[0x148] __attribute__((aligned(16)));
     struct { void *layers; int32_t count; int32_t pad; void *ext; } param = {lp, 1, 0, NULL};
-    const uint32_t tw = 2 * H.eye_w, th = H.eye_h;
+    const uint32_t tw = stereo_pitch(H.eye_w, H.eye_h), th = H.eye_h;
     memset(lp, 0, sizeof lp);
     uint32_t *u = (uint32_t *)lp;
     u[0x00 / 4] = 0x10;

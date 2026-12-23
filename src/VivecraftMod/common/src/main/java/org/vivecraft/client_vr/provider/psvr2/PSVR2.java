@@ -147,8 +147,10 @@ public final class PSVR2 extends NullVR {
             initStatus = "Requires a PS VR2 build of MCVR";
             return false;
         }
-        boolean try120 = dh.vrSettings.psTry120;
-        boolean native90 = !try120 && dh.vrSettings.psNext90;
+        boolean full = dh.vrSettings.psEye == VRSettings.EyeProfile.FULL;
+        // Isolate full-resolution startup without changing the saved refresh preference.
+        boolean try120 = !full && dh.vrSettings.psTry120;
+        boolean native90 = !full && !try120 && dh.vrSettings.psNext90;
         boolean four = dh.vrSettings.psLossless4;
         var profile = dh.vrSettings.psEye;
         // The current frame generator accepts only square eye textures.

@@ -106,10 +106,12 @@ public class ClientStartup25 {
         assert psvr2(46,null,null,null,null) == 0;
         verify();
         for(int eye:new int[]{1280,1440,1600,2000}){
-            int size=eye*(eye==2000?2040:eye)*8;
+            int size=eye==2000?4096*2040*4:eye*eye*8;
             if(eye==2000){
                 ByteBuffer square=ByteBuffer.allocateDirect(2000*2000*8);
                 assert psvr2(0,data,square,square,square)==-2;
+                ByteBuffer tight=ByteBuffer.allocateDirect(4000*2040*4);
+                assert psvr2(0,data,tight,tight,tight)==-2;
             }
             ByteBuffer[] eyes=new ByteBuffer[3];
             for(int i=0;i<3;i++)eyes[i]=ByteBuffer.allocateDirect(size+256).alignedSlice(256).slice(0,size);

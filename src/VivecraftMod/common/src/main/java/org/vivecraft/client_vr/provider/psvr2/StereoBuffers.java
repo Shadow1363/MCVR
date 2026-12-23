@@ -14,7 +14,7 @@ import static org.lwjgl.vulkan.VK10.*;
 /** Dedicated, coherent, side-by-side RGBA8 output buffers shared with Hmd2. */
 final class StereoBuffers {
     final int width, height;
-    private final int bytes;
+    private final int bytes, rowPixels;
     private final VulkanHelper helper;
     private final VkDevice device;
     final GpuTimings gpu;
@@ -25,7 +25,9 @@ final class StereoBuffers {
     StereoBuffers(VulkanHelper helper, int width, int height) {
         this.width = width;
         this.height = height;
-        bytes = width * height * 8;
+        // Match the linear Hmd2 texture pitch. Padding follows the right eye only.
+        rowPixels = width == 2000 ? 4096 : width * 2;
+        bytes = rowPixels * height * 4;
         this.helper = helper;
         device = helper.getVulkanDevice().vkDevice();
         gpu = new GpuTimings(helper.getVulkanDevice());
@@ -87,7 +89,7 @@ final class StereoBuffers {
                 .srcAccessMask(VK_ACCESS_MEMORY_WRITE_BIT).dstAccessMask(VK_ACCESS_TRANSFER_READ_BIT);
             vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                 0, barrier, null, null);
-            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(width * 2);
+            var region = VkBufferImageCopy.calloc(1, stack).bufferRowLength(rowPixels);
             region.imageSubresource().aspectMask(VK_IMAGE_ASPECT_COLOR_BIT).layerCount(1);
             region.imageExtent().set(width, height, 1);
             for (int i = 0; i < 2; ++i) {
