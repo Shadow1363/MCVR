@@ -1072,6 +1072,17 @@ public final class ProsperoLauncher {
  }
  private int tabPage(){return switch(tab){case 0->0;case 1->2;default->3;};}
  private void moveTab(int direction){selectTab(Math.floorMod(tab+direction,3));}
+ private static String qrMatrix(String address){
+  var qr=ProsperoQrCode.encodeText(address,ProsperoQrCode.Ecc.MEDIUM);
+  int size=qr.size+8;
+  StringBuilder matrix=new StringBuilder(size*size+4).append(size).append(':');
+  for(int y=-4;y<qr.size+4;y++)for(int x=-4;x<qr.size+4;x++)matrix.append(qr.getModule(x,y)?'1':'0');
+  return matrix.toString();
+ }
+ private static final class Welcome {
+  static final String invite="https://discord.gg/3QaDcshhmY";
+  static final String qr=qrMatrix(invite);
+ }
  private void selectTab(int next){
   if(page==12){rememberMods();stopThumbnails();if("MODRINTH".equals(task)||"MODPACK".equals(task))cancel();}
   int keep=(page==4||page==5)&&detail!=null?library.instances().indexOf(detail):0;
@@ -1981,12 +1992,13 @@ public final class ProsperoLauncher {
    if(row==PRESET)f[70]="Optional preset includes Fabric API, Sodium, Sodium Extra, ImmediatelyFast and Vitrail.";
    else if(row==APPROVED_TAB&&!hasApproved())f[70]="Approved mods are available for Fabric 26.3.";
   }
+  if(page==7){f[102]=Welcome.qr;f[108]=Welcome.invite.substring(8);}
   if(page==15){
    f[7]="CIRCLE  Close browser management";f[107]=web==null?webError:web.status().state();f[108]="";f[109]="";f[110]="";
    if(web!=null){var status=web.status();if(!status.addresses().isEmpty()&&status.state().equals("Ready")){
     webAddress=Math.floorMod(webAddress,status.addresses().size());String address="http://"+status.addresses().get(webAddress)+":"+status.port()+"/i";
     f[108]=address;f[109]=web.pairing();f[110]=(webAddress+1)+" / "+status.addresses().size();
-    var qr=ProsperoQrCode.encodeText(address,ProsperoQrCode.Ecc.MEDIUM);StringBuilder matrix=new StringBuilder();int size=qr.size+8;matrix.append(size).append(':');for(int y=-4;y<qr.size+4;y++)for(int x=-4;x<qr.size+4;x++)matrix.append(qr.getModule(x,y)?'1':'0');f[102]=matrix.toString();
+    f[102]=qrMatrix(address);
    }}
   }
   f[105]=physicalEditing?"PHYSICAL":"CONTROLLER";f[106]=keyboardReturn==3?"Offline username":keyboardReturn==12?(contentInstalled?"Search installed":"Search content"):keyboardReturn==19?(worldPane==WorldPane.SAVES?"Rename world":"Search data packs"):keyboardReturn==5?"Rename instance":"Instance name";

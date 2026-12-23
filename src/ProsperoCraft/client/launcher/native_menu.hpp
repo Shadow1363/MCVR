@@ -223,13 +223,13 @@ inline void selection(Canvas& c,int x,int y,int w,int h){
  c.rounded(int(focus.x)-4+inset,int(focus.y)-4+inset,unsigned(focus.w)+8-inset*2,unsigned(focus.h)+8-inset*2,22,ink(press?0xe0ffe4:0xa9eab6));
 #endif
 }
-inline void menu_symbol(Canvas& c,int x,int y,int kind,unsigned rgb){
+inline void menu_symbol(Canvas& c,int x,int y,int kind,unsigned rgb,int scale=1){
  (void)c;
  mcvr_lucide::draw(kind,[&](mcvr_lucide::Run r){
 #ifdef PROSPERO_TOOLKIT
-  prospero_ui::surface->list.rounded_rect({float(x+r.x),float(y+r.y),float(r.w),1.f},0,prospero_ui::themed(rgb,float(r.alpha)/255.f));
+  prospero_ui::surface->list.rounded_rect({float(x+r.x*scale),float(y+r.y*scale),float(r.w*scale),float(scale)},0,prospero_ui::themed(rgb,float(r.alpha)/255.f));
 #else
-  if(r.alpha>127)c.rectangle(x+r.x,y+r.y,r.w,1,static_cast<ps5::demo::Color>(ink(rgb)));
+  if(r.alpha>127)c.rectangle(x+r.x*scale,y+r.y*scale,r.w*scale,scale,static_cast<ps5::demo::Color>(ink(rgb)));
 #endif
  });
 }
@@ -285,6 +285,21 @@ inline void player_head(Canvas& c,int x,int y,int size){
  for(int py=0;py<8;py++)for(int px=0;px<8;px++){char rgb[7]{};std::memcpy(rgb,hex+(py*8+px)*6,6);c.rectangle(x+px*size/8,y+py*size/8,(size+7)/8,(size+7)/8,static_cast<ps5::demo::Color>(prospero_palette::raw_ink(unsigned(std::strtoul(rgb,nullptr,16)))));}
 }
 inline void login_qr(Canvas& c,int x,int y,int scale){c.rounded(x,y,prospero_qr::size*scale,prospero_qr::size*scale,0,ink(0xffffff));for(int py=0;py<prospero_qr::size;py++)for(int px=0;px<prospero_qr::size;px++)if(prospero_qr::modules[py*prospero_qr::size+px]=='1')c.rectangle(x+px*scale,y+py*scale,scale,scale,static_cast<ps5::demo::Color>(ink(0x000000)));}
+inline void matrix_qr(Canvas& c,int x,int y,int width,bool center){
+ const char* matrix=fields[102].data();
+ int size=std::atoi(matrix);
+ const char* bits=std::strchr(matrix,':');
+ if(!bits||size<21||size>85||std::strlen(++bits)!=size_t(size*size))return;
+ int scale=std::min(8,width/size);
+ if(center)x+=(width-size*scale)/2;
+ c.rectangle(x,y,size*scale,size*scale,static_cast<ps5::demo::Color>(prospero_palette::raw_ink(0xffffff)));
+ for(int j=0;j<size;j++)for(int i=0;i<size;){
+  if(bits[j*size+i]!='1'){++i;continue;}
+  int start=i++;
+  while(i<size&&bits[j*size+i]=='1')++i;
+  c.rectangle(x+start*scale,y+j*scale,(i-start)*scale,scale,static_cast<ps5::demo::Color>(prospero_palette::raw_ink(0)));
+ }
+}
 inline void selector_surface(Canvas& c,int x,int y,int w,int h)noexcept{
 #ifdef PROSPERO_TOOLKIT
  (void)c;auto& list=prospero_ui::surface->list;list.shadow({float(x),float(y+8),float(w),float(h)},22,24,prospero_ui::themed(0,0.25f));list.rounded_rect({float(x),float(y),float(w),float(h)},22,prospero_ui::themed(0x10251d,1.0f));list.bordered_rect({float(x),float(y),float(w),float(h)},22,prospero_ui::themed(0,0),1,prospero_ui::themed(0xb6f2d4,0.18f));
@@ -347,8 +362,7 @@ inline void compose_content(Canvas& c) noexcept {
   label(c,70,185,"MCVR browser & reports",54);title(c,75,265,fields[16].data(),30,1700);
   label(c,75,345,fields[107].data(),30,0xa9eab6);
   if(fields[108][0]){
-   const char* matrix=fields[102].data();int size=std::atoi(matrix);const char* bits=std::strchr(matrix,':');
-   if(bits&&size>=21&&size<=85&&std::strlen(bits+1)==size_t(size*size)){++bits;int scale=std::min(8,440/size);c.rectangle(75,410,size*scale,size*scale,static_cast<ps5::demo::Color>(prospero_palette::raw_ink(0xffffff)));for(int y=0;y<size;y++)for(int x=0;x<size;x++)if(bits[y*size+x]=='1')c.rectangle(75+x*scale,410+y*scale,scale,scale,static_cast<ps5::demo::Color>(prospero_palette::raw_ink(0)));}
+   matrix_qr(c,75,410,440,false);
    label(c,640,390,"Pairing code",24,0xa9eab6);title(c,640,440,fields[109].data(),72,1160);
    wrap(c,640,555,"Scan the QR to report a bug or share a working mod. Enter the code for uploads.",1140,2);
    wrap(c,640,635,"Use the same local network. Keep this screen open.",1140,1);
@@ -681,12 +695,44 @@ inline void compose_content(Canvas& c) noexcept {
    label(c,555,872,"Don't show again",30);
   }else{char counter[48];std::snprintf(counter,sizeof(counter),"%d / %d",senseGuide?1:section+(number(95)==6?2:1),number(95)==6?6:5);label(c,913,850,counter,30,0x94b69f);action(c,78,825,700,"Previous section",false);action(c,1050,825,700,"Next section",false);}
  }else if(page==7){
-  c.rounded(170,190,1580,745,32,ink(0x142e23));
-  label(c,235,240,"Getting started",64);
-  wrap(c,240,347,"Create an instance to choose a Minecraft version, loader, name and icon.",1390,3);
-  wrap(c,240,468,"Choose a Microsoft account or an offline profile, download 26.3, then choose PLAY. Your account, worlds and verified downloads are saved for future launches.",1390,3);
-  wrap(c,240,570,"Use the shoulder buttons to explore Instances, Settings and your account. Press OPTIONS for the controller guide. All 26.x releases and snapshots are available to download; 26.2 and 26.3 Vanilla and Fabric are supported, alongside snapshots 1-6.",1390,5);
-  action(c,240,773,330,"OK",row==1,true);
+  c.rounded(172,172,1576,751,34,ink(0x10251d));
+  label(c,240,205,"Three ways to play",56);
+  label(c,240,282,"Create a Minecraft 26.3 instance and select the Fabric MCVR loader.",28,0xb6f2d4);
+
+  // Each diagram shows who shares a screen. All three modes use the same loader.
+  auto mode=[&](int x,const char* name,const char* players){
+   c.rounded(x,348,338,184,20,ink(0x1e3c30));
+   auto center=[&](int y,const char* text,unsigned size,unsigned color){
+    label(c,x+(338-int(Canvas::text_width(text,size)))/2,y,text,size,color);
+   };
+   center(434,name,32,0xeaf0e8);
+   center(480,players,23,0xa9c6b2);
+  };
+  mode(240,"PS VR2","1 player with Sense");
+  mode(598,"Split screen","Up to 4 players on TV");
+  mode(956,"Hybrid","1 in VR + up to 3 on TV");
+  menu_symbol(c,377,359,48,0xb6f2d4,2);
+  menu_symbol(c,735,359,49,0xb6f2d4,2);
+  menu_symbol(c,1043,359,48,0xb6f2d4,2);
+  label(c,1116,370,"+",30,0xa9c6b2);
+  menu_symbol(c,1146,359,30,0xb6f2d4,2);
+
+  menu_symbol(c,240,572,20,0xa9eab6);
+  label(c,290,571,"In Settings, adjust Java memory and check for Lossless.dll.",26);
+  menu_symbol(c,240,632,19,0xa9eab6);
+  label(c,290,631,"In VR Settings, open PS VR2 & Sense for controls and display.",26);
+  menu_symbol(c,240,692,41,0xa9eab6);
+  label(c,290,691,"Enable Lossless in Display & Frame Gen for up to 120 fps.",26);
+
+  c.rounded(1332,348,352,500,22,ink(0x142e23));
+  matrix_qr(c,1332,382,352,true);
+  auto aside=[&](int y,const char* text,unsigned size,unsigned color){
+   label(c,1508-int(Canvas::text_width(text,size))/2,y,text,size,color);
+  };
+  aside(698,"Join our Discord",32,0xeaf0e8);
+  aside(750,fields[108].data(),24,0xa9eab6);
+  aside(797,"Mod testing is ongoing.",22,0xa9c6b2);
+  action(c,240,773,330,"Get started",row==1,true);
   if(row==0)selection(c,680,773,430,76);
   c.rounded(680,773,430,76,18,ink(0x142e23));
 #ifdef PROSPERO_TOOLKIT

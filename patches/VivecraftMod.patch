@@ -262,6 +262,70 @@ index d4357d4..cf8813b 100644
  
          // check that the controller is to the right of the offhand slot, and how far it's to the right
          float fact = handToBar.dot(barLine) / barLine.lengthSquared();
+diff --git a/common/src/main/java/org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.java b/common/src/main/java/org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.java
+index d215efd..35f136b 100644
+--- a/common/src/main/java/org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.java
++++ b/common/src/main/java/org/vivecraft/client_vr/gameplay/screenhandlers/GuiHandler.java
+@@ -49,6 +49,7 @@ public class GuiHandler {
+     private static double CONTROLLER_MOUSE_X = -1.0D;
+     private static double CONTROLLER_MOUSE_Y = -1.0D;
+     private static boolean CONTROLLER_MOUSE_VALID;
++    private static long lastDragSample, lastDragNotice;
+ 
+     private static boolean LAST_PRESSED_LEFT_CLICK;
+     private static boolean LAST_PRESSED_RIGHT_CLICK;
+@@ -204,6 +205,7 @@ public class GuiHandler {
+      * calculates and sets the cursor position
+      */
+     public static void processGui() {
++        if (MC.gui.screen() == null) lastDragSample = 0;
+         if (GUI_ROTATION_ROOM == null) return;
+         if (DH.vrSettings.seated) return;
+         if (!MCVR.get().isControllerTracking(0)) return;
+@@ -215,12 +217,32 @@ public class GuiHandler {
+         float u = tex.x;
+         float v = tex.y;
+ 
+-        if (u < 0 || v < 0 || u > 1 || v > 1) {
++        // Track a held inventory item to the edge of the virtual display.
++        // A missed plane (-1,-1) must never synthesize a drop or a new click.
++        boolean inventory = DH.vrSettings.stereoProviderPluginID == VRSettings.VRProvider.PSVR2 &&
++            MC.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>;
++        boolean drag = inventory && (LAST_PRESSED_LEFT_CLICK || LAST_PRESSED_RIGHT_CLICK ||
++            (MC.player != null && !MC.player.containerMenu.getCarried().isEmpty()));
++        if (drag) {
++            long now = System.nanoTime();
++            if (lastDragSample != 0 && now - lastDragSample > 40_000_000L && now - lastDragNotice > 1_000_000_000L) {
++                VRSettings.LOGGER.info("MCVR inventory drag interval {} ms", (now - lastDragSample) / 1_000_000L);
++                lastDragNotice = now;
++            }
++            lastDragSample = now;
++            if (Float.isFinite(u) && Float.isFinite(v) && !(u == -1f && v == -1f)) {
++                u = Math.clamp(u, 0f, Math.nextDown(1f));
++                v = Math.clamp(v, 0f, Math.nextDown(1f));
++            }
++        } else {
++            lastDragSample = 0;
++        }
++        if (!Float.isFinite(u) || !Float.isFinite(v) || u < 0 || v < 0 || u > 1 || v > 1) {
+             // offscreen
+             CONTROLLER_MOUSE_X = -1.0f;
+             CONTROLLER_MOUSE_Y = -1.0f;
+             CONTROLLER_MOUSE_VALID = false;
+-        } else if (!CONTROLLER_MOUSE_VALID) {
++        } else if (drag || !CONTROLLER_MOUSE_VALID) {
+             CONTROLLER_MOUSE_X = (int) (u * MC.getWindow().getWidth());
+             CONTROLLER_MOUSE_Y = (int) (v * MC.getWindow().getHeight());
+             CONTROLLER_MOUSE_VALID = true;
+@@ -299,7 +321,7 @@ public class GuiHandler {
+     public static void processBindingsGui() {
+         // only click mouse keys, when cursor is on screen
+         boolean mouseValid = CONTROLLER_MOUSE_X >= 0.0D && CONTROLLER_MOUSE_X < MC.getWindow().getScreenWidth() &&
+-            CONTROLLER_MOUSE_Y >= 0.0D && CONTROLLER_MOUSE_Y < MC.getWindow().getScreenWidth();
++            CONTROLLER_MOUSE_Y >= 0.0D && CONTROLLER_MOUSE_Y < MC.getWindow().getScreenHeight();
+ 
+         // LMB
+         if (KEY_LEFT_CLICK.consumeClick() && MC.gui.screen() != null && mouseValid) {
 diff --git a/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/JumpTracker.java b/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/JumpTracker.java
 index 7d5c4df..bd2054b 100644
 --- a/common/src/main/java/org/vivecraft/client_vr/gameplay/trackers/JumpTracker.java
@@ -2277,6 +2341,49 @@ index 1a4eec8..3543192 100644
      @Unique
      public boolean vivecraft$showPlayerList;
  
+diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/screens/PauseScreenVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/gui/screens/PauseScreenVRMixin.java
+index 0157012..2379b4e 100644
+--- a/common/src/main/java/org/vivecraft/mixin/client_vr/gui/screens/PauseScreenVRMixin.java
++++ b/common/src/main/java/org/vivecraft/mixin/client_vr/gui/screens/PauseScreenVRMixin.java
+@@ -97,28 +97,20 @@ public abstract class PauseScreenVRMixin extends Screen {
+ 
+         rowHelper.addChild(gridWidgetOverlay_Profiler);
+ 
+-        rowHelper.addChild(new Button.Builder(Component.translatable("vivecraft.gui.screenshot"),
++        rowHelper.addChild(new Button.Builder(Component.translatable("vivecraft.gui.calibrateheight"),
+             (p) -> {
++                AutoCalibration.calibrateManual();
++                ClientDataHolderVR.getInstance().vrSettings.saveOptions();
+                 this.minecraft.gui.setScreen(null);
+-                ClientDataHolderVR.getInstance().grabScreenShot = true;
+             }).width(98).build());
+ 
+-        if (!ClientDataHolderVR.getInstance().vrSettings.seated) {
+-            if (ClientDataHolderVR.getInstance().vr.hasFBT() ||
+-                ClientDataHolderVR.getInstance().vr.getTrackers().size() >= 3)
+-            {
+-                rowHelper.addChild(new Button.Builder(
+-                    Component.translatable("vivecraft.options.screen.fbtcalibration.button"),
+-                    (p) -> this.minecraft.gui.setScreen(new FBTCalibrationScreen(this)))
+-                    .width(98).build());
+-            } else {
+-                rowHelper.addChild(new Button.Builder(Component.translatable("vivecraft.gui.calibrateheight"),
+-                    (p) -> {
+-                        AutoCalibration.calibrateManual();
+-                        ClientDataHolderVR.getInstance().vrSettings.saveOptions();
+-                        this.minecraft.gui.setScreen(null);
+-                    }).width(98).build());
+-            }
++        if (!ClientDataHolderVR.getInstance().vrSettings.seated &&
++            (ClientDataHolderVR.getInstance().vr.hasFBT() ||
++                ClientDataHolderVR.getInstance().vr.getTrackers().size() >= 3)) {
++            rowHelper.addChild(new Button.Builder(
++                Component.translatable("vivecraft.options.screen.fbtcalibration.button"),
++                (p) -> this.minecraft.gui.setScreen(new FBTCalibrationScreen(this)))
++                .width(98).build());
+         }
+ 
+         if (ClientDataHolderVR.getInstance().katVr) {
 diff --git a/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java b/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java
 index 710c6c2..4de606d 100644
 --- a/common/src/main/java/org/vivecraft/mixin/client_vr/multiplayer/ClientPacketListenerVRMixin.java

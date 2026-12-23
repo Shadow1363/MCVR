@@ -19,9 +19,9 @@ c++ -Wall -Wextra -Werror -std=c++20 -fPIC -shared -I"$JAVA_HOME/include" \
 
 grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-test "$(grep -c 'T107 S00 early.begin' "$tmp/psvr2.log")" = 5
+test "$(grep -c 'T108 S00 early.begin' "$tmp/psvr2.log")" = 5
 grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-test "$(grep -c 'T107 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
+test "$(grep -c 'T108 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 grep -q 'output.eye 2000' "$tmp/psvr2.log"
 grep -q 'output.eye.height 2040' "$tmp/psvr2.log"
 grep -q 'output.row.pixels 4096' "$tmp/psvr2.log"
@@ -30,7 +30,7 @@ grep -q 'output.eye 1440' "$tmp/psvr2.log"
 grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-grep -q 'T107 S00 early.result 0' "$tmp/psvr2.log"
+grep -q 'T108 S00 early.result 0' "$tmp/psvr2.log"
 echo "Sense launcher, one-shot early initialization and error logging tests passed"
 grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

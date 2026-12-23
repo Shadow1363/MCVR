@@ -18,6 +18,15 @@ public class ApprovedMenuTest {
   Path root=Files.createTempDirectory("mcvr-approved").toRealPath();
   try{
    var reader=new ProsperoLauncher(null,root,null);
+   set(reader,"page",7);set(reader,"row",1);
+   var welcome=reader.tick(0);
+   assert welcome[108].equals("discord.gg/3QaDcshhmY");
+   var invite=ProsperoQrCode.encodeText("https://"+welcome[108],ProsperoQrCode.Ecc.MEDIUM);
+   String[] matrix=welcome[102].split(":");
+   int side=invite.size+8;
+   assert Integer.parseInt(matrix[0])==side && matrix[1].length()==side*side;
+   for(int i=0;i<side*side;i++)assert (matrix[1].charAt(i)=='1')==invite.getModule(i%side-4,i/side-4);
+   assert reader.tick(0x4000)[11].equals("0");
    assert reader.checkLossless(root).contains("Missing app folder");
    Path folder=Files.createDirectory(root.resolve("lossless"));
    Path file=Files.createFile(folder.resolve("lossless.dll"));
