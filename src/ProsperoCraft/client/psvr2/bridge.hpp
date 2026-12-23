@@ -72,7 +72,7 @@ struct AdaptiveRate {
     void sample(uint64_t interval) {
         elapsed += interval;
         if (++samples < (count==3 ? 12u : 48u)) return;
-        if (count==3 && elapsed>40000ull*samples) count=1;
+        if (count==3 && elapsed>36000ull*samples) count=1;
         else if (count==1 && elapsed<21000ull*samples) count=3;
         elapsed = samples = 0;
     }
@@ -85,7 +85,7 @@ struct Interpolation {
     uint64_t lastTime = 0, lastFrame = 0, maxGap = 50000;
 
     void stop() {
-        if (enabled) mcvr_lsfg_stop();
+        if (enabled) { psvr2_frame_generation(false); mcvr_lsfg_stop(); }
         enabled = false;
         lastTime = 0;
     }
@@ -95,6 +95,7 @@ struct Interpolation {
     int interpolate(Session& s, bool eligible, bool adaptive) {
         if (!enabled) return eligible ? 2 : 0;
         if (!eligible || !s.pending) {
+            psvr2_frame_generation(false);
             if (lastTime) mcvr_lsfg_reset();
             lastTime = 0;
             rate = {};
@@ -119,6 +120,7 @@ struct Interpolation {
         auto prior = previous;
         previous = real;
         int made = mcvr_lsfg_make(s.images[s.slot],capacity==3 ? rate.count : 1);
+        psvr2_frame_generation(made > 0);
         if (!made) return 0;
         if (made<0) {
             pc_vr_note("lsfg.live.error",made);
@@ -296,6 +298,14 @@ static jint JNICALL dispatch(JNIEnv *env, jclass, jint op, jfloatArray values,
             }
             last = now;
             if (now - start >= 5000000) {
+#ifdef MCVR_LSFG
+                if (fg.enabled) {
+                    float timing[4]{};
+                    psvr2_take_pace(timing);
+                    pc_vr_note("lsfg.pace.sleep.us", int(timing[0]*1000));
+                    pc_vr_note("lsfg.pace.begin.us", int(timing[1]*1000));
+                }
+#endif
                 pc_vr_note("submit.render.x10", int(submitted * 10000000ull / (now - start)));
                 pc_vr_note("submit.generated.x10", int(generated * 10000000ull / (now - start)));
                 pc_vr_note("submit.fps.x10", int((submitted+generated) * 10000000ull / (now - start)));

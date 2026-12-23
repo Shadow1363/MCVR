@@ -125,6 +125,24 @@ float psvr2_frame_hz(void);     /* frames the app should render a second */
 /* Frame pacing: begins frame `frame` with Hmd2 and returns its predicted
  * display time (us). 0 on success. */
 int psvr2_begin_frame(uint64_t frame, uint64_t *display_us);
+void psvr2_frame_generation(bool active);
+
+/* Reserve at most one refresh ahead. A late batch cannot spend stale
+ * refreshes in a burst. Negative means use the conservative startup pacer. */
+static inline int psvr2_fg_wait_us(uint64_t *base, uint64_t *begun,
+                                  uint64_t vc, uint64_t vt, uint64_t now, uint64_t period)
+{
+    if (!vc || !vt || !period || now < vt || now - vt >= period || vc < *base)
+        return -1;
+    if (!*base || *begun < vc - *base) {
+        *base = vc;
+        *begun = 0;
+    }
+    uint64_t lead = *begun - (vc - *base);
+    if (lead > 2) return -1;
+    ++*begun;
+    return lead == 2 ? (int)(period - (now - vt) + 200) : 0;
+}
 /* The VR port's last vblank: its count and process time (us). 0 on success. */
 int psvr2_vblank(uint64_t *count, uint64_t *time_us);
 /* Shows buffer `buf` for frame `frame`: rendered with the device pose `pose`

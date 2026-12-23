@@ -103,6 +103,9 @@ void psvr2_set_mirror(int on) {
     mirror = on;
 }
 static int rate;
+static bool interpolating;
+void psvr2_frame_generation(bool active) { interpolating=active; }
+void psvr2_take_pace(float out[4]) { std::memset(out,0,4*sizeof(float)); }
 float psvr2_frame_hz(){return float(rate);}
 float psvr2_refresh_hz(){return rate==90?90.f:120.f;}
 int psvr2_vblank(uint64_t *count,uint64_t *time){
@@ -135,16 +138,46 @@ void psvr2_repeat_frame(uint64_t frame) { assert(frame == current); ++repeats; }
 int psvr2_submit(int slot,uint64_t frame,uint64_t display,const psvr2_pose *pose,
                  const float *left,const float *right) {
     assert(frame == current && display == current * 100 && slot == (starts==6 ? (current-1)%3 : (current == 2 ? 0 : 1)));
+    if(starts==6 && current>=11 && current<=14) assert(interpolating);
     if(starts==6 && current>=11 && current<=14)
         assert(std::abs(pose->pos[0]-.02f*(current-10))<.0001f);
     assert(pose->pos[1] == 1.6f && right[0] == left[1] && right[1] == left[0]);
     return 0;
 }
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm,void *) {
+    uint64_t base=100, begun=1;
+    // One spare display slot. Further begins wait only for the remaining
+    // part of the refresh, even when a Minecraft frame took multiple periods.
+    assert(psvr2_fg_wait_us(&base,&begun,100,10000,16000,8333)==0);
+    assert(psvr2_fg_wait_us(&base,&begun,100,10000,16000,8333)==2533);
+    assert(psvr2_fg_wait_us(&base,&begun,100,10000,16000,8333)==-1);
+    assert(psvr2_fg_wait_us(&base,&begun,101,18333,19000,8333)==7866);
+    assert(psvr2_fg_wait_us(&base,&begun,120,100000,101000,8333)==0);
+    assert(base==120 && begun==1);
+    assert(psvr2_fg_wait_us(&base,&begun,119,100000,101000,8333)==-1);
+    assert(psvr2_fg_wait_us(&base,&begun,120,100000,109000,8333)==-1);
+    assert(psvr2_fg_wait_us(&base,&begun,120,110000,109000,8333)==-1);
+    assert(begun==1);
+    // Replay uneven rendering with 4x output for 10,000 acquisitions.
+    // A stall must not create display credits. Only two frames may be
+    // reserved in the same refresh and the next must wait.
+    base=begun=0;
+    uint64_t clock=833300, lastTick=0, inTick=0;
+    for(int i=0;i<10000;i++){
+        clock += i%127==0 ? 55000 : i%4==0 ? 15700 : 700;
+        uint64_t tick=clock/8333;
+        int wait=psvr2_fg_wait_us(&base,&begun,tick,tick*8333,clock,8333);
+        assert(wait>=0 && wait<=8533);
+        clock+=wait;
+        tick=clock/8333;
+        inTick=tick==lastTick ? inTick+1 : 1;
+        assert(inTick<=2 && base+begun<=tick+2);
+        lastTick=tick;
+    }
     prospero_vr::AdaptiveRate rate;
-    for(int i=0;i<11;i++)rate.sample(54000);
+    for(int i=0;i<11;i++)rate.sample(40500);
     assert(rate.count==3);
-    rate.sample(54000);
+    rate.sample(40500);
     assert(rate.count==1);
     for(int i=0;i<48;i++)rate.sample(32000);
     assert(rate.count==1);

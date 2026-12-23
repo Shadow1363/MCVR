@@ -7217,10 +7217,10 @@ index be39582..4f0ab61 100644
  }
 diff --git a/client/psvr2/bridge.hpp b/client/psvr2/bridge.hpp
 new file mode 100644
-index 0000000..4673e89
+index 0000000..5117714
 --- /dev/null
 +++ b/client/psvr2/bridge.hpp
-@@ -0,0 +1,388 @@
+@@ -0,0 +1,398 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <jni.h>
@@ -7295,7 +7295,7 @@ index 0000000..4673e89
 +    void sample(uint64_t interval) {
 +        elapsed += interval;
 +        if (++samples < (count==3 ? 12u : 48u)) return;
-+        if (count==3 && elapsed>40000ull*samples) count=1;
++        if (count==3 && elapsed>36000ull*samples) count=1;
 +        else if (count==1 && elapsed<21000ull*samples) count=3;
 +        elapsed = samples = 0;
 +    }
@@ -7308,7 +7308,7 @@ index 0000000..4673e89
 +    uint64_t lastTime = 0, lastFrame = 0, maxGap = 50000;
 +
 +    void stop() {
-+        if (enabled) mcvr_lsfg_stop();
++        if (enabled) { psvr2_frame_generation(false); mcvr_lsfg_stop(); }
 +        enabled = false;
 +        lastTime = 0;
 +    }
@@ -7318,6 +7318,7 @@ index 0000000..4673e89
 +    int interpolate(Session& s, bool eligible, bool adaptive) {
 +        if (!enabled) return eligible ? 2 : 0;
 +        if (!eligible || !s.pending) {
++            psvr2_frame_generation(false);
 +            if (lastTime) mcvr_lsfg_reset();
 +            lastTime = 0;
 +            rate = {};
@@ -7342,6 +7343,7 @@ index 0000000..4673e89
 +        auto prior = previous;
 +        previous = real;
 +        int made = mcvr_lsfg_make(s.images[s.slot],capacity==3 ? rate.count : 1);
++        psvr2_frame_generation(made > 0);
 +        if (!made) return 0;
 +        if (made<0) {
 +            pc_vr_note("lsfg.live.error",made);
@@ -7519,6 +7521,14 @@ index 0000000..4673e89
 +            }
 +            last = now;
 +            if (now - start >= 5000000) {
++#ifdef MCVR_LSFG
++                if (fg.enabled) {
++                    float timing[4]{};
++                    psvr2_take_pace(timing);
++                    pc_vr_note("lsfg.pace.sleep.us", int(timing[0]*1000));
++                    pc_vr_note("lsfg.pace.begin.us", int(timing[1]*1000));
++                }
++#endif
 +                pc_vr_note("submit.render.x10", int(submitted * 10000000ull / (now - start)));
 +                pc_vr_note("submit.generated.x10", int(generated * 10000000ull / (now - start)));
 +                pc_vr_note("submit.fps.x10", int((submitted+generated) * 10000000ull / (now - start)));
@@ -8022,7 +8032,7 @@ index 0000000..f476117
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..ef662c0
+index 0000000..045818e
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -8055,7 +8065,7 @@ index 0000000..ef662c0
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T106 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T107 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -8071,7 +8081,7 @@ index 0000000..ef662c0
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T106 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T107 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -10218,10 +10228,10 @@ index 0000000..afd8dcc
 +}
 diff --git a/tests/psvr2/mock.cpp b/tests/psvr2/mock.cpp
 new file mode 100644
-index 0000000..2822cf1
+index 0000000..6af8aea
 --- /dev/null
 +++ b/tests/psvr2/mock.cpp
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,218 @@
 +#define MCVR_LSFG 1
 +#include "../../client/psvr2/bridge.hpp"
 +extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
@@ -10327,6 +10337,9 @@ index 0000000..2822cf1
 +    mirror = on;
 +}
 +static int rate;
++static bool interpolating;
++void psvr2_frame_generation(bool active) { interpolating=active; }
++void psvr2_take_pace(float out[4]) { std::memset(out,0,4*sizeof(float)); }
 +float psvr2_frame_hz(){return float(rate);}
 +float psvr2_refresh_hz(){return rate==90?90.f:120.f;}
 +int psvr2_vblank(uint64_t *count,uint64_t *time){
@@ -10359,16 +10372,46 @@ index 0000000..2822cf1
 +int psvr2_submit(int slot,uint64_t frame,uint64_t display,const psvr2_pose *pose,
 +                 const float *left,const float *right) {
 +    assert(frame == current && display == current * 100 && slot == (starts==6 ? (current-1)%3 : (current == 2 ? 0 : 1)));
++    if(starts==6 && current>=11 && current<=14) assert(interpolating);
 +    if(starts==6 && current>=11 && current<=14)
 +        assert(std::abs(pose->pos[0]-.02f*(current-10))<.0001f);
 +    assert(pose->pos[1] == 1.6f && right[0] == left[1] && right[1] == left[0]);
 +    return 0;
 +}
 +extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm,void *) {
++    uint64_t base=100, begun=1;
++    // One spare display slot. Further begins wait only for the remaining
++    // part of the refresh, even when a Minecraft frame took multiple periods.
++    assert(psvr2_fg_wait_us(&base,&begun,100,10000,16000,8333)==0);
++    assert(psvr2_fg_wait_us(&base,&begun,100,10000,16000,8333)==2533);
++    assert(psvr2_fg_wait_us(&base,&begun,100,10000,16000,8333)==-1);
++    assert(psvr2_fg_wait_us(&base,&begun,101,18333,19000,8333)==7866);
++    assert(psvr2_fg_wait_us(&base,&begun,120,100000,101000,8333)==0);
++    assert(base==120 && begun==1);
++    assert(psvr2_fg_wait_us(&base,&begun,119,100000,101000,8333)==-1);
++    assert(psvr2_fg_wait_us(&base,&begun,120,100000,109000,8333)==-1);
++    assert(psvr2_fg_wait_us(&base,&begun,120,110000,109000,8333)==-1);
++    assert(begun==1);
++    // Replay uneven rendering with 4x output for 10,000 acquisitions.
++    // A stall must not create display credits. Only two frames may be
++    // reserved in the same refresh and the next must wait.
++    base=begun=0;
++    uint64_t clock=833300, lastTick=0, inTick=0;
++    for(int i=0;i<10000;i++){
++        clock += i%127==0 ? 55000 : i%4==0 ? 15700 : 700;
++        uint64_t tick=clock/8333;
++        int wait=psvr2_fg_wait_us(&base,&begun,tick,tick*8333,clock,8333);
++        assert(wait>=0 && wait<=8533);
++        clock+=wait;
++        tick=clock/8333;
++        inTick=tick==lastTick ? inTick+1 : 1;
++        assert(inTick<=2 && base+begun<=tick+2);
++        lastTick=tick;
++    }
 +    prospero_vr::AdaptiveRate rate;
-+    for(int i=0;i<11;i++)rate.sample(54000);
++    for(int i=0;i<11;i++)rate.sample(40500);
 +    assert(rate.count==3);
-+    rate.sample(54000);
++    rate.sample(40500);
 +    assert(rate.count==1);
 +    for(int i=0;i<48;i++)rate.sample(32000);
 +    assert(rate.count==1);
@@ -10409,7 +10452,7 @@ index 0000000..2822cf1
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..73e4b19
+index 0000000..fdbcd6b
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,46 @@
@@ -10434,9 +10477,9 @@ index 0000000..73e4b19
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T106 S00 early.begin' "$tmp/psvr2.log")" = 5
++test "$(grep -c 'T107 S00 early.begin' "$tmp/psvr2.log")" = 5
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T106 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T107 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 2000' "$tmp/psvr2.log"
 +grep -q 'output.eye.height 2040' "$tmp/psvr2.log"
 +grep -q 'output.row.pixels 4096' "$tmp/psvr2.log"
@@ -10445,7 +10488,7 @@ index 0000000..73e4b19
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T106 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T107 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

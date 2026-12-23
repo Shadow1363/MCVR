@@ -422,6 +422,8 @@ static struct {
     struct { uint64_t frame, display_us; } pending[4];
     /* frames begun since the VR port's vblank count pace_vb (psvr2_begin_frame) */
     uint64_t pace_vb, pace_frames;
+    bool frame_generation;
+    int fg_clock;
     int npending, have_last, last_buf;
     psvr2_pose last_pose;
     float last_tl[4], last_tr[4];
@@ -2297,6 +2299,8 @@ int psvr2_output_start(uint32_t eye_w, uint32_t eye_h, void *const *buffers, int
     apply_mode(mode);
     wait_display_live();
 #endif
+    H.frame_generation = false;
+    H.fg_clock = -1;
     H.last_display_us = H.last_begin_us = 0;
     H.npending = H.have_last = 0;
     H.pace_vb = H.pace_frames = 0;
@@ -2355,6 +2359,11 @@ static int submit_flip(int buf, uint64_t frame, uint64_t display_us, const psvr2
                        const float tan_left[4], const float tan_right[4]);
 static void show_last(uint64_t frame, uint64_t display_us);
 
+void psvr2_frame_generation(bool active)
+{
+    H.frame_generation = active;
+}
+
 int psvr2_begin_frame(uint64_t frame, uint64_t *display_us)
 {
     if (!H.active)
@@ -2374,8 +2383,25 @@ int psvr2_begin_frame(uint64_t frame, uint64_t *display_us)
      * display times by the game's frame interval, so every wait lengthened
      * the next (RE7: 18 ms of work, 50 ms waits, 14.6 fps). Pacing against
      * the display is xrWaitFrame's job, with the game's measured frame cost. */
+    // A generated batch is already rendered. Pace it on the port's refresh
+    // clock instead of imposing another whole period after each late begin.
+    uint64_t vc = 0, vt = 0;
+    int fg_wait = -1;
+    if (H.frame_generation && H.live && psvr2_vblank(&vc, &vt) == 0)
+        fg_wait = psvr2_fg_wait_us(&H.pace_vb, &H.pace_frames, vc, vt, psvr2_now_us(), period);
+#ifdef PROSPERO_PSVR2
+    if (H.frame_generation && H.live && H.fg_clock < 0) {
+        H.fg_clock = fg_wait >= 0;
+        pc_vr_note("lsfg.pace.vblank", H.fg_clock);
+    }
+#endif
+    if (fg_wait > 0) {
+        sceKernelUsleep((unsigned)fg_wait);
+        napped = (uint64_t)fg_wait;
+        H.stats.paced++;
+    }
     uint64_t start = 0;
-    if (H.last_begin_us)
+    if (fg_wait < 0 && H.last_begin_us)
         start = H.last_begin_us + period - 300;
     if (start > entered) {
         uint64_t nap = start - entered;
@@ -2394,8 +2420,7 @@ int psvr2_begin_frame(uint64_t frame, uint64_t *display_us)
      * rate, not the headset's: 60 a second at half rate (Half-Life: Alyx,
      * 11-01: 600 in 10 s), so one frame per vblank in every mode. Counting
      * them as 120 Hz refreshes allowed half a frame each and held it to 30. */
-    uint64_t vc = 0, vt = 0;
-    if (H.live && psvr2_vblank(&vc, &vt) == 0) {
+    if (fg_wait < 0 && H.live && psvr2_vblank(&vc, &vt) == 0) {
         const double vperiod = (double)period;
         if (!H.pace_vb || vc < H.pace_vb) {
             H.pace_vb = vc;
