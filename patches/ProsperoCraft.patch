@@ -6256,7 +6256,7 @@ index 0000000..340e24c
 +}
 +}
 diff --git a/client/launcher/native_menu.hpp b/client/launcher/native_menu.hpp
-index e4d76c0..5505fe9 100644
+index e4d76c0..cab3046 100644
 --- a/client/launcher/native_menu.hpp
 +++ b/client/launcher/native_menu.hpp
 @@ -9,6 +9,10 @@
@@ -6841,7 +6841,7 @@ index e4d76c0..5505fe9 100644
     if(row==0)selection(c,470,850,610,76);c.rounded(470,850,610,76,18,ink(0x142e23));
  #ifdef PROSPERO_TOOLKIT
     c.toggle(3,490,868,std::strcmp(fields[94].data(),"OFF")==0,row==0,true);
-@@ -664,14 +693,46 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -664,14 +693,51 @@ inline void compose_content(Canvas& c) noexcept {
     label(c,490,871,std::strcmp(fields[94].data(),"OFF")==0?"[X]":"[ ]",30);
  #endif
     label(c,555,872,"Don't show again",30);
@@ -6876,12 +6876,17 @@ index e4d76c0..5505fe9 100644
 +  label(c,1116,370,"+",30,0xa9c6b2);
 +  menu_symbol(c,1146,359,30,0xb6f2d4,2);
 +
-+  menu_symbol(c,240,572,20,0xa9eab6);
-+  label(c,290,571,"In Settings, adjust Java memory and check for Lossless.dll.",26);
-+  menu_symbol(c,240,632,19,0xa9eab6);
-+  label(c,290,631,"In VR Settings, open PS VR2 & Sense for controls and display.",26);
-+  menu_symbol(c,240,692,41,0xa9eab6);
-+  label(c,290,691,"Enable Lossless in Display & Frame Gen for up to 120 fps.",26);
++  auto tip=[&](int x,int y,int icon,const char* title,const char* detail){
++   menu_symbol(c,x,y+7,icon,0xa9eab6);
++   label(c,x+46,y,title,24,0xb6f2d4);
++   label(c,x+46,y+29,detail,21);
++  };
++  tip(240,550,20,"Launcher settings","Adjust Java memory and check for Lossless.dll.");
++  tip(240,620,19,"PS VR2 & Sense","Find controls in Minecraft's VR Settings.");
++  tip(240,690,41,"Display & Frame Gen","Enable Lossless for up to 120 fps.");
++  tip(780,550,21,"Host worlds in one click with playit.gg","Link and enable sharing in Accounts.");
++  tip(780,620,29,"Up to 4 players online","Each player needs a Microsoft account.");
++  tip(780,690,39,"Built-in minigames","Play Tumble, Manhunt, Hunger Games and more.");
 +
 +  c.rounded(1332,348,352,500,22,ink(0x142e23));
 +  matrix_qr(c,1332,382,352,true);
@@ -6895,7 +6900,7 @@ index e4d76c0..5505fe9 100644
    if(row==0)selection(c,680,773,430,76);
    c.rounded(680,773,430,76,18,ink(0x142e23));
  #ifdef PROSPERO_TOOLKIT
-@@ -693,7 +754,7 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -693,7 +759,7 @@ inline void compose_content(Canvas& c) noexcept {
    bool physical=std::strcmp(fields[105].data(),"PHYSICAL")==0;
    if(physical)wrap(c,103,470,"Type on your keyboard. Enter confirms; Esc cancels. Use the controller to show its keyboard again.",1560,3);
    if(!physical)for(int i=0;i<40;i++){int x=80+(i%10)*176,y=465+(i/10)*91;if(i==chosen)selection(c,x,y,152,73);c.rounded(x,y,152,73,16,ink(i==chosen?0x356647:0x172e24));char letter[2]={chars[i],0};label(c,x+61,y+21,letter,30);}
@@ -6904,7 +6909,7 @@ index e4d76c0..5505fe9 100644
   }
  }
  inline Glide library_bar{};
-@@ -707,7 +768,7 @@ inline void compose_library_progress(Canvas& c) noexcept {
+@@ -707,7 +773,7 @@ inline void compose_library_progress(Canvas& c) noexcept {
   const bool determinate=std::strcmp(fields[21].data(),"MEASURED")==0;
   const int percent=std::clamp(number(20),0,1000);
   c.rounded(430,337,1060,352,32,ink(0x10251d));
@@ -6913,7 +6918,7 @@ index e4d76c0..5505fe9 100644
   title(c,490,449,fields[2].data(),46,940);
   if(fields[7][0])label(c,490,507,"Your library only needs to move once.",24,0xaac8b2);
   constexpr int x=490,y=550,width=940,height=18;
-@@ -778,28 +839,35 @@ inline void compose(Canvas& c) noexcept {
+@@ -778,28 +844,35 @@ inline void compose(Canvas& c) noexcept {
   const int page=number(11),tab=number(12);const bool top=std::strcmp(fields[28].data(),"TOP")==0;
   float elapsed=float(now_ms()-transition_start)/180.0f;if(elapsed<0)elapsed=0;if(elapsed>1)elapsed=1;
   const int slide=0;layout_slide=0;(void)slide;(void)elapsed;
@@ -6961,7 +6966,7 @@ index e4d76c0..5505fe9 100644
   if(!tabs_ready){tab_x.snap(float(tx[active_tab]+24));tab_w.snap(float(tw[active_tab]-48));tabs_ready=true;}
   tab_x.to(float(tx[active_tab]+24),now_ms(),reduced);tab_w.to(float(tw[active_tab]-48),now_ms(),reduced);
   c.rounded(int(tab_x.value(now_ms())),124,unsigned(tab_w.value(now_ms())),6,3,ink(0xd0ff9a));
-@@ -900,9 +968,10 @@ inline void pointer_input(int x,int y,bool click)noexcept{
+@@ -900,9 +973,10 @@ inline void pointer_input(int x,int y,bool click)noexcept{
  #ifdef PROSPERO_TOOLKIT
    if(page==2)settings_offset=int(settings_scroll.value(now_ms()));
  #endif
@@ -6975,7 +6980,7 @@ index e4d76c0..5505fe9 100644
        !std::strcmp(fields[123].data(),"GRID"),fields[124][0]);
  #ifdef PROSPERO_TOOLKIT
    if(page==12&&y>=155&&content_scroll.moving(now_ms()))hit={};
-@@ -925,7 +994,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
+@@ -925,7 +999,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
  inline bool update() noexcept {
   // The second update follows the initial submit/WaitVblank in run_ui_until.
   if(++updates>=2)visible.store(true,std::memory_order_release);
@@ -6984,7 +6989,7 @@ index e4d76c0..5505fe9 100644
   const auto current_time=now_ms();bool connection_changed=false;
   const int input_page=number(11);
   const bool page_triggers=input_page==0||input_page==8||input_page==12;
-@@ -945,6 +1014,15 @@ inline bool update() noexcept {
+@@ -945,6 +1019,15 @@ inline bool update() noexcept {
    if(scrolling)scroll_pressed|=settings_stick.sample(0,128,batch[i].ry,pad_connected,current_time);
   }
   unsigned repeated=navigation.repeat(current_time);if(std::strcmp(fields[105].data(),"PHYSICAL")!=0)pressed|=repeated;
@@ -7000,7 +7005,7 @@ index e4d76c0..5505fe9 100644
   if(scrolling&&!(pressed&0xf0))pressed|=scroll_pressed|settings_stick.repeat(current_time);
  #ifdef PROSPERO_CHUNK_WORKER_TRIAL
   if(chunk_trial_choice.load(std::memory_order_relaxed)==0){
-@@ -956,7 +1034,7 @@ inline bool update() noexcept {
+@@ -956,7 +1039,7 @@ inline bool update() noexcept {
  #endif
   {
    const int hold_row_now=number(15);const char* target=hold_label(input_page,hold_row_now,fields);
@@ -7009,7 +7014,7 @@ index e4d76c0..5505fe9 100644
    if(target&&(pressed&0x4000)){pressed&=~0x4000u;hold_start=current_time?current_time:1;hold_page=input_page;hold_row=hold_row_now;}
    else if(hold_start&&current_time-hold_start>=hold_ms){pressed|=0x4000;hold_start=0;}
   }
-@@ -1007,6 +1085,9 @@ inline bool update() noexcept {
+@@ -1007,6 +1090,9 @@ inline bool update() noexcept {
     else if(serial!=toast_serial){
      toast_serial=serial;const bool error=std::strcmp(fields[78].data(),"error")==0;
      const char* text=number(11)==16&&fields[87][0]?fields[87].data():fields[2].data();
@@ -7019,7 +7024,7 @@ index e4d76c0..5505fe9 100644
      if((error||std::strcmp(fields[78].data(),"success")==0)&&text[0]){std::snprintf(toast_text,sizeof(toast_text),"%s",text);toast_error=error;toast_start=current_time;toast_until=current_time+(error?7000:3500);}
     }
    }
-@@ -1039,7 +1120,7 @@ inline bool update() noexcept {
+@@ -1039,7 +1125,7 @@ inline bool update() noexcept {
  inline bool stop() noexcept{bool value=exit_requested.load(std::memory_order_acquire);if(value)haptics.control(false,now_ms());return value;}
  inline void* ui_main(void*) noexcept {
   pad_connected=false;pad_generation=0;pad_light_theme=-1;pad_light_owned=false;
@@ -7028,7 +7033,7 @@ index e4d76c0..5505fe9 100644
  #ifdef PROSPERO_TOOLKIT
   extern void initialize_toolkit_graphics();initialize_toolkit_graphics();
   #ifndef PROSPERO_TOOLKIT_FONT_DIR
-@@ -1054,8 +1135,11 @@ inline void* ui_main(void*) noexcept {
+@@ -1054,8 +1140,11 @@ inline void* ui_main(void*) noexcept {
   const bool gpu_closed=true;
  #endif
   desktop.close();haptics.close();
@@ -7041,7 +7046,7 @@ index e4d76c0..5505fe9 100644
   std::fprintf(stderr,"PS5_UI handoff display_closed=%d gpu_closed=%d\n",int(closed),int(gpu_closed));
   display_ok.store(closed&&gpu_closed,std::memory_order_release);display_done.store(true,std::memory_order_release);return nullptr;
  }
-@@ -1065,13 +1149,18 @@ inline bool start_frontend() noexcept {
+@@ -1065,13 +1154,18 @@ inline bool start_frontend() noexcept {
   hold_start=0;toast_serial=-1;toast_until=0;toast_text[0]=0;selector_depth=0;selector_reveal.snap(1);page_turn={};card_open={};opening_slot=0;card_reverse=false;list_scroll={};tab_x={};tab_w={};tabs_ready=false;library_bar.snap(0);page_direction=1;page_direction_at=0;trigger_held=0;list_page=-1;updates=0;navigation.clear();pressed_at=0;focus={};transition_start=now_ms();animating=false;event_read=event_write=0;fields={};published={};
   const char* boot[]={"Instances","","Starting the Java runtime...","","","Not signed in","","","PREPARING","0","WAIT","0"};
   for(int i=0;i<12;++i)std::snprintf(fields[i].data(),512,"%s",boot[i]);
@@ -7063,7 +7068,7 @@ index e4d76c0..5505fe9 100644
   while(!visible.load(std::memory_order_acquire)&&!display_done.load(std::memory_order_acquire))(void)sceKernelUsleep(1000);
   return visible.load(std::memory_order_acquire)&&!display_done.load(std::memory_order_acquire)
  #ifdef PROSPERO_TOOLKIT
-@@ -1082,7 +1171,7 @@ inline bool start_frontend() noexcept {
+@@ -1082,7 +1176,7 @@ inline bool start_frontend() noexcept {
  inline void show_failure() noexcept {
   Fields text{};
   // Do not touch UI-owned fields: supply a complete independent failure state.
@@ -8120,7 +8125,7 @@ index 0000000..f476117
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..034b8f7
+index 0000000..9c81f3f
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,83 @@
@@ -8153,7 +8158,7 @@ index 0000000..034b8f7
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T108 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T109 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -8169,7 +8174,7 @@ index 0000000..034b8f7
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T108 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T109 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -10549,7 +10554,7 @@ index 0000000..6af8aea
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..1d1e44f
+index 0000000..1f342e9
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,46 @@
@@ -10574,9 +10579,9 @@ index 0000000..1d1e44f
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T108 S00 early.begin' "$tmp/psvr2.log")" = 5
++test "$(grep -c 'T109 S00 early.begin' "$tmp/psvr2.log")" = 5
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T108 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T109 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 2000' "$tmp/psvr2.log"
 +grep -q 'output.eye.height 2040' "$tmp/psvr2.log"
 +grep -q 'output.row.pixels 4096' "$tmp/psvr2.log"
@@ -10585,7 +10590,7 @@ index 0000000..1d1e44f
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T108 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T109 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

@@ -1,6 +1,6 @@
-**[Download MCVR v0.9.3 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v0.9.3/PPSA73642.zip)**
+**[Download MCVR v1.0 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.0/PPSA73642.zip)**
 
-If you installed Test 100, you already have this build (PPSA73642, 00.008.100).
+Back up your worlds before updating PPSA73642 to 01.000.000.
 
 ## Hunger Games
 
@@ -20,4 +20,4 @@ Press **Sort** beside the survival inventory recipe book with an empty cursor. K
 - **L1 / R1 hotbar** is on by default. Grabbing, drawing a bow and wrist selection take priority.
 - Spyglass rendering now matches the eye buffer size with Vitrail shaders to reduce repeated allocations. Long-session stability still needs testing.
 
-[Hunger Games guide](https://github.com/Shadow1363/MCVR/blob/v0.9.3/docs/HUNGER-GAMES.md) · [Setup](https://github.com/Shadow1363/MCVR/blob/v0.9.3/README.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v0.9.3/docs/BUILD.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v0.9.3/CREDITS.md)
+[Hunger Games guide](https://github.com/Shadow1363/MCVR/blob/v1.0/docs/HUNGER-GAMES.md) · [Setup](https://github.com/Shadow1363/MCVR/blob/v1.0/README.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v1.0/docs/BUILD.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v1.0/CREDITS.md)

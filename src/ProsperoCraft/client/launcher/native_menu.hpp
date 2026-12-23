@@ -717,12 +717,17 @@ inline void compose_content(Canvas& c) noexcept {
   label(c,1116,370,"+",30,0xa9c6b2);
   menu_symbol(c,1146,359,30,0xb6f2d4,2);
 
-  menu_symbol(c,240,572,20,0xa9eab6);
-  label(c,290,571,"In Settings, adjust Java memory and check for Lossless.dll.",26);
-  menu_symbol(c,240,632,19,0xa9eab6);
-  label(c,290,631,"In VR Settings, open PS VR2 & Sense for controls and display.",26);
-  menu_symbol(c,240,692,41,0xa9eab6);
-  label(c,290,691,"Enable Lossless in Display & Frame Gen for up to 120 fps.",26);
+  auto tip=[&](int x,int y,int icon,const char* title,const char* detail){
+   menu_symbol(c,x,y+7,icon,0xa9eab6);
+   label(c,x+46,y,title,24,0xb6f2d4);
+   label(c,x+46,y+29,detail,21);
+  };
+  tip(240,550,20,"Launcher settings","Adjust Java memory and check for Lossless.dll.");
+  tip(240,620,19,"PS VR2 & Sense","Find controls in Minecraft's VR Settings.");
+  tip(240,690,41,"Display & Frame Gen","Enable Lossless for up to 120 fps.");
+  tip(780,550,21,"Host worlds in one click with playit.gg","Link and enable sharing in Accounts.");
+  tip(780,620,29,"Up to 4 players online","Each player needs a Microsoft account.");
+  tip(780,690,39,"Built-in minigames","Play Tumble, Manhunt, Hunger Games and more.");
 
   c.rounded(1332,348,352,500,22,ink(0x142e23));
   matrix_qr(c,1332,382,352,true);

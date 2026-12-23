@@ -12,19 +12,19 @@ Before distributing binaries, match each component to its [notices](../CREDITS.m
 
 ## Discord listings
 
-Set the public HTTPS origin in `MCVR_DISCORD_URL` before building Couchcraft to change the destination in `mcvr-playit.jar`. The default for Test 108 is `https://notsureyet.breathofshadows.com`. A process environment variable of the same name overrides the bundled origin at runtime. Keep bot credentials exclusively on the server. The client sends host, world, address and optional player limit to `/v1/world` only for an opted-in Minecraft profile with a public Playit tunnel.
+Set the public HTTPS origin in `MCVR_DISCORD_URL` before building Couchcraft to change the destination in `mcvr-playit.jar`. The default for v1.0 is `https://notsureyet.breathofshadows.com`. A process environment variable of the same name overrides the bundled origin at runtime. Keep bot credentials exclusively on the server. The client sends host, world, address and optional player limit to `/v1/world` only for an opted-in Minecraft profile with a public Playit tunnel.
 
 ## Build reference
 
 The [build scripts](../build-display) target macOS with JDK 25, LLVM 23, Cairo, pkg-config, ImageMagick 7, Node.js 22+, Python 3.11+, Vulkan headers and the PS5 homebrew toolchain. Set `VK_INCLUDE` to the Vulkan include directory. Supply the original 316 release ZIP as `inputs/PPSA99874.zip`, the matching `inputs/client316-build-validation.json` and `inputs/client316-openal-source-relink.zip`, the SDK under `inputs/ps5-payload-sdk` and the compatible converter at `build-display/ps5-native-tool`. The control executable matched upstream exactly, though intermediate debug symbols differed.
 
-First build the [Test 108 embedded runtime](../runtime/zgc10/README.md). Run from the root after restoring sources and supplying those inputs. Keep downloaded release ZIPs separate. Packaging requires a fresh output path and regenerates the local validation record and checksum.
+First build the [v1.0 embedded runtime](../runtime/zgc10/README.md). Run from the root after restoring sources and supplying those inputs. Keep downloaded release ZIPs separate. Packaging requires a fresh output path and regenerates the local validation record and checksum.
 
 ```sh
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 unzip -q inputs/PPSA99874.zip -d build-display
-# Extract the two map assets from the published v0.9.3 install ZIP.
+# Extract the two map assets from the published v1.0 install ZIP.
 unzip -p inputs/PPSA73642.zip PPSA73642/assets/java25/client-probe.jar > build-display/release-probe.jar
 unzip -p build-display/release-probe.jar tumble-map.zip > build-display/tumble-map.zip
 unzip -p build-display/release-probe.jar cavern-map.zip > build-display/cavern-map.zip
@@ -39,7 +39,7 @@ bash support/check.sh
 python3 build-display/link.py > build-display/link2.log 2>&1
 python3 build-display/package.py
 python3 build-display/test_cursor.py
-(cd PSVR2-test-108 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-109 && shasum -a 256 -c SHA256SUMS)
 ```
 
 After hardware testing, copy sce_sys/param.json and sce_sys/icon0.png from the approved ZIP to the repository’s sce_sys directory. Update the tag and test folder in store/prepare.py and follow the [catalog checks](../store/README.md).
@@ -48,7 +48,7 @@ The source package and relink control use upstream PPSA99874. The output directo
 
 The report page is generated from support/index.html during compilation. Update its build label and log filter alongside the native test identifier. Use a clean staging directory for each build. Compare the local validation record (`validation.json` in the output directory) and [store checklist](../store/README.md) before any release.
 
-After verifying the pinned source trees and tagging the release, run `python3 release_sources.py v0.9.3 build-display/MCVR-v0.9.3-sources.tar.gz`. This exporter excludes Windows DLLs and executables, including upstream treadmill binaries and unrelated test fixtures. The PS5 Fabric build also excludes desktop OpenVR native dependencies. Run Gradle directly in the exported source trees, or use restore.py in a fresh Git checkout.
+After verifying the pinned source trees and tagging the release, run `python3 release_sources.py v1.0 build-display/MCVR-v1.0-sources.tar.gz`. This exporter excludes Windows DLLs and executables, including upstream treadmill binaries and unrelated test fixtures. The PS5 Fabric build also excludes desktop OpenVR native dependencies. Run Gradle directly in the exported source trees, or use restore.py in a fresh Git checkout.
 
 Test builds stay local. When updating the pinned source trees, copy their four cumulative patches into `patches/` and run `python3 restore.py --verify` before committing `sources.json`.
 
