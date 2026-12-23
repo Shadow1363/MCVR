@@ -214,24 +214,34 @@ struct LivePair {
     Context gpu;
     Backend fg[2];
     Buffer up,down[3];
-    unsigned side, generations, capacity;
+    unsigned side, height, pitch, bytes, generations, capacity;
     unsigned warm = 0;
 
     int open(const ShaderModules& modules,int percent,unsigned eye,unsigned count) {
         capacity=generations=count;
         side=eye;
+        // Both eye images are packed before the trailing Hmd2 row padding.
+        height=side==2000 ? 2040 : side;
+        pitch=side==2000 ? 4096 : side*2;
+        bytes=pitch*height*4;
+        pc_vr_note("lsfg.live.pitch",pitch);
+        pc_vr_note("lsfg.live.height",height);
         if(!gpu.open(modules)) return -6;
         Device d{gpu.physical,gpu.pool.device,&gpu.pool,{}};
         for(auto& chain:fg) {
             std::string error;
-            if(!chain.Create(d.physical,d.device,d.allocator,modules,side,side,
+            if(!chain.Create(d.physical,d.device,d.allocator,modules,side,height,
                              VK_FORMAT_R8G8B8A8_UNORM,percent/100.f,error)) return -7;
         }
-        up=CreateUploadBuffer(d,side*side*8,VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
-        if(!d.Ok() || up.Mapped().size()!=side*side*8)return -8;
+        up=CreateUploadBuffer(d,bytes,VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+        if(!d.Ok() || up.Mapped().size()!=bytes)return -8;
         for(unsigned i=0;i<generations;i++){
-            down[i]=CreateUploadBuffer(d,side*side*8,VK_BUFFER_USAGE_TRANSFER_DST_BIT);
-            if(!d.Ok() || down[i].Mapped().size()!=side*side*8)return -8;
+            down[i]=CreateUploadBuffer(d,bytes,VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+            if(!d.Ok() || down[i].Mapped().size()!=bytes)return -8;
+            if(pitch!=2*side) {
+                std::memset(down[i].Mapped().data(),0,bytes);
+                down[i].Flush();
+            }
         }
         return 0;
     }
@@ -241,11 +251,11 @@ struct LivePair {
         VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
         begin.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         if(vkResetCommandBuffer(cmd,0)!=VK_SUCCESS || vkBeginCommandBuffer(cmd,&begin)!=VK_SUCCESS)return -9;
-        std::memcpy(up.Mapped().data(),stereo,side*side*8);
+        std::memcpy(up.Mapped().data(),stereo,bytes);
         up.Flush();
         VkBufferImageCopy region{};
-        region.bufferRowLength=2*side;
-        region.imageExtent={side,side,1};
+        region.bufferRowLength=pitch;
+        region.imageExtent={side,height,1};
         region.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
         int made=0;
         for(unsigned eye=0;eye<2;eye++) {
@@ -272,7 +282,7 @@ struct LivePair {
         if(vkQueueSubmit(gpu.queue,1,&submit,VK_NULL_HANDLE)!=VK_SUCCESS ||
            vkQueueWaitIdle(gpu.queue)!=VK_SUCCESS)return -9;
         if(!made){++warm;return 0;}
-        std::memcpy(stereo,down[0].Mapped().data(),side*side*8);
+        std::memcpy(stereo,down[0].Mapped().data(),bytes);
         return generations;
     }
 };
@@ -286,7 +296,7 @@ extern "C" int mcvr_lsfg_start(int percent,const unsigned char* bytes,int size,u
     using namespace lsfg;
     mcvr_lsfg_stop();
     if((count!=1 && count!=3) || !bytes || size<=0 || size>512*1024*1024 || percent!=50 ||
-       (side!=1024 && side!=1280 && side!=1440 && side!=1600)) return -11;
+       (side!=1024 && side!=1280 && side!=1440 && side!=1600 && side!=2000)) return -11;
     ShaderModules modules;
     auto parsed=ParseShaderModules({bytes,static_cast<size_t>(size)},modules);
     pc_vr_note("lsfg.live.modules",modules.size());

@@ -817,10 +817,30 @@ public final class Couch {
 		return createGuest(minecraft, pad, false);
 	}
 
+	private static boolean shaderPackSelected() {
+		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vitrail")) return false;
+		try {
+			var choice = Class.forName("dev.vitrail.render.PackChoice");
+			return Boolean.FALSE.equals(choice.getMethod("noPackWanted").invoke(null));
+		} catch (ReflectiveOperationException | LinkageError unavailable) {
+			LOGGER.warn("[Couchcraft] Could not check Vitrail pack state", unavailable);
+			return false;
+		}
+	}
+
 	private static @Nullable PlayerContext createGuest(Minecraft minecraft, @Nullable Gamepad pad, boolean remote) {
 		boolean allowed = remote ? ready() && CONTEXTS.size() < MAX_PLAYERS && !minecraft.hasSingleplayerServer()
 			&& minecraft.level != null && minecraft.player != null : canAddGuest(minecraft);
 		if (!allowed || current != primary()) {
+			return null;
+		}
+
+		// Vitrail 0.13 shares shader targets across the headset and TV. Switching
+		// dimensions every pass can crash Sodium's fluid mesh writer during join.
+		if (Hybrid.usingHeadset() && shaderPackSelected()) {
+			SystemToast.addOrUpdate(minecraft.gui.toastManager(), JOIN_NOTICE,
+				Component.literal("VR + TV co-op"), Component.literal("Turn shaders off, then join again"));
+			LOGGER.warn("[Couchcraft] Guest join paused while a Vitrail pack is selected in VR");
 			return null;
 		}
 

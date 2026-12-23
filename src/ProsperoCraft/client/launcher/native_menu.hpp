@@ -548,7 +548,7 @@ inline void compose_content(Canvas& c) noexcept {
    {"Vibration","Controller feedback in the launcher.",fields[79].data(),9},
    {"Storage","See what uses space and clean unused downloads.","Manage"},
    {"Java memory",fields[86].data(),fields[85].data()},
-   {"Lossless Scaling",fields[87].data(),"Stereo test"},
+   {"Lossless Scaling","lossless/Lossless.dll  -  Press X to refresh",fields[87].data()},
   };
   constexpr int count=sizeof(rows)/sizeof(rows[0]);
   const int first=std::clamp(number(84),0,count-settings_rows_visible);

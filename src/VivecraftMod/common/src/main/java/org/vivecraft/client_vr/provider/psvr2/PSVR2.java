@@ -38,7 +38,7 @@ public final class PSVR2 extends NullVR {
     private final long[] pulseAt = new long[2];
     private MethodHandle bridge;
     private StereoBuffers output;
-    private boolean opened, lossless, activeFour;
+    private boolean opened, lossless, activeFour, adaptive;
 
     public boolean uncappedGameplay() {
         return opened && headIsTracking && mc.level != null && mc.player != null &&
@@ -72,7 +72,8 @@ public final class PSVR2 extends NullVR {
 
     private void countFrame(long now, int status) {
         if (status == 2) {
-            lossless = dh.vrSettings.psLossless = dh.vrSettings.psLossless4 = false;
+            lossless = false;
+            dh.vrSettings.psFrameGen = 0;
             failure = " FG failed";
             dh.vrSettings.saveOptions();
         }
@@ -148,20 +149,21 @@ public final class PSVR2 extends NullVR {
             return false;
         }
         boolean full = dh.vrSettings.psEye == VRSettings.EyeProfile.FULL;
-        // Isolate full-resolution startup without changing the saved refresh preference.
-        boolean try120 = !full && dh.vrSettings.psTry120;
+        int mode = Math.clamp(Math.round(dh.vrSettings.psFrameGen), 0, 3);
+        boolean requestFG = mode != 0;
+        boolean try120 = requestFG || (!full && dh.vrSettings.psTry120);
         boolean native90 = !full && !try120 && dh.vrSettings.psNext90;
-        boolean four = dh.vrSettings.psLossless4;
+        boolean four = mode >= 2;
+        adaptive = mode == 3;
         var profile = dh.vrSettings.psEye;
-        // The current frame generator accepts only square eye textures.
-        boolean requestFG = profile.width == profile.height && try120 && (four || dh.vrSettings.psLossless);
         activeFour = lossless = false;
         priorLevel = null;
         sampleStart = rendered = generated = 0;
         fps = failure = "";
         if (try120) {
             // Leave safe defaults on disk until native initialization completes.
-            dh.vrSettings.psNext90 = dh.vrSettings.psLossless = dh.vrSettings.psLossless4 = false;
+            dh.vrSettings.psNext90 = false;
+            dh.vrSettings.psFrameGen = 0;
             dh.vrSettings.psTry120 = false;
             dh.vrSettings.saveOptions();
         } else if (native90) {
@@ -183,6 +185,7 @@ public final class PSVR2 extends NullVR {
         if ((try120 || native90) && status == -5) {
             // The failed output session has been shut down. Reopen at the known rate.
             timings.mode(60);
+            if (requestFG) failure = " FG unavailable at 60 Hz";
             status = call(0, optics);
         }
         if (status != 0) {
@@ -246,9 +249,9 @@ public final class PSVR2 extends NullVR {
                     System.err.println("MCVR Lossless bridge unavailable: " + e);
                 }
                 lossless = result == 0;
-                activeFour = dh.vrSettings.psLossless4 = lossless && four;
-                dh.vrSettings.psLossless = lossless && !four;
-                if (!lossless) failure = " FG error " + result;
+                activeFour = lossless && four;
+                dh.vrSettings.psFrameGen = lossless ? mode : 0;
+                if (!lossless) failure = result == -2 ? " Check Lossless.dll" : " FG error " + result;
             }
             dh.vrSettings.saveOptions();
         } else if (native90 && timings.rate() == 90) {
@@ -493,7 +496,7 @@ public final class PSVR2 extends NullVR {
                 boolean batch = dh.vrSettings.psBatch;
                 output.copy(target, framebufferEye[0].getColorTexture(), framebufferEye[1].getColorTexture(), batch);
                 long before = System.nanoTime();
-                int status = call(interpolate() ? (activeFour && dh.vrSettings.psAdaptive ? 37 : 35) : 2, pose);
+                int status = call(interpolate() ? (activeFour && adaptive ? 37 : 35) : 2, pose);
                 long now = System.nanoTime();
                 if (status < 0) { stop(status); return; }
                 countFrame(now, status);

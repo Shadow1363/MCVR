@@ -14,8 +14,7 @@ public final class GuiPSDisplay extends GuiVROptionsBase {
         this.vrTitle = "vivecraft.options.screen.psvr." + rate;
         super.init(new VrOptions[]{
             VrOptions.PSVR_NEXT90, VrOptions.PSVR_TRY120,
-            VrOptions.PSVR_LSFG, VrOptions.PSVR_LSFG4,
-            VrOptions.PSVR_FPS, VrOptions.PSVR_ADAPTIVE,
+            VrOptions.PSVR_FRAMEGEN, VrOptions.PSVR_FPS,
             VrOptions.PSVR_GPU, VrOptions.PSVR_SLOW_TV
         }, true);
         super.addDefaultButtons();

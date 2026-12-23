@@ -143,12 +143,8 @@ public class VRSettings {
     public boolean psBatch = false;
     @SettingField(VrOptions.PSVR_NEXT90)
     public boolean psNext90 = false;
-    @SettingField(VrOptions.PSVR_LSFG)
-    public boolean psLossless = false;
-    @SettingField(VrOptions.PSVR_LSFG4)
-    public boolean psLossless4 = false;
-    @SettingField(VrOptions.PSVR_ADAPTIVE)
-    public boolean psAdaptive = true;
+    @SettingField(VrOptions.PSVR_FRAMEGEN)
+    public float psFrameGen = 0;
     @SettingField(VrOptions.PSVR_FPS)
     public boolean psFps = false;
     @SettingField(VrOptions.PSVR_TRY120)
@@ -1455,6 +1451,14 @@ public class VRSettings {
 
             // Minecraft formats translated names before this point. Append units only to values.
             switch (vrOption) {
+                case PSVR_FRAMEGEN -> {
+                    return label + switch (Math.round(((Number) obj).floatValue())) {
+                        case 1 -> "2x";
+                        case 2 -> "4x";
+                        case 3 -> "Auto";
+                        default -> "Off";
+                    };
+                }
                 case PSVR_HIT, PSVR_BLAST, PSVR_BOW, PSVR_CROSSBOW, PSVR_MINING, PSVR_FISH,
                     PSVR_HEART, PSVR_THUNDER, PSVR_WATER, PSVR_RUMBLE, PSVR_DEADZONE -> {
                     return label + Math.round(((Number) obj).floatValue()) + "%";
@@ -1677,35 +1681,24 @@ public class VRSettings {
         PSVR_NEXT90(OptionType.BOOLEAN) {
             @Override void onOptionChange() {
                 VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
-                if (s.psNext90) s.psTry120 = s.psLossless = s.psLossless4 = false;
+                if (s.psNext90) { s.psTry120 = false; s.psFrameGen = 0; }
             }
         },
         PSVR_TRY120(OptionType.BOOLEAN) {
             @Override void onOptionChange() {
                 VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
                 if (s.psTry120) s.psNext90 = false;
-                else s.psLossless = s.psLossless4 = false;
+                else s.psFrameGen = 0;
             }
         },
         PSVR_FPS(OptionType.BOOLEAN),
-        PSVR_ADAPTIVE(OptionType.BOOLEAN),
-        PSVR_LSFG(OptionType.BOOLEAN) {
+        PSVR_FRAMEGEN(0f, 3f, 1f, 0) {
             @Override void onOptionChange() {
                 VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
-                if (s.psLossless) {
-                    s.psLossless4 = false;
+                if (s.psFrameGen > 0) {
                     s.psNext90 = false;
                     s.psTry120 = true;
-                }
-            }
-        },
-        PSVR_LSFG4(OptionType.BOOLEAN) {
-            @Override void onOptionChange() {
-                VRSettings s = ClientDataHolderVR.getInstance().vrSettings;
-                if (s.psLossless4) {
-                    s.psLossless = false;
-                    s.psNext90 = false;
-                    s.psTry120 = true;
+                    s.psFps = true;
                 }
             }
         },

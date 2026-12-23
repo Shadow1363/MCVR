@@ -164,6 +164,29 @@ int main(int argc,char** argv){
         mcvr_lsfg_copy(stereo.data(),3);
         assert(stereo[128]==160);
         mcvr_lsfg_stop();
+        assert(mcvr_lsfg_start(50,image.data(),int(image.size()),2000,3)==0);
+        stereo.resize(4096*2040*4);
+        for(int n=0;n<3;n++){
+            for(int y=0;y<2040;y++){
+                auto row=stereo.data()+y*16384;
+                std::memset(row,n==2?160:32,8000);
+                std::memset(row+8000,n==2?32:160,8000);
+                std::memset(row+16000,77,384);
+            }
+            assert(mcvr_lsfg_make(stereo.data(),3)==(n==2?3:0));
+        }
+        for(int i=0;i<4;i++){
+            if(i)mcvr_lsfg_copy(stereo.data(),i);
+            for(int y:{0,1020,2039}){
+                auto row=stereo.data()+y*16384;
+                assert(std::abs(int(row[7996])-(64+i*32))<=1);
+                assert(std::abs(int(row[8000])-(128-i*32))<=1);
+                assert(row[16000]==(i==3?77:0));
+            }
+        }
+        assert(mcvr_lsfg_make(stereo.data(),1)==1);
+        mcvr_lsfg_stop();
+        std::fprintf(stderr,"Full-resolution stereo, row padding and 2x fallback passed\n");
         std::fprintf(stderr,"4x stereo timestamps and real frame passed\n");
     }
     std::fprintf(stderr,"live stereo and history reset passed\n");

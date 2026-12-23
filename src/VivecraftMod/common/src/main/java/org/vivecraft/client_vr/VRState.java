@@ -100,7 +100,7 @@ public class VRState {
             // Follow the disabled-menu-world path during full-resolution bring-up.
             if (dh.vrSettings.stereoProviderPluginID == VRSettings.VRProvider.PSVR2 &&
                 dh.vrSettings.psEye == VRSettings.EyeProfile.FULL) {
-                VRSettings.LOGGER.info("MCVR: full resolution at 60 fps, skipping 3D menu world");
+                VRSettings.LOGGER.info("MCVR: full resolution, skipping 3D menu world");
             } else {
                 dh.menuWorldRenderer.init();
             }
