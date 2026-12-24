@@ -1,0 +1,12 @@
+fill -45 30 -11 -43 33 -9 glass hollow
+fill -33 30 -34 -31 33 -32 glass hollow
+fill -12 30 -44 -10 33 -42 glass hollow
+fill 10 30 -44 12 33 -42 glass hollow
+fill 33 30 -32 35 33 -30 glass hollow
+fill 43 30 -11 45 33 -9 glass hollow
+fill 43 30 11 45 33 13 glass hollow
+fill 31 30 34 33 33 36 glass hollow
+fill 10 30 44 12 33 46 glass hollow
+fill -12 30 44 -10 33 46 glass hollow
+fill -35 30 32 -33 33 34 glass hollow
+fill -45 30 11 -43 33 13 glass hollow

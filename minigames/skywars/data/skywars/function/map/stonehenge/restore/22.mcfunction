@@ -1,0 +1,160 @@
+fill -29 8 9 -29 8 10 stone strict
+fill 49 8 9 49 8 12 andesite strict
+fill 50 8 9 50 9 9 stone strict
+fill 52 8 9 54 8 9 andesite strict
+fill 55 8 9 56 8 9 stone strict
+setblock 58 8 9 stone strict
+fill 80 8 9 80 11 9 stone strict
+fill -63 8 10 -63 10 11 stone strict
+fill -39 8 10 -39 9 10 stone strict
+fill -38 8 10 -35 8 10 andesite strict
+fill -34 8 10 -34 8 12 stone strict
+fill -33 8 10 -32 8 10 andesite strict
+fill -31 8 10 -31 9 10 stone strict
+setblock 46 8 10 stone strict
+setblock 47 8 10 andesite strict
+fill 48 8 10 48 9 10 stone strict
+fill 55 8 10 57 8 10 andesite strict
+fill 71 8 10 71 9 12 stone strict
+fill -39 8 11 -39 8 12 andesite strict
+setblock -37 8 11 stone strict
+fill -35 8 11 -35 8 13 andesite strict
+fill -33 8 11 -33 9 12 andesite strict
+fill 47 8 11 47 8 12 stone strict
+fill 48 8 11 48 9 11 andesite strict
+fill 50 8 11 53 8 11 stone strict
+setblock 54 8 11 andesite strict
+fill 55 8 11 55 8 12 stone strict
+fill 56 8 11 56 9 11 andesite strict
+fill 79 8 11 79 12 11 stone strict
+fill -62 8 12 -62 11 13 stone strict
+setblock -40 8 12 stone strict
+fill -38 8 12 -37 8 12 andesite strict
+fill -32 8 12 -32 9 12 stone strict
+fill -31 8 12 -30 8 12 andesite strict
+fill 48 8 12 48 8 14 stone strict
+setblock 50 8 12 stone strict
+fill 51 8 12 51 9 12 andesite strict
+fill 53 8 12 53 9 12 andesite strict
+setblock 54 8 12 stone strict
+fill 72 8 12 72 9 13 stone strict
+fill 73 8 12 73 12 12 dirt strict
+fill 74 8 12 74 9 13 stone strict
+fill 78 8 12 78 11 12 stone strict
+setblock -39 8 13 stone strict
+fill -34 8 13 -34 9 14 andesite strict
+fill -33 8 13 -33 8 15 stone strict
+fill -31 8 13 -31 8 14 stone strict
+setblock -30 8 13 andesite strict
+fill 49 8 13 49 8 14 stone strict
+fill 50 8 13 50 8 14 andesite strict
+fill 51 8 13 51 9 13 stone strict
+fill 52 8 13 52 9 13 andesite strict
+fill 73 8 13 73 9 13 stone strict
+fill -61 8 14 -61 13 14 stone strict
+fill -53 8 14 -53 10 14 stone strict
+setblock -38 8 14 stone strict
+fill -37 8 14 -37 8 15 andesite strict
+fill -36 8 14 -35 9 14 stone strict
+fill -32 8 14 -32 8 15 stone strict
+fill -30 8 14 -29 8 14 stone strict
+fill -59 8 15 -58 13 15 stone strict
+fill -54 8 15 -54 11 15 stone strict
+fill -31 8 15 -31 8 16 andesite strict
+fill -30 8 15 -30 8 16 stone strict
+fill 37 8 15 37 9 21 dirt strict
+setblock -32 8 16 andesite strict
+fill -21 8 19 -21 9 19 dirt strict
+fill 36 8 20 36 10 22 dirt strict
+fill -20 8 21 -20 9 21 dirt strict
+fill -19 8 22 -18 9 22 dirt strict
+fill -18 8 23 -18 9 25 dirt strict
+fill 35 8 23 35 9 24 dirt strict
+fill 34 8 25 34 9 26 dirt strict
+fill 50 8 26 55 9 26 stone strict
+fill -17 8 27 -17 9 27 dirt strict
+fill 48 8 27 50 9 27 stone strict
+fill 56 8 27 56 9 27 stone strict
+fill -36 8 28 -31 9 28 stone strict
+fill -16 8 28 -16 9 28 dirt strict
+fill 33 8 28 33 9 28 dirt strict
+fill 47 8 28 48 9 30 stone strict
+fill 56 8 28 56 12 28 dirt strict
+fill 57 8 28 57 9 28 stone strict
+fill -38 8 29 -36 9 29 stone strict
+fill -30 8 29 -30 9 29 stone strict
+fill -14 8 29 -13 10 29 dirt strict
+fill 32 8 29 32 9 29 dirt strict
+fill -39 8 30 -38 9 31 stone strict
+fill -34 8 30 -34 12 30 dirt strict
+fill -33 8 30 -33 9 30 stone strict
+fill -29 8 30 -29 10 30 stone strict
+fill -13 8 30 -13 9 31 dirt strict
+fill 28 8 30 30 9 30 dirt strict
+fill 28 8 31 29 9 31 dirt strict
+fill -39 8 32 -39 9 32 stone strict
+fill 28 8 32 28 9 32 dirt strict
+fill 57 8 32 57 9 33 stone strict
+fill -12 8 33 -12 9 33 dirt strict
+fill 27 8 33 27 9 33 dirt strict
+fill -29 8 34 -29 11 35 stone strict
+fill -11 8 34 -11 9 34 dirt strict
+fill 26 8 34 26 9 34 dirt strict
+fill 48 8 34 48 12 34 stone strict
+fill -9 8 35 -6 9 35 dirt strict
+fill 21 8 35 24 9 35 dirt strict
+fill 49 8 35 49 13 35 stone strict
+fill 56 8 35 56 12 35 stone strict
+fill -38 8 36 -38 10 36 stone strict
+fill -4 8 36 -4 9 36 dirt strict
+fill 21 8 36 21 9 36 dirt strict
+fill 51 8 36 51 13 36 stone strict
+fill 54 8 36 55 9 36 stone strict
+fill -37 8 37 -37 10 37 stone strict
+fill -30 8 37 -30 12 37 stone strict
+fill -3 8 37 -3 9 37 dirt strict
+fill 20 8 37 20 9 37 dirt strict
+fill 52 8 37 53 14 37 stone strict
+fill -35 8 38 -35 10 38 stone strict
+fill -32 8 38 -31 10 38 stone strict
+fill -1 8 38 2 9 38 dirt strict
+fill 18 8 38 18 9 38 dirt strict
+fill -34 8 39 -33 9 39 stone strict
+fill 8 8 46 10 8 46 stone strict
+fill -12 8 47 -10 9 48 stone strict
+fill 6 8 47 7 8 47 stone strict
+setblock 8 8 47 andesite strict
+fill 9 8 47 10 8 47 stone strict
+fill 14 8 47 14 8 51 stone strict
+fill 30 8 47 30 10 47 stone strict
+fill 34 8 47 35 11 47 stone strict
+fill -16 8 48 -16 12 48 stone strict
+fill -9 8 48 -9 9 50 stone strict
+fill 4 8 48 6 8 48 stone strict
+fill 7 8 48 7 8 49 andesite strict
+fill 8 8 48 8 9 48 stone strict
+fill 9 8 48 13 8 48 andesite strict
+fill 15 8 48 16 8 48 stone strict
+fill 29 8 48 29 9 48 stone strict
+fill 37 8 48 37 12 48 stone strict
+fill -17 8 49 -17 13 49 stone strict
+fill 4 8 49 5 8 49 stone strict
+fill 6 8 49 6 9 49 andesite strict
+fill 8 8 49 9 8 49 andesite strict
+fill 10 8 49 10 9 49 stone strict
+setblock 12 8 49 andesite strict
+fill 13 8 49 13 9 49 stone strict
+fill 15 8 49 16 8 49 andesite strict
+fill 28 8 49 28 9 54 stone strict
+fill 38 8 49 38 10 50 stone strict
+fill -8 8 50 -8 9 55 stone strict
+fill 4 8 50 5 8 50 andesite strict
+fill 6 8 50 7 8 50 stone strict
+fill 9 8 50 9 9 50 stone strict
+fill 10 8 50 10 8 51 andesite strict
+fill 12 8 50 12 9 50 stone strict
+fill 15 8 50 15 8 51 stone strict
+setblock 16 8 50 andesite strict
+fill -18 8 51 -18 13 51 stone strict
+fill 5 8 51 5 9 51 stone strict
+fill 6 8 51 6 9 51 andesite strict

@@ -1,0 +1,1 @@
+$item replace entity @s $(slot) with minecraft:compass[minecraft:custom_data={sw_tracker:1b},minecraft:enchantments={"minecraft:vanishing_curse":1},minecraft:custom_name="Nearest survivor",minecraft:lodestone_tracker={target:{dimension:"$(dim)",pos:[I;$(x),$(y),$(z)]},tracked:false}]

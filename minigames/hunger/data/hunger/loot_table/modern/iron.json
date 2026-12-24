@@ -77,6 +77,11 @@
           "type": "minecraft:item",
           "name": "minecraft:trident",
           "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:breeze_rod",
+          "weight": 5
         }
       ]
     },

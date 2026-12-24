@@ -3,6 +3,13 @@
 	"package": "dev.couchcraft.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+        "ArenaPearlMixin",
+        "SkyWarsEggMixin",
+        "SkyWarsExplosionMixin",
+        "SkyWarsMobMixin",
+        "SkyWarsProjectileMixin",
+        "SkyWarsSpawnMixin",
+        "SkyWarsUseMixin",
 		"WorldBorderRendererMixin",
 		"LavaLevelMixin",
 		"LavaContactMixin",

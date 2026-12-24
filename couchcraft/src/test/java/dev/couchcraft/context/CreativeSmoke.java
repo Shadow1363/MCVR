@@ -318,6 +318,31 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             for(var r : lookup.listRegistries().toList()) for(var item : r.listElements().toList()) bind.invoke(item,java.util.List.of());
             for (var pending : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup)) pending.apply();
             InventoryChecks.run();
+            var arenaBorder = new net.minecraft.world.level.border.WorldBorder();
+            arenaBorder.setCenter(268.5,12.5);
+            arenaBorder.setSize(33);
+            var safe = new net.minecraft.world.phys.Vec3(268.5,26,12.5);
+            var hit = new net.minecraft.world.phys.BlockHitResult(safe,net.minecraft.core.Direction.UP,net.minecraft.core.BlockPos.containing(safe),false);
+            assert !ArenaPearls.blocked(arenaBorder,hit,safe,0.3);
+            assert ArenaPearls.blocked(arenaBorder,hit.hitBorder(),safe,0.3);
+            assert ArenaPearls.blocked(arenaBorder,hit,safe.add(16.25,0,0),0.3);
+            assert ArenaPearls.blocked(arenaBorder,hit,safe.add(0,0,-17),0.3);
+            arenaBorder.setSize(153);
+            assert !ArenaPearls.blocked(arenaBorder,hit,safe.add(16.25,0,0),0.3);
+            System.out.println("PASS arena pearl border and normal impact checks");
+            if (!SkyWarsCombat.Ally.class.isAssignableFrom(net.minecraft.world.entity.Mob.class))
+                throw new AssertionError("Missing summon owner");
+            for (var entry : java.util.Map.of(
+                net.minecraft.world.entity.projectile.Projectile.class,"mcvr$arenaPearl",
+                net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball.class,"mcvr$hit",
+                net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg.class,"mcvr$hit",
+                net.minecraft.world.entity.Entity.class,"mcvr$protectOwner",
+                net.minecraft.server.level.ServerLevel.class,"mcvr$spawn",
+                net.minecraft.world.entity.Mob.class,"mcvr$seek").entrySet()) {
+                if (java.util.Arrays.stream(entry.getKey().getDeclaredMethods()).noneMatch(m -> m.getName().contains(entry.getValue())))
+                    throw new AssertionError(entry.getValue());
+            }
+            System.out.println("PASS SkyWars owner, AI, explosion, snowball and egg mixins");
             var states = new CreativeState[4];
             var providers = new HolderLookup.Provider[4];
             var grids = new java.util.HashSet<>();

@@ -7,7 +7,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /** Plan on copies in hotbar-first order. Never write to a live inventory. */
 public final class InventorySort {
@@ -39,7 +43,27 @@ public final class InventorySort {
         if (stack.typeHolder().is(ItemTags.PICKAXES)) return 1;
         if (stack.typeHolder().is(ItemTags.AXES)) return 2;
         if (stack.has(DataComponents.FOOD)) return 3;
-        return 4;
+        if (stack.getItem() instanceof BlockItem block && block.getBlock().defaultBlockState().isSolid()
+            && stack.getMaxStackSize() == 64) return 4;
+        if (stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem) return 5;
+        return 6;
+    }
+
+    private static double strength(ItemStack stack, int kind) {
+        if (kind == 3 || kind == 4) return stack.getCount();
+        double score = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
+            .compute(Attributes.ATTACK_DAMAGE, 1, EquipmentSlot.MAINHAND);
+        for (var enchant : stack.getEnchantments().entrySet()) {
+            int level = enchant.getIntValue();
+            if (enchant.getKey().is(Enchantments.SHARPNESS)) score += 0.5 * (level + 1);
+            if (enchant.getKey().is(Enchantments.POWER)) score += 0.25 * (level + 1);
+            if (kind == 1 && enchant.getKey().is(Enchantments.EFFICIENCY)) score += level;
+        }
+        return score;
+    }
+
+    public static Deque<Move> plan(ItemStack[] stacks) {
+        return plan(stacks, InventorySort::priority);
     }
 
     public static Deque<Move> plan(ItemStack[] stacks, java.util.function.ToIntFunction<ItemStack> rank) {
@@ -57,21 +81,42 @@ public final class InventorySort {
                 moves.add(move);
             }
         }
-        // Keep the first tool of each kind, including a player's preferred hotbar tool.
+        // Select one of each useful kind, then keep spares behind the hotbar if space permits.
         var order = new ArrayList<ItemStack>();
         for (var item : work) if (!item.isEmpty()) order.add(item);
         var priority = new ArrayList<ItemStack>();
-        for (int kind = 0; kind < 4; kind++) {
-            for (int j = 0; j < order.size(); j++) {
-                if (rank.applyAsInt(order.get(j)) == kind) {
-                    priority.add(order.remove(j));
-                    break;
-                }
+        for (int kind = 0; kind < 6; kind++) {
+            final int k = kind;
+            var best = order.stream().filter(s -> rank.applyAsInt(s) == k)
+                .max(Comparator.comparingDouble((ItemStack s) -> strength(s,k))
+                    .thenComparingInt(s -> s.getMaxDamage() - s.getDamageValue()));
+            if (best.isPresent()) {
+                priority.add(best.get());
+                order.remove(best.get());
             }
         }
-        order.sort(Comparator.comparing((ItemStack s) -> BuiltInRegistries.ITEM.getKey(s.getItem()).toString())
-            .thenComparing(Comparator.comparingInt(ItemStack::getCount).reversed()));
-        priority.addAll(order);
+        for (int i = 1; i < priority.size(); i++) {
+            int first = rank.applyAsInt(priority.getFirst());
+            int kind = rank.applyAsInt(priority.get(i));
+            if (kind == 2 && (first != 0 || strength(priority.get(i), kind) > strength(priority.getFirst(), first)))
+                Collections.swap(priority, 0, i);
+            if (kind == 5 && first != 0 && first != 2)
+                priority.addFirst(priority.remove(i));
+        }
+        order.sort(Comparator.comparingInt((ItemStack s) -> {
+            int kind = rank.applyAsInt(s);
+            return kind == 5 ? 2 : kind <= 2 ? 1 : 0;
+        }).thenComparing(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).toString())
+          .thenComparing(Comparator.comparingInt(ItemStack::getCount).reversed()));
+        for (int index=0; index<order.size(); index++) {
+            var item = order.get(index);
+            int kind = rank.applyAsInt(item);
+            if (kind <= 2 || kind == 5) {
+                int gap = Math.min(9 - priority.size(), SIZE - priority.size() - (order.size() - index));
+                while (gap-- > 0) priority.add(ItemStack.EMPTY);
+            }
+            priority.add(item);
+        }
         for (int i = 0; i < priority.size(); i++) {
             var wanted = priority.get(i);
             int j = i;
@@ -87,7 +132,7 @@ public final class InventorySort {
     public InventorySort(InventoryMenu menu) {
         this.menu = menu;
         for (int i = 0; i < SIZE; i++) expected[i] = menu.getSlot(slot(i)).getItem().copy();
-        pending = plan(expected, InventorySort::priority);
+        pending = plan(expected);
     }
 
     private boolean valid(Minecraft mc) {

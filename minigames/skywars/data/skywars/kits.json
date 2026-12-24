@@ -1,0 +1,177 @@
+[
+  {
+    "name": "Default",
+    "icon": "wooden_pickaxe",
+    "summary": "Wooden tools and sword \u2022 Leather chest"
+  },
+  {
+    "name": "Rookie",
+    "icon": "glass",
+    "summary": "Full leather \u2022 Stone sword \u2022 16 glass"
+  },
+  {
+    "name": "Armorer",
+    "icon": "golden_chestplate",
+    "summary": "Gold helmet and chestplate"
+  },
+  {
+    "name": "Armorsmith",
+    "icon": "anvil",
+    "summary": "Diamond helm \u2022 Anvil \u2022 Books \u2022 64 XP"
+  },
+  {
+    "name": "Cactus",
+    "icon": "cactus",
+    "summary": "Thorns V leather \u2022 8 cacti \u2022 16 sand"
+  },
+  {
+    "name": "Disco",
+    "icon": "jukebox",
+    "summary": "Leather \u2022 Jukebox \u2022 Disc \u2022 24 notes"
+  },
+  {
+    "name": "Enchanter",
+    "icon": "enchanting_table",
+    "summary": "Gold legs and boots \u2022 Table \u2022 64 XP \u2022 8 shelves"
+  },
+  {
+    "name": "Pharaoh",
+    "icon": "beacon",
+    "summary": "Beacon \u2022 42 emerald blocks \u2022 Gold helm"
+  },
+  {
+    "name": "Sloth",
+    "icon": "jungle_log",
+    "summary": "Permanent Slowness II \u2022 3 splashes \u2022 Leather"
+  },
+  {
+    "name": "Knight",
+    "icon": "golden_sword",
+    "summary": "Sharpness II gold sword \u2022 Protection helm"
+  },
+  {
+    "name": "Hunter",
+    "icon": "bow",
+    "summary": "Power I bow \u2022 8 arrows"
+  },
+  {
+    "name": "Baseball Player",
+    "icon": "wooden_sword",
+    "summary": "Knockback I sword \u2022 Protection iron helm"
+  },
+  {
+    "name": "Farmer",
+    "icon": "egg",
+    "summary": "Projectile Protection III leggings \u2022 16 eggs"
+  },
+  {
+    "name": "Fisherman",
+    "icon": "fishing_rod",
+    "summary": "Lure VII rod \u2022 Chain helm and leggings"
+  },
+  {
+    "name": "Princess",
+    "icon": "golden_helmet",
+    "summary": "Flame bow \u2022 3 arrows \u2022 Dyed armor chest"
+  },
+  {
+    "name": "Snowman",
+    "icon": "snowball",
+    "summary": "16 snowballs \u2022 Sharpness II shovel \u2022 Pumpkin"
+  },
+  {
+    "name": "Magician",
+    "icon": "stick",
+    "summary": "Rabbit \u2022 Invisibility \u00d72 \u2022 Sharpness IV wand"
+  },
+  {
+    "name": "Grenade",
+    "icon": "creeper_spawn_egg",
+    "summary": "Charged creeper \u2022 Blast Protection IV"
+  },
+  {
+    "name": "Scout",
+    "icon": "feather",
+    "summary": "Speed I \u00d72 \u2022 Iron boots \u2022 Wooden sword"
+  },
+  {
+    "name": "Frog",
+    "icon": "lily_pad",
+    "summary": "Jump II and Speed I \u2022 16 lily pads"
+  },
+  {
+    "name": "Energix",
+    "icon": "blaze_powder",
+    "summary": "Strength I \u2022 Protection leggings"
+  },
+  {
+    "name": "Healer",
+    "icon": "golden_apple",
+    "summary": "Healing \u00d73 \u2022 Regeneration \u00d72 \u2022 Golden apple"
+  },
+  {
+    "name": "Warlock",
+    "icon": "spider_eye",
+    "summary": "Damage \u00d72 \u2022 Weakness II \u00d72 \u2022 Poison"
+  },
+  {
+    "name": "Batguy",
+    "icon": "bat_spawn_egg",
+    "summary": "Black leather \u2022 Blindness \u2022 5 bats"
+  },
+  {
+    "name": "Pig Rider",
+    "icon": "saddle",
+    "summary": "Saddle \u2022 Pig \u2022 Protection IV helm"
+  },
+  {
+    "name": "Ecologist",
+    "icon": "oak_log",
+    "summary": "Efficiency II axe \u2022 24 logs \u2022 Protection legs"
+  },
+  {
+    "name": "Speleologist",
+    "icon": "iron_pickaxe",
+    "summary": "Efficiency III pick \u2022 24 stone \u2022 Gold helm"
+  },
+  {
+    "name": "Engineer",
+    "icon": "piston",
+    "summary": "Pistons \u2022 Redstone \u2022 Cobwebs \u2022 Traps"
+  },
+  {
+    "name": "Enderchest",
+    "icon": "ender_chest",
+    "summary": "Golden apple \u2022 Mid chest after 60 seconds"
+  },
+  {
+    "name": "Crossbow",
+    "icon": "crossbow",
+    "summary": "Crossbow \u2022 5 arrows \u2022 No armor"
+  },
+  {
+    "name": "TNT Trapper",
+    "icon": "tnt",
+    "summary": "8 TNT \u2022 4 pressure plates \u2022 2 levers"
+  },
+  {
+    "name": "Wind Charge",
+    "icon": "wind_charge",
+    "summary": "One charge after 10s \u2022 Feather Falling II"
+  },
+  {
+    "name": "Shield",
+    "icon": "shield",
+    "summary": "Offhand shield \u2022 Wooden axe"
+  },
+  {
+    "name": "Spearman",
+    "icon": "stone_spear",
+    "summary": "Stone spear \u2022 Leather boots"
+  },
+  {
+    "name": "Totem",
+    "icon": "totem_of_undying",
+    "summary": "Offhand totem \u2022 Five hearts for 30s"
+  }
+]

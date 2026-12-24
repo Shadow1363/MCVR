@@ -1,0 +1,12 @@
+execute if score @s sw_seat matches 0 positioned -34.5 29 -10.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 1 positioned -13.5 29 -33.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 2 positioned 8.5 29 -53.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 3 positioned 29.5 29 -34.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 4 positioned 52.5 29 -13.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 5 positioned 72.5 29 8.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 6 positioned 53.5 29 29.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 7 positioned 32.5 29 52.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 8 positioned 10.5 29 72.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 9 positioned -10.5 29 53.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 10 positioned -33.5 29 32.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~
+execute if score @s sw_seat matches 11 positioned -53.5 29 10.5 unless entity @s[distance=..0.12] run tp @s ~ ~ ~

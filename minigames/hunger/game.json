@@ -129,8 +129,8 @@
       "map": {
         "url": "bundled:cavern",
         "algorithm": "SHA-256",
-        "hash": "f1deb78045d6e65265da6dbd1e04937c3b6f832de3cbb82149385d5bd235cb33",
-        "size": 786555
+        "hash": "05ed2b5f0e612c13b5b18809ba71f504b70c0c33b5b8dcf2506cdefdab34c064",
+        "size": 786553
       },
       "points": [
         {

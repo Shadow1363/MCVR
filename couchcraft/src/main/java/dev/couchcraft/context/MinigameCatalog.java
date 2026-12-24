@@ -66,7 +66,7 @@ public final class MinigameCatalog {
             } finally { Files.deleteIfExists(temp); }
         }
     }
-    private static <T> T resource(String name, Class<T> type) {
+    static <T> T resource(String name, Class<T> type) {
         try (var in = MinigameCatalog.class.getResourceAsStream("/mcvr-minigames/"+name)) {
             if (in==null) throw new IOException(name);
             return JSON.fromJson(new InputStreamReader(in,StandardCharsets.UTF_8),type);

@@ -1,0 +1,1088 @@
+{
+  "schema": 1,
+  "id": "skywars",
+  "title": "SkyWars Solo",
+  "version": "26.3",
+  "hint": "Choose a kit, bridge to mid and survive.",
+  "detect": "skywars:start",
+  "trigger": 104,
+  "settings": [
+    {
+      "key": "pool",
+      "label": "Loot",
+      "objective": "global",
+      "values": [
+        0,
+        1
+      ],
+      "labels": [
+        "Normal",
+        "Insane"
+      ]
+    },
+    {
+      "key": "kits",
+      "label": "Kits",
+      "objective": "global",
+      "values": [
+        1,
+        0,
+        2
+      ],
+      "labels": [
+        "Choose",
+        "Off",
+        "Random"
+      ]
+    },
+    {
+      "key": "grace",
+      "label": "Opening protection",
+      "objective": "global",
+      "values": [
+        0,
+        5,
+        10
+      ],
+      "labels": [
+        "Landing only",
+        "5 seconds",
+        "10 seconds"
+      ]
+    },
+    {
+      "key": "refill",
+      "label": "Chest refill",
+      "objective": "global",
+      "values": [
+        0,
+        60,
+        120,
+        180
+      ],
+      "labels": [
+        "Off",
+        "1 minute",
+        "2 minutes",
+        "3 minutes"
+      ]
+    },
+    {
+      "key": "reveal",
+      "label": "Reveal survivors",
+      "objective": "global",
+      "values": [
+        0,
+        180,
+        300,
+        600
+      ],
+      "labels": [
+        "Off",
+        "3 minutes",
+        "5 minutes",
+        "10 minutes"
+      ]
+    }
+  ],
+  "presets": {
+    "Normal": [
+      0,
+      1,
+      0,
+      120,
+      300
+    ],
+    "Insane": [
+      1,
+      1,
+      0,
+      120,
+      300
+    ],
+    "Random kits": [
+      0,
+      2,
+      5,
+      60,
+      180
+    ],
+    "No kits": [
+      0,
+      0,
+      0,
+      120,
+      300
+    ]
+  },
+  "worlds": [
+    {
+      "id": "stonehenge",
+      "title": "Stonehenge",
+      "map": {
+        "url": "bundled:stonehenge",
+        "algorithm": "SHA-256",
+        "hash": "b15b2300d07255dbdf281cc86c3e2ebfaad11cd341f4f3a3baf8981cd3f11f72",
+        "size": 130203
+      },
+      "points": [
+        {
+          "kind": "lobby",
+          "id": "lobby",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 55,
+          "z": 9
+        },
+        {
+          "kind": "edge",
+          "id": "edge",
+          "dimension": "overworld",
+          "x": 89,
+          "y": 55,
+          "z": 9
+        },
+        {
+          "kind": "spawn",
+          "id": "pad0",
+          "dimension": "overworld",
+          "x": -35,
+          "y": 28,
+          "z": -11
+        },
+        {
+          "kind": "spawn",
+          "id": "pad1",
+          "dimension": "overworld",
+          "x": -14,
+          "y": 28,
+          "z": -34
+        },
+        {
+          "kind": "spawn",
+          "id": "pad2",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 28,
+          "z": -54
+        },
+        {
+          "kind": "spawn",
+          "id": "pad3",
+          "dimension": "overworld",
+          "x": 29,
+          "y": 28,
+          "z": -35
+        },
+        {
+          "kind": "spawn",
+          "id": "pad4",
+          "dimension": "overworld",
+          "x": 52,
+          "y": 28,
+          "z": -14
+        },
+        {
+          "kind": "spawn",
+          "id": "pad5",
+          "dimension": "overworld",
+          "x": 72,
+          "y": 28,
+          "z": 8
+        },
+        {
+          "kind": "spawn",
+          "id": "pad6",
+          "dimension": "overworld",
+          "x": 53,
+          "y": 28,
+          "z": 29
+        },
+        {
+          "kind": "spawn",
+          "id": "pad7",
+          "dimension": "overworld",
+          "x": 32,
+          "y": 28,
+          "z": 52
+        },
+        {
+          "kind": "spawn",
+          "id": "pad8",
+          "dimension": "overworld",
+          "x": 10,
+          "y": 28,
+          "z": 72
+        },
+        {
+          "kind": "spawn",
+          "id": "pad9",
+          "dimension": "overworld",
+          "x": -11,
+          "y": 28,
+          "z": 53
+        },
+        {
+          "kind": "spawn",
+          "id": "pad10",
+          "dimension": "overworld",
+          "x": -34,
+          "y": 28,
+          "z": 32
+        },
+        {
+          "kind": "spawn",
+          "id": "pad11",
+          "dimension": "overworld",
+          "x": -54,
+          "y": 28,
+          "z": 10
+        },
+        {
+          "kind": "oxidized",
+          "id": "box0",
+          "dimension": "overworld",
+          "x": -60,
+          "y": 18,
+          "z": 10
+        },
+        {
+          "kind": "oxidized",
+          "id": "box1",
+          "dimension": "overworld",
+          "x": -58,
+          "y": 14,
+          "z": 8
+        },
+        {
+          "kind": "oxidized",
+          "id": "box2",
+          "dimension": "overworld",
+          "x": -36,
+          "y": 14,
+          "z": 34
+        },
+        {
+          "kind": "oxidized",
+          "id": "box3",
+          "dimension": "overworld",
+          "x": -35,
+          "y": 18,
+          "z": -16
+        },
+        {
+          "kind": "oxidized",
+          "id": "box4",
+          "dimension": "overworld",
+          "x": -34,
+          "y": 14,
+          "z": -14
+        },
+        {
+          "kind": "weathered",
+          "id": "box5",
+          "dimension": "overworld",
+          "x": -34,
+          "y": 14,
+          "z": 10
+        },
+        {
+          "kind": "oxidized",
+          "id": "box6",
+          "dimension": "overworld",
+          "x": -34,
+          "y": 18,
+          "z": 35
+        },
+        {
+          "kind": "oxidized",
+          "id": "box7",
+          "dimension": "overworld",
+          "x": -17,
+          "y": 18,
+          "z": -34
+        },
+        {
+          "kind": "oxidized",
+          "id": "box8",
+          "dimension": "overworld",
+          "x": -16,
+          "y": 14,
+          "z": -36
+        },
+        {
+          "kind": "oxidized",
+          "id": "box9",
+          "dimension": "overworld",
+          "x": -16,
+          "y": 18,
+          "z": 53
+        },
+        {
+          "kind": "exposed",
+          "id": "box10",
+          "dimension": "overworld",
+          "x": -14,
+          "y": 13,
+          "z": 3
+        },
+        {
+          "kind": "oxidized",
+          "id": "box11",
+          "dimension": "overworld",
+          "x": -14,
+          "y": 14,
+          "z": 52
+        },
+        {
+          "kind": "exposed",
+          "id": "box12",
+          "dimension": "overworld",
+          "x": -8,
+          "y": 13,
+          "z": -7
+        },
+        {
+          "kind": "exposed",
+          "id": "box13",
+          "dimension": "overworld",
+          "x": -4,
+          "y": 13,
+          "z": 28
+        },
+        {
+          "kind": "copper",
+          "id": "box14",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 13,
+          "z": 21
+        },
+        {
+          "kind": "weathered",
+          "id": "box15",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 14,
+          "z": -34
+        },
+        {
+          "kind": "oxidized",
+          "id": "box16",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 14,
+          "z": 76
+        },
+        {
+          "kind": "oxidized",
+          "id": "box17",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 18,
+          "z": -60
+        },
+        {
+          "kind": "copper",
+          "id": "box18",
+          "dimension": "overworld",
+          "x": 9,
+          "y": 13,
+          "z": 6
+        },
+        {
+          "kind": "oxidized",
+          "id": "box19",
+          "dimension": "overworld",
+          "x": 10,
+          "y": 14,
+          "z": -58
+        },
+        {
+          "kind": "weathered",
+          "id": "box20",
+          "dimension": "overworld",
+          "x": 10,
+          "y": 14,
+          "z": 52
+        },
+        {
+          "kind": "oxidized",
+          "id": "box21",
+          "dimension": "overworld",
+          "x": 10,
+          "y": 18,
+          "z": 78
+        },
+        {
+          "kind": "copper",
+          "id": "box22",
+          "dimension": "overworld",
+          "x": 16,
+          "y": 13,
+          "z": 8
+        },
+        {
+          "kind": "exposed",
+          "id": "box23",
+          "dimension": "overworld",
+          "x": 17,
+          "y": 13,
+          "z": 29
+        },
+        {
+          "kind": "exposed",
+          "id": "box24",
+          "dimension": "overworld",
+          "x": 23,
+          "y": 13,
+          "z": 25
+        },
+        {
+          "kind": "exposed",
+          "id": "box25",
+          "dimension": "overworld",
+          "x": 24,
+          "y": 13,
+          "z": -7
+        },
+        {
+          "kind": "exposed",
+          "id": "box26",
+          "dimension": "overworld",
+          "x": 30,
+          "y": 13,
+          "z": 17
+        },
+        {
+          "kind": "oxidized",
+          "id": "box27",
+          "dimension": "overworld",
+          "x": 32,
+          "y": 14,
+          "z": -34
+        },
+        {
+          "kind": "oxidized",
+          "id": "box28",
+          "dimension": "overworld",
+          "x": 34,
+          "y": 14,
+          "z": 54
+        },
+        {
+          "kind": "oxidized",
+          "id": "box29",
+          "dimension": "overworld",
+          "x": 34,
+          "y": 18,
+          "z": -35
+        },
+        {
+          "kind": "oxidized",
+          "id": "box30",
+          "dimension": "overworld",
+          "x": 35,
+          "y": 18,
+          "z": 52
+        },
+        {
+          "kind": "weathered",
+          "id": "box31",
+          "dimension": "overworld",
+          "x": 52,
+          "y": 14,
+          "z": 8
+        },
+        {
+          "kind": "oxidized",
+          "id": "box32",
+          "dimension": "overworld",
+          "x": 52,
+          "y": 14,
+          "z": 32
+        },
+        {
+          "kind": "oxidized",
+          "id": "box33",
+          "dimension": "overworld",
+          "x": 52,
+          "y": 18,
+          "z": -17
+        },
+        {
+          "kind": "oxidized",
+          "id": "box34",
+          "dimension": "overworld",
+          "x": 53,
+          "y": 18,
+          "z": 34
+        },
+        {
+          "kind": "oxidized",
+          "id": "box35",
+          "dimension": "overworld",
+          "x": 54,
+          "y": 14,
+          "z": -16
+        },
+        {
+          "kind": "oxidized",
+          "id": "box36",
+          "dimension": "overworld",
+          "x": 76,
+          "y": 14,
+          "z": 10
+        },
+        {
+          "kind": "oxidized",
+          "id": "box37",
+          "dimension": "overworld",
+          "x": 78,
+          "y": 18,
+          "z": 8
+        },
+        {
+          "kind": "enchanting_table",
+          "id": "enchanting_table0",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 13,
+          "z": 9
+        },
+        {
+          "kind": "anvil",
+          "id": "anvil0",
+          "dimension": "overworld",
+          "x": 5,
+          "y": 13,
+          "z": 9
+        },
+        {
+          "kind": "anvil",
+          "id": "anvil1",
+          "dimension": "overworld",
+          "x": 11,
+          "y": 13,
+          "z": 9
+        },
+        {
+          "kind": "anvil",
+          "id": "anvil2",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 13,
+          "z": 12
+        }
+      ]
+    },
+    {
+      "id": "vahido",
+      "title": "Vahido",
+      "map": {
+        "url": "bundled:vahido",
+        "algorithm": "SHA-256",
+        "hash": "f9c88ae87a233422f52c01898fcff7527f6261975879115bd53ec1737850ed55",
+        "size": 93429
+      },
+      "points": [
+        {
+          "kind": "lobby",
+          "id": "lobby",
+          "dimension": "overworld",
+          "x": 0,
+          "y": 54,
+          "z": 1
+        },
+        {
+          "kind": "edge",
+          "id": "edge",
+          "dimension": "overworld",
+          "x": 60,
+          "y": 54,
+          "z": 1
+        },
+        {
+          "kind": "spawn",
+          "id": "pad0",
+          "dimension": "overworld",
+          "x": -44,
+          "y": 30,
+          "z": -10
+        },
+        {
+          "kind": "spawn",
+          "id": "pad1",
+          "dimension": "overworld",
+          "x": -32,
+          "y": 30,
+          "z": -33
+        },
+        {
+          "kind": "spawn",
+          "id": "pad2",
+          "dimension": "overworld",
+          "x": -11,
+          "y": 30,
+          "z": -43
+        },
+        {
+          "kind": "spawn",
+          "id": "pad3",
+          "dimension": "overworld",
+          "x": 11,
+          "y": 30,
+          "z": -43
+        },
+        {
+          "kind": "spawn",
+          "id": "pad4",
+          "dimension": "overworld",
+          "x": 34,
+          "y": 30,
+          "z": -31
+        },
+        {
+          "kind": "spawn",
+          "id": "pad5",
+          "dimension": "overworld",
+          "x": 44,
+          "y": 30,
+          "z": -10
+        },
+        {
+          "kind": "spawn",
+          "id": "pad6",
+          "dimension": "overworld",
+          "x": 44,
+          "y": 30,
+          "z": 12
+        },
+        {
+          "kind": "spawn",
+          "id": "pad7",
+          "dimension": "overworld",
+          "x": 32,
+          "y": 30,
+          "z": 35
+        },
+        {
+          "kind": "spawn",
+          "id": "pad8",
+          "dimension": "overworld",
+          "x": 11,
+          "y": 30,
+          "z": 45
+        },
+        {
+          "kind": "spawn",
+          "id": "pad9",
+          "dimension": "overworld",
+          "x": -11,
+          "y": 30,
+          "z": 45
+        },
+        {
+          "kind": "spawn",
+          "id": "pad10",
+          "dimension": "overworld",
+          "x": -34,
+          "y": 30,
+          "z": 33
+        },
+        {
+          "kind": "spawn",
+          "id": "pad11",
+          "dimension": "overworld",
+          "x": -44,
+          "y": 30,
+          "z": 12
+        },
+        {
+          "kind": "oxidized",
+          "id": "box0",
+          "dimension": "overworld",
+          "x": -49,
+          "y": 23,
+          "z": -11
+        },
+        {
+          "kind": "oxidized",
+          "id": "box1",
+          "dimension": "overworld",
+          "x": -49,
+          "y": 23,
+          "z": 13
+        },
+        {
+          "kind": "oxidized",
+          "id": "box2",
+          "dimension": "overworld",
+          "x": -46,
+          "y": 22,
+          "z": -13
+        },
+        {
+          "kind": "oxidized",
+          "id": "box3",
+          "dimension": "overworld",
+          "x": -42,
+          "y": 22,
+          "z": 12
+        },
+        {
+          "kind": "oxidized",
+          "id": "box4",
+          "dimension": "overworld",
+          "x": -37,
+          "y": 23,
+          "z": -34
+        },
+        {
+          "kind": "oxidized",
+          "id": "box5",
+          "dimension": "overworld",
+          "x": -36,
+          "y": 24,
+          "z": 36
+        },
+        {
+          "kind": "oxidized",
+          "id": "box6",
+          "dimension": "overworld",
+          "x": -35,
+          "y": 23,
+          "z": 38
+        },
+        {
+          "kind": "oxidized",
+          "id": "box7",
+          "dimension": "overworld",
+          "x": -35,
+          "y": 24,
+          "z": -35
+        },
+        {
+          "kind": "weathered",
+          "id": "box8",
+          "dimension": "overworld",
+          "x": -29,
+          "y": 21,
+          "z": -13
+        },
+        {
+          "kind": "weathered",
+          "id": "box9",
+          "dimension": "overworld",
+          "x": -29,
+          "y": 21,
+          "z": 15
+        },
+        {
+          "kind": "weathered",
+          "id": "box10",
+          "dimension": "overworld",
+          "x": -23,
+          "y": 21,
+          "z": -22
+        },
+        {
+          "kind": "weathered",
+          "id": "box11",
+          "dimension": "overworld",
+          "x": -23,
+          "y": 21,
+          "z": 24
+        },
+        {
+          "kind": "exposed",
+          "id": "box12",
+          "dimension": "overworld",
+          "x": -17,
+          "y": 22,
+          "z": -8
+        },
+        {
+          "kind": "exposed",
+          "id": "box13",
+          "dimension": "overworld",
+          "x": -17,
+          "y": 22,
+          "z": 11
+        },
+        {
+          "kind": "weathered",
+          "id": "box14",
+          "dimension": "overworld",
+          "x": -14,
+          "y": 21,
+          "z": -28
+        },
+        {
+          "kind": "weathered",
+          "id": "box15",
+          "dimension": "overworld",
+          "x": -14,
+          "y": 21,
+          "z": 30
+        },
+        {
+          "kind": "oxidized",
+          "id": "box16",
+          "dimension": "overworld",
+          "x": -14,
+          "y": 22,
+          "z": 47
+        },
+        {
+          "kind": "oxidized",
+          "id": "box17",
+          "dimension": "overworld",
+          "x": -12,
+          "y": 23,
+          "z": -49
+        },
+        {
+          "kind": "oxidized",
+          "id": "box18",
+          "dimension": "overworld",
+          "x": -12,
+          "y": 23,
+          "z": 50
+        },
+        {
+          "kind": "oxidized",
+          "id": "box19",
+          "dimension": "overworld",
+          "x": -11,
+          "y": 22,
+          "z": -41
+        },
+        {
+          "kind": "exposed",
+          "id": "box20",
+          "dimension": "overworld",
+          "x": -10,
+          "y": 22,
+          "z": -16
+        },
+        {
+          "kind": "exposed",
+          "id": "box21",
+          "dimension": "overworld",
+          "x": -10,
+          "y": 22,
+          "z": 18
+        },
+        {
+          "kind": "copper",
+          "id": "box22",
+          "dimension": "overworld",
+          "x": -8,
+          "y": 26,
+          "z": 1
+        },
+        {
+          "kind": "copper",
+          "id": "box23",
+          "dimension": "overworld",
+          "x": 0,
+          "y": 26,
+          "z": -7
+        },
+        {
+          "kind": "copper",
+          "id": "box24",
+          "dimension": "overworld",
+          "x": 0,
+          "y": 26,
+          "z": 9
+        },
+        {
+          "kind": "copper",
+          "id": "box25",
+          "dimension": "overworld",
+          "x": 8,
+          "y": 26,
+          "z": 1
+        },
+        {
+          "kind": "exposed",
+          "id": "box26",
+          "dimension": "overworld",
+          "x": 10,
+          "y": 22,
+          "z": -16
+        },
+        {
+          "kind": "exposed",
+          "id": "box27",
+          "dimension": "overworld",
+          "x": 10,
+          "y": 22,
+          "z": 18
+        },
+        {
+          "kind": "oxidized",
+          "id": "box28",
+          "dimension": "overworld",
+          "x": 11,
+          "y": 22,
+          "z": 43
+        },
+        {
+          "kind": "oxidized",
+          "id": "box29",
+          "dimension": "overworld",
+          "x": 12,
+          "y": 23,
+          "z": -49
+        },
+        {
+          "kind": "oxidized",
+          "id": "box30",
+          "dimension": "overworld",
+          "x": 12,
+          "y": 23,
+          "z": 50
+        },
+        {
+          "kind": "weathered",
+          "id": "box31",
+          "dimension": "overworld",
+          "x": 14,
+          "y": 21,
+          "z": -28
+        },
+        {
+          "kind": "weathered",
+          "id": "box32",
+          "dimension": "overworld",
+          "x": 14,
+          "y": 21,
+          "z": 30
+        },
+        {
+          "kind": "oxidized",
+          "id": "box33",
+          "dimension": "overworld",
+          "x": 14,
+          "y": 22,
+          "z": -45
+        },
+        {
+          "kind": "exposed",
+          "id": "box34",
+          "dimension": "overworld",
+          "x": 17,
+          "y": 22,
+          "z": -9
+        },
+        {
+          "kind": "exposed",
+          "id": "box35",
+          "dimension": "overworld",
+          "x": 17,
+          "y": 22,
+          "z": 11
+        },
+        {
+          "kind": "weathered",
+          "id": "box36",
+          "dimension": "overworld",
+          "x": 23,
+          "y": 21,
+          "z": -22
+        },
+        {
+          "kind": "weathered",
+          "id": "box37",
+          "dimension": "overworld",
+          "x": 23,
+          "y": 21,
+          "z": 24
+        },
+        {
+          "kind": "weathered",
+          "id": "box38",
+          "dimension": "overworld",
+          "x": 29,
+          "y": 21,
+          "z": -13
+        },
+        {
+          "kind": "weathered",
+          "id": "box39",
+          "dimension": "overworld",
+          "x": 29,
+          "y": 21,
+          "z": 15
+        },
+        {
+          "kind": "oxidized",
+          "id": "box40",
+          "dimension": "overworld",
+          "x": 35,
+          "y": 23,
+          "z": -36
+        },
+        {
+          "kind": "oxidized",
+          "id": "box41",
+          "dimension": "overworld",
+          "x": 35,
+          "y": 24,
+          "z": 37
+        },
+        {
+          "kind": "oxidized",
+          "id": "box42",
+          "dimension": "overworld",
+          "x": 36,
+          "y": 24,
+          "z": -34
+        },
+        {
+          "kind": "oxidized",
+          "id": "box43",
+          "dimension": "overworld",
+          "x": 37,
+          "y": 23,
+          "z": 36
+        },
+        {
+          "kind": "oxidized",
+          "id": "box44",
+          "dimension": "overworld",
+          "x": 42,
+          "y": 22,
+          "z": -10
+        },
+        {
+          "kind": "oxidized",
+          "id": "box45",
+          "dimension": "overworld",
+          "x": 46,
+          "y": 22,
+          "z": 15
+        },
+        {
+          "kind": "oxidized",
+          "id": "box46",
+          "dimension": "overworld",
+          "x": 50,
+          "y": 23,
+          "z": -11
+        },
+        {
+          "kind": "oxidized",
+          "id": "box47",
+          "dimension": "overworld",
+          "x": 50,
+          "y": 23,
+          "z": 11
+        }
+      ]
+    }
+  ]
+}

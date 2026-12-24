@@ -1,23 +1,21 @@
-**[Download MCVR v1.0 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.0/PPSA73642.zip)**
+**[Download MCVR v1.1 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.1/PPSA73642.zip)**
 
-Back up your worlds before updating PPSA73642 to 01.000.000.
+This is the console-tested Test 113 build, unchanged. If you already installed Test 113, you have v1.1. Back up your worlds before updating. Create fresh SkyWars and Hunger Games worlds for the new rules. Existing saves keep their installed packs.
 
-## Hunger Games
+## SkyWars Solo
 
-Choose **Fabric MCVR → Minigames → Hunger Games** on Minecraft Java 26.3. Play Cavern Large with 2–8 players, including up to four on one console. P1 holds D-pad Right to start. Choose Legacy, Modern or Buffed loot and play solo or in teams.
+Open **Fabric MCVR → Minigames → SkyWars Solo** on Minecraft Java 26.3. Choose **Stonehenge** or **Vahido**, then pick Normal or Insane loot. Play with 2–12 players, including up to four on one console.
 
-Chests refill at two and four minutes by default. At five minutes survivors return to their lamps. The 33 × 33 border stays fixed throughout sudden death. The red bar tracks survivors. Start another round without reloading the world.
+- Choose from 35 kits using the hotbar selector. Confirm with lime dye. P1 holds D-pad Right to start.
+- Break blocks, bridge to center and knock opponents off islands with eggs or snowballs. Craft a mace by placing a heavy core above a breeze rod.
+- Return to the glass lobby after elimination or use the eye to spectate. The arena rebuilds between rounds.
 
-Create a fresh minigame world to get the latest pack. Existing saves keep their installed rules. Fire spread is disabled in new Hunger Games and Tumble worlds.
+## Other changes
 
-## Organiz Inventory
+- Hunger Games uses Normal difficulty with natural mob spawning disabled.
+- Both games randomize chest slots, allow free look during countdowns and cancel pearl teleports at the world border.
+- Organiz Inventory prioritizes stronger weapons and building blocks and keeps spare bows in the backpack when space permits.
 
-Press **Sort** beside the survival inventory recipe book with an empty cursor. Keep the screen open while matching stacks merge. The first sword, pickaxe, axe and food stack move to the front of the hotbar. Armor, offhand and crafting slots stay in place. Disable the mod per instance under **Mods → Installed**.
+PS5 title ID **PPSA73642** · Content version **01.000.004** · Minecraft Java Edition required. Quest remains a separate experimental build.
 
-## PS VR2
-
-- **VR Settings → PS VR2 & Sense → Seated controls** keeps both controllers and the menu pointer active. Cross jumps and Circle crouches. Head height no longer triggers either action.
-- **L1 / R1 hotbar** is on by default. Grabbing, drawing a bow and wrist selection take priority.
-- Spyglass rendering now matches the eye buffer size with Vitrail shaders to reduce repeated allocations. Long-session stability still needs testing.
-
-[Hunger Games guide](https://github.com/Shadow1363/MCVR/blob/v1.0/docs/HUNGER-GAMES.md) · [Setup](https://github.com/Shadow1363/MCVR/blob/v1.0/README.md) · [Build instructions](https://github.com/Shadow1363/MCVR/blob/v1.0/docs/BUILD.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v1.0/CREDITS.md)
+[SkyWars guide](https://github.com/Shadow1363/MCVR/blob/v1.1/minigames/skywars/README.md) · [Setup](https://github.com/Shadow1363/MCVR/blob/v1.1/README.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v1.1/CREDITS.md)

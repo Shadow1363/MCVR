@@ -1,0 +1,12 @@
+execute if score @s sw_seat matches 0 run tp @s -34.5 29 -10.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 1 run tp @s -13.5 29 -33.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 2 run tp @s 8.5 29 -53.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 3 run tp @s 29.5 29 -34.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 4 run tp @s 52.5 29 -13.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 5 run tp @s 72.5 29 8.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 6 run tp @s 53.5 29 29.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 7 run tp @s 32.5 29 52.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 8 run tp @s 10.5 29 72.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 9 run tp @s -10.5 29 53.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 10 run tp @s -33.5 29 32.5 facing 8.5 29 9.5
+execute if score @s sw_seat matches 11 run tp @s -53.5 29 10.5 facing 8.5 29 9.5

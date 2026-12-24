@@ -1,4 +1,4 @@
-difficulty peaceful
+difficulty normal
 gamerule immediate_respawn true
 gamerule respawn_radius 0
 gamerule block_drops false

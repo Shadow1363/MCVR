@@ -28,7 +28,9 @@ The clock follows server ticks. A server slowdown can delay events. To speed up 
 | Iron | 10 | 3 | 5 |
 | Gold | 4 | 4 | 6 |
 
-Rolls are random draws and may stack. Legacy emphasizes swords, bows and classic armor. Modern adds crossbows, shields, tridents, pearls, wind charges and a rare mace. Buffed adds weighted enchanted tools, armor and bows. Unmarked chests start empty and receive no loot.
+Legacy includes rare tridents in gold chests. In Modern and Buffed, look for a breeze rod in iron chests and a heavy core in gold chests. Craft the mace in your inventory with the core directly above the rod. Buffed also includes enchanted gear.
+
+Fresh worlds use Normal difficulty with natural mob spawning disabled. The countdown holds players on their pads while they look around. In MCVR, a pearl hitting the border disappears without teleporting the thrower.
 
 ## Test checklist
 

@@ -1,0 +1,12 @@
+fill -45 30 -11 -43 33 -9 air
+fill -33 30 -34 -31 33 -32 air
+fill -12 30 -44 -10 33 -42 air
+fill 10 30 -44 12 33 -42 air
+fill 33 30 -32 35 33 -30 air
+fill 43 30 -11 45 33 -9 air
+fill 43 30 11 45 33 13 air
+fill 31 30 34 33 33 36 air
+fill 10 30 44 12 33 46 air
+fill -12 30 44 -10 33 46 air
+fill -35 30 32 -33 33 34 air
+fill -45 30 11 -43 33 13 air

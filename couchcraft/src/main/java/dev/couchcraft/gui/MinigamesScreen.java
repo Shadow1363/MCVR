@@ -66,7 +66,7 @@ public final class MinigamesScreen extends Screen {
             }
             g.text(font, game.title(), left, y + 6, 0xFFFFFFFF);
             g.text(font, font.plainSubstrByWidth(game.hint(), x + w - left - 6), left, y + 18, 0xFFCCCCCC);
-            g.text(font, game.id().equals("hunger") ? "2-8 players • up to 4 local" : "2-4 players", left, y + 29, 0xFF93CFFF);
+            g.text(font, game.id().equals("skywars") ? "2-12 players • up to 4 local" : game.id().equals("hunger") ? "2-8 players • up to 4 local" : "2-4 players", left, y + 29, 0xFF93CFFF);
         }
     }
 
@@ -209,7 +209,7 @@ public final class MinigamesScreen extends Screen {
                 g.blit(RenderPipelines.GUI_TEXTURED, image, left, cy-91, 0, 0, 128, 72, 128, 72);
                 g.outline(left,cy-91,128,72,0xFFA5B3CB);
                 g.text(font, choice.title(),info,cy-86,0xFFFFFFFF);
-                g.text(font, "2-8 players • 4 local",info,cy-70,0xFFADDDFF);
+                g.text(font, choice.id().equals("skywars") ? "2-12 players • 4 local" : "2-8 players • 4 local",info,cy-70,0xFFADDDFF);
                 g.text(font, "Join with Options",info,cy-54,0xFFCCCCCC);
                 g.text(font, "Hold D-pad Right to start",info,cy-38,0xFFCCCCCC);
             } else {
@@ -222,7 +222,7 @@ public final class MinigamesScreen extends Screen {
             String summary=world.points().isEmpty()?choice.hint():world.points().stream()
                 .collect(java.util.stream.Collectors.groupingBy(p->p.kind(),java.util.TreeMap::new,java.util.stream.Collectors.counting()))
                 .entrySet().stream().map(e->e.getKey()+" × "+e.getValue()).collect(java.util.stream.Collectors.joining("   "));
-            if (choice.id().equals("hunger")) {
+            if (choice.id().equals("skywars")) { summary="Use the Kit Selector before starting."; } else if (choice.id().equals("hunger")) {
                 var counts=world.points().stream().collect(java.util.stream.Collectors.groupingBy(p->p.kind(), java.util.stream.Collectors.counting()));
                 summary="Lapis "+counts.getOrDefault("lapis",0L)+"    Iron "+counts.getOrDefault("iron",0L)+"    Gold "+counts.getOrDefault("gold",0L);
             }

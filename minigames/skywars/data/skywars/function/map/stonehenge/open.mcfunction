@@ -1,0 +1,12 @@
+fill -36 28 -12 -34 31 -10 air
+fill -15 28 -35 -13 31 -33 air
+fill 7 28 -55 9 31 -53 air
+fill 28 28 -36 30 31 -34 air
+fill 51 28 -15 53 31 -13 air
+fill 71 28 7 73 31 9 air
+fill 52 28 28 54 31 30 air
+fill 31 28 51 33 31 53 air
+fill 9 28 71 11 31 73 air
+fill -12 28 52 -10 31 54 air
+fill -35 28 31 -33 31 33 air
+fill -55 28 9 -53 31 11 air

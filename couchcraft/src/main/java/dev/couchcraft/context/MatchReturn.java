@@ -48,6 +48,7 @@ public final class MatchReturn {
         if(active && !manhunt) System.out.println("[Couchcraft] Manhunt client render distance limited to 8 chunks");
         manhunt=active;
         if(game==null){lobby=null;return;}
+        if ("skywars".equals(game.id())) SkyWarsMenu.tick(server);
         if(MinigameCatalog.inLobby(server)){
             if(lobby==null || server.getTickCount()%10==0)
                 lobby=new MinigameCatalog.Lobby(game,game.scores(server));

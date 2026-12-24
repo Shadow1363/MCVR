@@ -42,7 +42,7 @@ dependencies {
 
 processResources {
     from('../minigames') {
-        include 'catalog.json', '*/game.json'
+        include 'catalog.json', '*/game.json', 'skywars/data/skywars/kits.json'
         into 'mcvr-minigames'
     }
     from('../minigames') {

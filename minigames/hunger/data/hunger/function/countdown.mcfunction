@@ -1,4 +1,4 @@
-execute as @a[tag=hg_alive] run function hunger:map/pads
+execute as @a[tag=hg_alive] run function hunger:map/hold
 title @a times 0 17 3
 execute if score #stage internal matches 0 run title @a title {"text":"3","color":"gold","bold":true}
 execute if score #stage internal matches 0 as @a at @s run playsound minecraft:block.note_block.hat master @s ~ ~ ~ 1 1

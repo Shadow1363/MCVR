@@ -1,6 +1,6 @@
 """Generate 26.3 chest loot tables. Each roll selects one weighted entry."""
 from pathlib import Path
-import json
+import json, chest_slots
 
 ROOT=Path(__file__).resolve().parents[1]/'hunger/data/hunger'
 pools=['legacy','modern','buffed']
@@ -9,7 +9,7 @@ tiers=['lapis','iron','gold']
 base=[
  [('wooden_sword',20),('wooden_axe',12),('leather_boots',14),('leather_helmet',14),('leather_leggings',8),('stone_sword',4),('bow',6),('fishing_rod',6)],
  [('stone_sword',18),('stone_axe',10),('chainmail_leggings',12),('chainmail_helmet',10),('chainmail_boots',10),('chainmail_chestplate',8),('iron_sword',4),('bow',10),('iron_boots',4)],
- [('iron_sword',13),('iron_axe',7),('iron_chestplate',9),('iron_leggings',9),('iron_boots',10),('iron_helmet',10),('bow',8, -5),('diamond_sword',1),('golden_apple',5)]
+ [('iron_sword',13),('iron_axe',7),('iron_chestplate',9),('iron_leggings',9),('iron_boots',10),('iron_helmet',10),('bow',8, -5),('diamond_sword',1),('golden_apple',5),('trident',1)]
 ]
 extras=[
  [('apple',9,2),('bread',8,2),('arrow',16,4),('snowball',10,4),('cooked_porkchop',6)],
@@ -18,8 +18,8 @@ extras=[
 ]
 modern=[
  [('wind_charge',5,2),('crossbow',2)],
- [('crossbow',10),('shield',6),('wind_charge',8,3),('ender_pearl',3),('trident',1)],
- [('crossbow',9,-6),('shield',8),('trident',4),('wind_charge',8,5),('ender_pearl',6,2),('mace',1)]
+ [('crossbow',10),('shield',6),('wind_charge',8,3),('ender_pearl',3),('trident',1),('breeze_rod',5)],
+ [('crossbow',9,-6),('shield',8),('trident',3),('wind_charge',8,5),('ender_pearl',6,2),('heavy_core',4)]
 ]
 buffed=[
  [('stone_sword',12,-5),('iron_axe',7,-4),('chainmail_chestplate',8,-5)],
@@ -34,7 +34,7 @@ def entry(name,weight,count=1):
     return e
 
 def generate():
-    (ROOT/'function/loot').mkdir(exist_ok=True,parents=True)
+    chest_slots.generate(ROOT,'hunger',6)
     for tier,name in enumerate(tiers):
         commands=['data remove block ~ ~ ~ Items']
         for pool,style in enumerate(pools):
@@ -50,6 +50,7 @@ def generate():
                 target.write_text(json.dumps(table,indent=2)+'\n')
                 phase='2' if rich else '0..1'
                 commands.append(f'execute if score pool global matches {pool} if score #wave internal matches {phase} run loot insert ~ ~ ~ loot hunger:{path}')
+        commands.append('function hunger:loot/shuffle')
         (ROOT/('function/loot/'+name+'.mcfunction')).write_text('\n'.join(commands)+'\n')
 
 if __name__=='__main__':generate()

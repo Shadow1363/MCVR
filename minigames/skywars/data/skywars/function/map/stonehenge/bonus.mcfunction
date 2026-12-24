@@ -1,0 +1,12 @@
+execute if score @s sw_seat matches 0 positioned -35 27 -11 run function skywars:bonus
+execute if score @s sw_seat matches 1 positioned -14 27 -34 run function skywars:bonus
+execute if score @s sw_seat matches 2 positioned 8 27 -54 run function skywars:bonus
+execute if score @s sw_seat matches 3 positioned 29 27 -35 run function skywars:bonus
+execute if score @s sw_seat matches 4 positioned 52 27 -14 run function skywars:bonus
+execute if score @s sw_seat matches 5 positioned 72 27 8 run function skywars:bonus
+execute if score @s sw_seat matches 6 positioned 53 27 29 run function skywars:bonus
+execute if score @s sw_seat matches 7 positioned 32 27 52 run function skywars:bonus
+execute if score @s sw_seat matches 8 positioned 10 27 72 run function skywars:bonus
+execute if score @s sw_seat matches 9 positioned -11 27 53 run function skywars:bonus
+execute if score @s sw_seat matches 10 positioned -34 27 32 run function skywars:bonus
+execute if score @s sw_seat matches 11 positioned -54 27 10 run function skywars:bonus

@@ -13,7 +13,7 @@ def serialize(file):
     file.write(buf)
     return gzip.compress(buf.getvalue(), mtime=0)
 
-def scan(root, cx, cz, radius):
+def scan(root, cx, cz, radius, transform=None):
     """Only materialize marker positions and the sections directly under chests."""
     files, lamps, chests = {}, [], {}
     for region in sorted((root/REGION).glob('r.*.mca')):
@@ -34,6 +34,7 @@ def scan(root, cx, cz, radius):
             chunk = nb.File.parse(io.BytesIO(zlib.decompress(raw[offset+5:offset+4+size])))
             if (chunk['xPos']*16,chunk['zPos']*16)!=(x,z):
                 raise ValueError('Misplaced chunk')
+            if transform: transform(chunk,x,z)
             sections = {}
             for section in chunk.get('sections',[]):
                 if 'block_states' not in section:
@@ -82,6 +83,7 @@ def scan(root, cx, cz, radius):
             out.extend(record.ljust(blocks*4096,b'\0'))
         if len(out)>8192:
             files[REGION+region.name]=out
+    if transform: return files
     if len(lamps)!=8:raise ValueError(f'Expected 8 lit waxed copper bulbs, found {len(lamps)}')
     if set(chests.values())!=set(TIERS.values()):raise ValueError('Provide all three chest tiers')
     if any((x+dx,y,z+dz) in chests for x,y,z in chests for dx,dz in [(1,0),(0,1)]):
@@ -112,7 +114,7 @@ def main():
         data.pop(key,None)
     data['LevelName']=nb.String(args.title)
     data['GameType']=nb.Int(0)
-    data['difficulty_settings']['difficulty']=nb.String('peaceful')
+    data['difficulty_settings']['difficulty']=nb.String('normal')
     data['DataPacks']['Enabled']=nb.List[nb.String](['vanilla'])
     files['level.dat']=serialize(level)
     files['data/minecraft/world_gen_settings.dat']=(root/'data/minecraft/world_gen_settings.dat').read_bytes()

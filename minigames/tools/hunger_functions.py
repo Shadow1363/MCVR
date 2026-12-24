@@ -38,6 +38,7 @@ def build(world):
     path='map/'+world['id']+'/'
     put(path+'lobby',[f'spawnpoint @s {lx} {ly} {lz}',f'tp @s {lx+.5} {ly} {lz+.5} 0 0'])
     put(path+'rescue',[f'execute unless entity @s[x={lx-4},y={ly-1},z={lz-4},dx=8,dy=5,dz=8] run function hunger:{path}lobby'])
+    put(path+'hold',[f'execute if score @s hg_seat matches {i} positioned {x+.5} {y+1} {z+.5} unless entity @s[distance=..0.12] run tp @s ~ ~ ~' for i,(x,y,z) in enumerate(pads)])
     put(path+'pads',[f'execute if score @s hg_seat matches {i} run tp @s {x+.5} {y+1} {z+.5} facing {cx} {y+2} {cz}' for i,(x,y,z) in enumerate(pads)])
     chunks=sorted({(x//16,z//16) for x,_,z,*_ in pads+boxes})
     put(path+'prepare',[f'forceload add {x*16} {z*16}' for x,z in chunks])
@@ -54,7 +55,7 @@ def build(world):
 
 def compile_maps():
     worlds=json.loads((ROOT/'game.json').read_text())['worlds']
-    routes={k:[] for k in ('lobby','rescue','pads','prepare','check','border','final','wipe','refill')}
+    routes={k:[] for k in ('lobby','rescue','pads','hold','prepare','check','border','final','wipe','refill')}
     select=[]
     for n,world in enumerate(worlds,1):
         path=build(world)
