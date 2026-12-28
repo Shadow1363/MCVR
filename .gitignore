@@ -16,6 +16,7 @@ __pycache__/
 !/build-display/worker.py
 !/build-display/package.py
 !/build-display/test.sh
+!/build-display/BootstrapIsolationTest.java
 !/build-display/test_cursor.py
 
 # Local PS VR2 test builds, including archived runs

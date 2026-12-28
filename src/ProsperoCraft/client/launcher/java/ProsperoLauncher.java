@@ -321,7 +321,7 @@ public final class ProsperoLauncher {
  private int previousIcon=1;
  private String draftLoaderLabel(){return draftLoader==FABRIC_MCVR?"Fabric MCVR":draftLoader==1?"Fabric":"Vanilla";}
  private void selectLoader(int choice)throws java.io.IOException {
-  if(choice!=0&&draftJava17())throw new java.io.IOException("Java 17 versions require Vanilla");
+  if(choice!=0&&draftJava17()&&!(choice==1&&ProsperoFabric.java17Supported(versions.get(versionChoice).id())))throw new java.io.IOException("This loader is unavailable for the selected version");
   if(choice==FABRIC_MCVR){
    int index=0;
    while(index<versions.size()&&!ProsperoLibrary.VR_VERSION.equals(versions.get(index).id()))index++;
@@ -883,7 +883,7 @@ public final class ProsperoLauncher {
   });
  }
  private void installDefaultContent(ProsperoLibrary.Instance instance,int attempt)throws Exception {
-  if(!instance.defaultContentPending||(!instance.psvr2&&ProsperoModrinth.defaultMods(instance.loader).isEmpty()))return;
+  if(ProsperoVersions.java17(instance.version)||!instance.defaultContentPending||(!instance.psvr2&&ProsperoModrinth.defaultMods(instance.loader).isEmpty()))return;
   try(var checker=fabric.dependencies(instance.version)){
    ProsperoInstall.Progress progress=(text,done,size)->{
     synchronized(this){if(!cancelled(attempt)){message=text;completed=done;total=size;cached=null;}}
@@ -919,14 +919,14 @@ public final class ProsperoLauncher {
    }
   }
   microphone.prepare(); // Automatic system input; physical controller/system mute remains authoritative.
-  installer.verify(installed);receipt=installed;if(java17)verifyJava17Runtime(Path.of("/app0"),ProsperoJava17.binding(installed));loader=java17?null:installer.loader(installed);if("fabric".equals(instance.loader)){var f=fabric.read(instance.version);loader=fabric.loader(f,loader);fabricLoaderVersion=f.loader;}detail=instance;offlineLaunch=offline;localLaunchName=localProfileSelected()?library.settings().localPlayer:"";launchPrepared=true;launch=!awaitingTutorial;message="Starting "+instance.name;
+  installer.verify(installed);receipt=installed;if(java17)verifyJava17Runtime(Path.of("/app0"),ProsperoJava17.binding(installed));loader=java17?null:installer.loader(installed);if("fabric".equals(instance.loader)){var f=fabric.read(instance.version);if(java17)fabric.verify(f);else loader=fabric.loader(f,loader);fabricLoaderVersion=f.loader;}detail=instance;offlineLaunch=offline;localLaunchName=localProfileSelected()?library.settings().localPlayer:"";launchPrepared=true;launch=!awaitingTutorial;message="Starting "+instance.name;
  }
  static boolean supported(String version){return ProsperoVersions.java17(version)||"26.2".equals(version)||"26.3".equals(version)||snapshot(version)||Prospero121.supported(version,"vanilla");}
  static boolean supported(String version,String loader){
-  if(ProsperoVersions.java17(version))return "vanilla".equals(loader)&&supported(version);
+  if(ProsperoVersions.java17(version))return "vanilla".equals(loader)||("fabric".equals(loader)&&ProsperoFabric.java17Supported(version));
   return ProsperoVersions.release121(version)?Prospero121.supported(version,loader):supported(version);}
  static boolean experimental(String version,String loader){
-  if(ProsperoVersions.java17(version))return "vanilla".equals(loader)&&!"1.20.1".equals(version);
+  if(ProsperoVersions.java17(version))return supported(version,loader)&&("fabric".equals(loader)||!"1.20.1".equals(version));
   return Prospero121.experimental(version,loader);
  }
  private static String java17Badge(String version){
@@ -942,21 +942,24 @@ public final class ProsperoLauncher {
  }
  static String java17Launch(String[] args)throws Exception{
   if(current.receipt==null||!ProsperoVersions.java17(current.receipt.version))return null;
-  if(!"vanilla".equals(current.detail.loader))throw new java.io.IOException("Java 17 currently supports Vanilla only");
-  return ProsperoJava17.prepare(Path.of("/download0/prospero-java17.launch"),current.cacheRoot,current.receipt,args);
+  String version=current.receipt.version;
+  if(!supported(version,current.detail.loader))throw new java.io.IOException("Unsupported Java 17 loader");
+  List<String> libraries="fabric".equals(current.detail.loader)?current.fabric.java17Libraries(version):List.of();
+  if(!libraries.isEmpty())ProsperoFabric.prepareJava17Cache(current.library.game(current.detail),version);
+  return ProsperoJava17.prepare(Path.of("/download0/prospero-java17.launch"),current.cacheRoot,current.receipt,args,libraries);
  }
  static boolean developmentTest(String version,String loader){
   if(ProsperoVersions.java17(version))return false;
   return ProsperoGraphics.zink(version,loader)&&!Prospero121.supported(version,loader);}
  static boolean launchable(String version,String loader){return supported(version,loader)||developmentTest(version,loader);}
  private boolean draftJava17(){return !versions.isEmpty()&&ProsperoVersions.java17(versions.get(versionChoice).id());}
- private void selectVanilla17(){if(draftJava17())draftLoader=0;}
+ private void selectVanilla17(){if(draftJava17()&&!supported(versions.get(versionChoice).id(),draftLoader==1?"fabric":"vanilla"))draftLoader=0;}
  private boolean draftSupported(String version){return ProsperoVersions.java17(version)&&draftLoader<FABRIC_MCVR?launchable(version,"vanilla"):draftLoader>=FABRIC_MCVR?ProsperoLibrary.VR_VERSION.equals(version):launchable(version,draftLoader==1?"fabric":"vanilla");}
  private List<String> loaderChoices(){
   if(!draftJava17())return List.of("Vanilla",fabricLabel(),"Fabric MCVR","NeoForge  [Coming soon]");
   String soon="  [Coming soon]";
   return List.of(draftSupported(versions.get(versionChoice).id())?"Vanilla"+java17Badge(versions.get(versionChoice).id()):"Vanilla"+soon,
-                 "Fabric"+soon,"Fabric MCVR"+soon,"NeoForge"+soon);
+                 ProsperoFabric.java17Supported(versions.get(versionChoice).id())?"Fabric  [Experimental]":"Fabric"+soon,"Fabric MCVR"+soon,"NeoForge"+soon);
  }
  private String fabricLabel(){return "Fabric";}
  static boolean selectedZink(){return current.receipt!=null&&ProsperoGraphics.zink(current.receipt.version,current.detail.loader);}
@@ -1468,7 +1471,7 @@ public final class ProsperoLauncher {
   if(!contentInstalled)modFile=localContent.stream().filter(i->i.project().equals(modProject)).findFirst().orElse(null);
   var queued=contentQueue.stream().filter(q->q.kind()==contentKind&&q.project().equals(modProject)).findFirst();
   var labels=new ArrayList<String>();modActions.clear();
-  boolean approved=hasApproved()&&ProsperoModrinth.approved("",detail.couch).hits().stream().anyMatch(h->h.id().equals(modProject));
+  boolean approved=hasApproved()&&choicesForMods("",detail).hits().stream().anyMatch(h->h.id().equals(modProject));
   modHeading=modName+(approved?("  ·  Approved"):"");
   if(module(modProject)!=0){
    if(modFile==null){modActions.add(ModAction.RESTORE);labels.add("Restore and enable");}
@@ -2114,7 +2117,7 @@ public final class ProsperoLauncher {
    if(busy&&"PLAYIT".equals(task))f[107]=claimUrl;
   }
   if(!guestLogin.isEmpty()){f[71]="GUEST";f[5]=guestLogin;f[80]="";f[8]="GUEST SIGN-IN";}
-  f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";if(page==1&&draftJava17())f[70]="Vanilla only"+java17Badge(versions.get(versionChoice).id())+" / Back up worlds and use a separate instance.";if(page==1&&draftLoader==FABRIC_MCVR)f[70]="26.3 / TV, PS VR2 or VR + TV / Switch with Square before launch";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;return cached=f;
+  f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";if(page==1&&draftJava17())f[70]=(ProsperoFabric.java17Supported(versions.get(versionChoice).id())?"Vanilla or experimental Fabric":"Vanilla only")+" / Back up worlds first.";if(page==1&&draftLoader==FABRIC_MCVR)f[70]="26.3 / TV, PS VR2 or VR + TV / Switch with Square before launch";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;return cached=f;
  }
  synchronized String[] arguments(Path ignoredWork,Path ignoredAssets)throws Exception {
   if(!launch||detail==null||receipt==null)throw new IllegalStateException("No installed instance selected");

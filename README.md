@@ -5,7 +5,7 @@
   <p><a href="#hybrid-vr-and-tv">Hybrid</a> · <a href="#four-player-split-screen">TV co-op</a> · <a href="#ps-vr2-gameplay">VR gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v1.3 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.3/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v1.3/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v1.20 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.20/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v1.20/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
 ## Start playing
 
@@ -13,11 +13,17 @@ Choose **Fabric MCVR** for PS VR2, four-player TV split screen or hybrid play. E
 
 In **VR Settings → PS VR2 & Sense → Display & Frame Gen**, try **2000 × 2040 per eye** or adjust Lossless frame generation. Higher resolutions and shaders can lower frame rates. Disable shaders before adding a TV player in VR.
 
+## Fabric for Minecraft 1.18, 1.20.1 and 1.20.4
+
+Create a separate instance, select one of these three versions and choose **Fabric [Experimental]**. Launch it once before adding mods. In **Mods → Browse**, choose Fabric mods for the exact Minecraft version. Add a few at a time so you can identify incompatible combinations.
+
+**Valkyrien Skies is unsupported.** Disable it in existing instances before launching. If a test installation included the experimental adapter, replace the full app folder to avoid leaving old files behind.
+
+Java 17 now uses the launcher's **Java memory** setting. Restart MCVR after changing it. For VR, split screen and minigames, choose **Fabric MCVR** on 26.3.
+
 ## Vanilla 1.18 through 1.20.4
 
-Create a **separate instance** and choose **Vanilla**. Back up your worlds before switching versions. Opening a newer world in an older release can damage the save.
-
-MCVR v1.3 adds 12 experimental Java 17 versions alongside supported 1.20.1. Vanilla 1.18 and 1.20.4 were tested on PS5. These versions use a separate Java 17 runtime with a 2 GiB heap limit. For VR, split screen and minigames, choose **Fabric MCVR** on 26.3.
+Choose **Vanilla** for unmodded play. Version 1.20.1 is supported and the other 12 Java 17 versions are experimental. Back up your worlds before switching versions. Opening a newer world in an older release can damage the save.
 
 ## Host a world with playit.gg
 
@@ -99,7 +105,7 @@ Assign each DualSense to a different PS5 user and choose **Fabric MCVR**. Leave 
 
 **Creative inventory search** · Each couch player now has a separate item grid and tab cache. P2–P4 get an on-screen keyboard on the Search tab. P1 can keep using a physical keyboard. Press L3 to reopen the overlay, move with the left stick or D-pad, type with Cross and apply with R2. Circle cancels.
 
-**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v1.3/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
+**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v1.20/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
 
 **VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
@@ -114,7 +120,7 @@ MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion
 ## First launch
 
 > [!IMPORTANT]
-> MCVR v1.3 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v1.3) for this build.
+> MCVR v1.20 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v1.20) for this build.
 
 You need a PS5 configured for compatible native homebrew and your own Minecraft Java Edition account. VR requires PS VR2 and both Sense controllers. Minecraft game files are not included.
 
@@ -132,7 +138,7 @@ Upload a shader pack ZIP under **Shaders** through the browser manager. Join you
 
 ### Performance
 
-MCVR defaults to an 8 GB Java heap and 60 FPS with 120 Hz reprojection. In v1.3, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
+MCVR defaults to an 8 GB Java heap and 60 FPS with 120 Hz reprojection. In v1.20, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
 
 Enable **FPS overlay** to see rendered, generated and submitted stereo frames per second. [Lossless 2x or 4x](lsfg/README.md) is an opt-in experiment that requires your own compatible Lossless.dll. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
 

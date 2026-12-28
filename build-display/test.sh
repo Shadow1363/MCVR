@@ -4,6 +4,7 @@ export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/C
 export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 w=build-display
 j=$w/PPSA99874/assets/java25
+java -Xverify:all "$w/BootstrapIsolationTest.java" "$w/classes17/HelloLts.class"
 javac -d "$w/test" ProsperoCraft/tests/psvr2/LauncherTest.java -cp "$w/classes:$j/client-probe.jar:$j/client/jars/*"
 java -ea -cp "$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*" LauncherTest VivecraftMod/build/libs/*fabric.jar
 sh ProsperoCraft/tests/psvr2/run.sh
@@ -33,3 +34,14 @@ c++ -std=c++20 ProsperoCraft/tests/psvr2/approved.cpp -o "$w/test/approved"
 "$w/test/approved"
 c++ -std=c++20 ProsperoCraft/tests/psvr2/java17_report.cpp -o "$w/test/java17-report"
 "$w/test/java17-report" "$w/test/java17-fixture.log"
+(
+set -eu
+d=$(mktemp -d "$PWD/build-display/nio.XXXXXXXX")
+root="$d/instances/"
+cache="${root}test/game/.fabric/remappedJars"
+mkdir -p "$cache"
+touch "${root}test/game/client.jar"
+cc -Daccess=denied "-DLTS_NIO_ROOTS=\"$root\"" -c ProsperoCraft/client/java17_bootstrap/mcvr_nio_access.c -o "$d/check.o"
+cc ProsperoCraft/tests/psvr2/nio_fabric.c "$d/check.o" -o "$d/check"
+"$d/check" "$cache/client-intermediary.jar.tmp" "${root}test/game/client.jar"
+)

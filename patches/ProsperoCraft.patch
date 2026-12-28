@@ -1,8 +1,546 @@
+diff --git a/client/java17_bootstrap/Fabric17Loader.java b/client/java17_bootstrap/Fabric17Loader.java
+new file mode 100644
+index 0000000..31b3314
+--- /dev/null
++++ b/client/java17_bootstrap/Fabric17Loader.java
+@@ -0,0 +1,48 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++import java.io.*;
++import java.net.*;
++import java.security.CodeSource;
++import java.security.cert.Certificate;
++
++/** Keep Mixin's config parser on the game's SQL-optional Gson on the PS5 Java 17 image. */
++final class Fabric17Loader extends URLClassLoader {
++ static { registerAsParallelCapable(); }
++ Fabric17Loader(URL[] urls){super(urls,ClassLoader.getPlatformClassLoader());}
++ @Override protected Class<?> findClass(String name)throws ClassNotFoundException{
++  String config="org.spongepowered.asm.mixin.transformer.MixinConfig";
++  if(!name.equals(config)&&!name.startsWith(config+"$")&&!name.equals("org.spongepowered.asm.mixin.refmap.ReferenceMapper"))
++   return super.findClass(name);
++  URL resource=findResource(name.replace('.','/')+".class");
++  if(resource==null)throw new ClassNotFoundException(name);
++  try{
++   JarURLConnection conn=(JarURLConnection)resource.openConnection();
++   URL jar=conn.getJarFileURL();
++   if(!jar.getPath().contains("/sponge-mixin-"))return super.findClass(name);
++   try(InputStream stream=conn.getInputStream()){
++    byte[] code=redirectGson(stream);
++    return defineClass(name,code,0,code.length,new CodeSource(jar,(Certificate[])null));
++   }
++  }catch(IOException failed){throw new ClassNotFoundException(name,failed);}
++ }
++ // Change just the shaded type descriptors in memory. Preserve the verified JAR on disk.
++ private static byte[] redirectGson(InputStream raw)throws IOException{
++  var in=new DataInputStream(raw);
++  var bytes=new ByteArrayOutputStream();
++  var out=new DataOutputStream(bytes);
++  out.writeLong(in.readLong());
++  int count=in.readUnsignedShort();out.writeShort(count);
++  for(int i=1;i<count;i++){
++   int tag=in.readUnsignedByte();out.writeByte(tag);
++   switch(tag){
++    case 1 -> out.writeUTF(in.readUTF().replace("org/spongepowered/include/com/google/gson/","com/google/gson/"));
++    case 3,4,9,10,11,12,17,18 -> out.writeInt(in.readInt());
++    case 5,6 -> {out.writeLong(in.readLong());i++;}
++    case 7,8,16,19,20 -> out.writeShort(in.readUnsignedShort());
++    case 15 -> {out.writeByte(in.readUnsignedByte());out.writeShort(in.readUnsignedShort());}
++    default -> throw new IOException("Unexpected Mixin constant tag "+tag);
++   }
++  }
++  in.transferTo(out);
++  return bytes.toByteArray();
++ }
++}
+diff --git a/client/java17_bootstrap/HelloLts.java b/client/java17_bootstrap/HelloLts.java
+index b586237..6a671d7 100644
+--- a/client/java17_bootstrap/HelloLts.java
++++ b/client/java17_bootstrap/HelloLts.java
+@@ -1,4 +1,11 @@
+ /* SPDX-License-Identifier: GPL-3.0-or-later */
++import java.io.DataInputStream;
++import java.io.DataOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.net.JarURLConnection;
++import java.security.CodeSource;
++import java.security.cert.Certificate;
+ import java.io.ByteArrayOutputStream;
+ import java.io.PrintStream;
+ import java.io.PrintWriter;
+@@ -11,7 +18,49 @@ import java.nio.file.Files;
+ import java.nio.file.Path;
+ 
+ /** Original-game bootstrap only; no authentication, game replacement or rendering. */
+-public final class HelloLts {
++public final class HelloLts extends URLClassLoader {
++ // Native workers define only HelloLts before the game class path exists.
++ // Keep the Fabric Mixin adapter here so verification needs only JDK classes.
++ static { registerAsParallelCapable(); }
++ private HelloLts(URL[] urls){super(urls,ClassLoader.getPlatformClassLoader());}
++ @Override protected Class<?> findClass(String name)throws ClassNotFoundException{
++  String config="org.spongepowered.asm.mixin.transformer.MixinConfig";
++  if(!name.equals(config)&&!name.startsWith(config+"$")&&!name.equals("org.spongepowered.asm.mixin.refmap.ReferenceMapper"))
++   return super.findClass(name);
++  URL resource=findResource(name.replace('.','/')+".class");
++  if(resource==null)throw new ClassNotFoundException(name);
++  try{
++   JarURLConnection conn=(JarURLConnection)resource.openConnection();
++   URL jar=conn.getJarFileURL();
++   if(!jar.getPath().contains("/sponge-mixin-"))return super.findClass(name);
++   try(InputStream stream=conn.getInputStream()){
++    byte[] code=redirectGson(stream);
++    return defineClass(name,code,0,code.length,new CodeSource(jar,(Certificate[])null));
++   }
++  }catch(IOException failed){throw new ClassNotFoundException(name,failed);}
++ }
++ // Change just the shaded type descriptors in memory. Preserve the verified JAR on disk.
++ private static byte[] redirectGson(InputStream raw)throws IOException{
++  var in=new DataInputStream(raw);
++  var bytes=new ByteArrayOutputStream();
++  var out=new DataOutputStream(bytes);
++  out.writeLong(in.readLong());
++  int count=in.readUnsignedShort();out.writeShort(count);
++  for(int i=1;i<count;i++){
++   int tag=in.readUnsignedByte();out.writeByte(tag);
++   switch(tag){
++    case 1 -> out.writeUTF(in.readUTF().replace("org/spongepowered/include/com/google/gson/","com/google/gson/"));
++    case 3,4,9,10,11,12,17,18 -> out.writeInt(in.readInt());
++    case 5,6 -> {out.writeLong(in.readLong());i++;}
++    case 7,8,16,19,20 -> out.writeShort(in.readUnsignedShort());
++    case 15 -> {out.writeByte(in.readUnsignedByte());out.writeShort(in.readUnsignedShort());}
++    default -> throw new IOException("Unexpected Mixin constant tag "+tag);
++   }
++  }
++  in.transferTo(out);
++  return bytes.toByteArray();
++ }
++
+  private static native void nativeStage(int value);
+  private static native int nativeMultiply(int a,int b);
+  private static PrintWriter log;
+@@ -19,6 +68,54 @@ public final class HelloLts {
+  // Set once by the launcher worker before run(). No account data in argv or JVM options.
+  private static String launchKey;
+  private static String[] gameArgs;
++ private static boolean fabric;
++ private static final String KNOT="net.fabricmc.loader.impl.launch.knot.KnotClient";
++ private static URL[] withFabric(URL[] vanilla,java.io.DataInputStream in)throws Exception{
++  if(!"fabric".equals(in.readUTF())||!java.util.Set.of("1.18","1.20.1","1.20.4").contains(gameVersion))
++   throw new java.io.IOException("Invalid Fabric launch");
++  int count=in.readUnsignedShort();
++  if(count<2||count>64)throw new java.io.IOException("Invalid Fabric library count");
++  // Keep the packaged binding and original client in slots zero and one.
++  var result=new java.util.ArrayList<URL>();
++  result.add(vanilla[0]);result.add(vanilla[1]);
++  result.add(Path.of("/app0/assets/java17/extra/mixin-logging.jar").toUri().toURL());
++  var artifacts=new java.util.HashSet<Path>();
++  Path cache=Path.of(vanilla[1].toURI()).getParent().getParent().getParent();
++  Path root=cache.resolve("fabric/libraries");
++  for(int i=0;i<count;i++){
++   Path jar=Path.of(in.readUTF()).normalize();
++   if(!jar.startsWith(root)||jar.getNameCount()<root.getNameCount()+3||!jar.toString().endsWith(".jar"))
++    throw new java.io.IOException("Invalid Fabric path");
++   artifacts.add(cache.resolve("libraries").resolve(root.relativize(jar.getParent().getParent())));
++   result.add(jar.toUri().toURL());
++  }
++  for(int i=2;i<vanilla.length;i++)
++   if(!artifacts.contains(Path.of(vanilla[i].toURI()).getParent().getParent()))result.add(vanilla[i]);
++  return result.toArray(URL[]::new);
++ }
++ private static void configureFabric(URL[] urls)throws Exception{
++  var entries=new java.util.LinkedHashSet<String>();
++  var system=new java.util.LinkedHashSet<String>();
++  for(URL url:urls){
++   Path path=Path.of(url.toURI());
++   String file=path.getFileName().toString();
++   entries.add(path.toString());
++   if(url==urls[0]||file.equals("mixin-logging.jar")||file.startsWith("lwjgl-")||file.startsWith("jna-")||file.startsWith("oshi-"))
++    system.add(path.toString());
++  }
++  System.setProperty("java.class.path",String.join(java.io.File.pathSeparator,entries));
++  System.setProperty("fabric.systemLibraries",String.join(java.io.File.pathSeparator,system));
++  System.setProperty("fabric.gameJarPath.client",Path.of(urls[1].toURI()).toString());
++  System.setProperty("fabric.gameVersion",gameVersion);
++  System.setProperty("fabric.noGui","true");
++  if("1.20.1".equals(gameVersion)&&ModuleLayer.boot().findModule("java.net.http").isEmpty()){
++   Path compat=Path.of(urls[0].toURI()).resolveSibling("mcvr-java17-compat.jar");
++   if(!Files.isRegularFile(compat))throw new java.io.IOException("Missing Java 17 compatibility JAR");
++   String extra=System.getProperty("fabric.addMods","");
++   String additions=extra.isEmpty()?compat.toString():extra+java.io.File.pathSeparator+compat;
++   System.setProperty("fabric.addMods",additions);
++  }
++ }
+  private static URL[] readLaunch(Path path,String ticket)throws Exception {
+   byte[] key=java.util.HexFormat.of().parseHex(ticket.substring(4));
+   byte[] encoded;
+@@ -49,6 +146,8 @@ public final class HelloLts {
+    if(argc<2||argc>64)throw new java.io.IOException("Invalid launch options");
+    gameArgs=new String[argc];
+    for(int i=0;i<argc;i++)gameArgs[i]=in.readUTF();
++   fabric=in.available()>0;
++   if(fabric)urls=withFabric(urls,in);
+    if(in.read()!=-1)throw new java.io.IOException("Unexpected launch data");
+    assetIndex=option("--assetIndex");
+    if(!gameVersion.equals(option("--version")))throw new java.io.IOException("Game release mismatch");
+@@ -221,11 +320,36 @@ public final class HelloLts {
+   }
+  }
+ 
+- private static void sampleWorldThreads(PrintWriter out) {
++ private static void sampleWorldThreads(PrintWriter out,Thread startup) {
+   int count=0;
+-  for(var entry:Thread.getAllStackTraces().entrySet()) {
++  var traces=Thread.getAllStackTraces();
++  int io=0, workers=0, netty=0, fork=0, chunk=0, kotlin=0;
++  int waitingMain=0, waitingIo=0, server=0, sound=0;
++  for(Thread t:traces.keySet()){
++   String n=t.getName();
++   if(n.equals("Server thread"))server=t.getState().ordinal()+1;
++   if(n.startsWith("Sound engine"))sound++;
++   if(n.startsWith("Worker-Main")||n.startsWith("IO-Worker")){
++    for(var frame:traces.get(t)){
++     if(frame.getClassName().equals("java.util.concurrent.CompletableFuture") &&
++        (frame.getMethodName().equals("waitingGet")||frame.getMethodName().equals("timedGet"))){
++      if(n.startsWith("Worker-Main"))waitingMain++;else waitingIo++;
++      break;
++     }
++    }
++   }
++   if(n.startsWith("IO-Worker"))io++;
++   else if(n.startsWith("Worker-"))workers++;
++   else if(n.startsWith("Netty"))netty++;
++   else if(n.startsWith("ForkJoinPool"))fork++;
++   else if(n.startsWith("Chunk Render"))chunk++;
++   else if(n.startsWith("DefaultDispatcher"))kotlin++;
++  }
++  out.println("Waits "+waitingMain+" "+waitingIo+" "+server+" "+sound);
++  out.println("Pools "+traces.size()+" "+io+" "+workers+" "+netty+" "+fork+" "+chunk+" "+kotlin);
++  for(var entry:traces.entrySet()) {
+    Thread thread=entry.getKey();
+-   String name=thread.getName();
++   String name=thread==startup?"Render thread":thread.getName();
+    if(!(name.equals("Server thread") || name.equals("Render thread") ||
+         name.startsWith("Worker-") || name.startsWith("IO-Worker") ||
+         name.startsWith("ForkJoinPool") || name.startsWith("Netty")))continue;
+@@ -238,15 +362,16 @@ public final class HelloLts {
+  }
+ 
+  private static Thread watchWorld(Path root) {
++  Thread startup=Thread.currentThread();
+   Thread observer=new Thread(()->{
+    try(PrintWriter out=new PrintWriter(Files.newBufferedWriter(root.resolve("mc120-java17-threads.log")))) {
+     long start=System.nanoTime();
+     out.println("Processors="+Runtime.getRuntime().availableProcessors()+" max.bg.threads="+System.getProperty("max.bg.threads"));
+     out.flush();
+-    for(int i=0;i<24;i++) {
+-     Thread.sleep(i==0?60000:15000);
++    for(int i=0;i<(fabric?140:24);i++) {
++     Thread.sleep(fabric?(i<120?1000:15000):(i==0?60000:15000));
+      out.println("Snapshot ms="+(System.nanoTime()-start)/1000000);
+-     sampleWorldThreads(out);
++     sampleWorldThreads(out,startup);
+      if(out.checkError())break;
+     }
+    } catch(InterruptedException stopped) {
+@@ -315,9 +440,43 @@ public final class HelloLts {
+    try { observer=watchWorld(root); }
+    catch(Throwable failure) { stage("Cannot start world observer: "+failure); }
+   }
+-  stage("Invoking original Minecraft "+gameVersion+(gameArgs==null?" demo":" Vanilla instance"));
++  stage("Java 17 max MiB "+Runtime.getRuntime().maxMemory()/1048576L);
++  stage("Invoking original Minecraft "+gameVersion+(gameArgs==null?" demo":fabric?" Fabric instance":" Vanilla instance"));
+   try {
+-   Class<?> main = Class.forName("net.minecraft.client.main.Main", true, loader);
++   if(fabric){
++    configureFabric(((URLClassLoader)loader).getURLs());
++    stage("Fabric KnotClient selected");
++    Path cache=Path.of(option("--gameDir")).resolve(".fabric");
++    stage(Files.exists(cache.resolve("remappedJars"))&&Files.exists(cache.resolve("processedMods"))
++          ?"Fabric cache visible":"Fabric cache missing");
++    // Check the same ZipFS lifecycle that TinyRemapper needs, without
++    // modifying its output or sharing paths or exception text in the report.
++    Path probe=null;
++    try{
++     probe=Files.createTempDirectory(cache.resolve("remappedJars"),"mcvr-check-");
++     Path file=probe.resolve("check.jar.tmp");
++     try(var zip=java.nio.file.FileSystems.newFileSystem(file,java.util.Map.of("create","true"))){
++      stage(zip.isReadOnly()?"Fabric ZipFS read only":"Fabric ZipFS writable");
++      if(!zip.isReadOnly())Files.writeString(zip.getPath("/probe"),"ok");
++     }
++     try(var zip=java.nio.file.FileSystems.newFileSystem(file)){
++      if(Files.exists(zip.getPath("/probe"))&&"ok".equals(Files.readString(zip.getPath("/probe"))))
++       stage("Fabric ZipFS round trip passed");
++     }
++    }catch(Exception problem){stage("Fabric ZipFS check failed");}
++    finally{
++     if(probe!=null)try{Files.deleteIfExists(probe.resolve("check.jar.tmp"));Files.deleteIfExists(probe);}
++     catch(Exception ignored){stage("Fabric ZipFS cleanup failed");}
++    }
++    Path client=Path.of(System.getProperty("fabric.gameJarPath.client"));
++    stage(Files.exists(client)?"Fabric client visible":"Fabric client missing");
++    boolean visible=true;
++    for(URL entry:((URLClassLoader)loader).getURLs())
++     if(!Files.exists(Path.of(entry.toURI())))visible=false;
++    stage(visible?"Fabric classpath visible":"Fabric classpath incomplete");
++   }
++   Class<?> main = Class.forName(fabric?KNOT:"net.minecraft.client.main.Main", true, loader);
++   if(fabric)stage("Fabric KnotClient initialized");
+    nativeStage(14);
+    main.getMethod("main", String[].class).invoke(null, (Object) args);
+   } catch (Throwable failure) {
+@@ -405,9 +564,11 @@ public final class HelloLts {
+    nativeStage(11);
+    // One coherent owner for the complete old binding, overlay and original game.
+    nativeStage(12);
+-   try(URLClassLoader loader=new URLClassLoader(urls,ClassLoader.getPlatformClassLoader());
++   try(URLClassLoader loader=fabric?new HelloLts(urls):new URLClassLoader(urls,ClassLoader.getPlatformClassLoader());
+        var mount=mountClient(urls[1])) {
+     checkResources(loader,mount);
++    // Knot remaps the game JAR and manages its own ZipFS lifecycle.
++    if(fabric)mount.close();
+     nativeStage(13);
+     ClassLoader previous=Thread.currentThread().getContextClassLoader();
+     Thread.currentThread().setContextClassLoader(loader);
+@@ -466,5 +627,4 @@ public final class HelloLts {
+    return major;
+   }
+  }
+- private HelloLts() { }
+ }
+diff --git a/client/java17_bootstrap/fabric-compat/Diagnostic.java b/client/java17_bootstrap/fabric-compat/Diagnostic.java
+new file mode 100644
+index 0000000..5ba91f0
+--- /dev/null
++++ b/client/java17_bootstrap/fabric-compat/Diagnostic.java
+@@ -0,0 +1,7 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++package javax.tools;
++
++// Only the log levels referenced from MessageRouter, not a compiler implementation.
++public interface Diagnostic {
++ enum Kind { ERROR, WARNING, MANDATORY_WARNING, NOTE, OTHER }
++}
+diff --git a/client/java17_bootstrap/fabric-compat/Messager.java b/client/java17_bootstrap/fabric-compat/Messager.java
+new file mode 100644
+index 0000000..2b99a41
+--- /dev/null
++++ b/client/java17_bootstrap/fabric-compat/Messager.java
+@@ -0,0 +1,7 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++package javax.annotation.processing;
++
++// Mixin's runtime logger implements the two-argument method even without javac.
++public interface Messager {
++ void printMessage(javax.tools.Diagnostic.Kind kind, CharSequence text);
++}
+diff --git a/client/java17_bootstrap/heap.hpp b/client/java17_bootstrap/heap.hpp
+new file mode 100644
+index 0000000..8f6413e
+--- /dev/null
++++ b/client/java17_bootstrap/heap.hpp
+@@ -0,0 +1,46 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#pragma once
++#include "../launcher/mcvr_heap.hpp"
++#include <cstring>
++
++namespace java17_heap {
++inline const char* selected(int argc, char** argv) {
++ using namespace mcvr_heap;
++ constexpr Profile choices[]={compact,size5,size6,size7,standard,test10};
++ for(int i=0;i+1<argc;i++){
++  if(!argv[i]||!argv[i+1]||std::strcmp(argv[i],"--mcvr-heap"))continue;
++  for(auto p:choices)if(!std::strcmp(argv[i+1],p.maximum))return p.maximum;
++  break;
++ }
++ return fallback.maximum;
++}
++}
++
++// Runtime 339, HotSpot 17 virtualspace.cpp. Extend the PS5 direct-heap
++// path only for these workers (Serial, uncompressed, NMT off). Keep the
++// VM's own backing store, release path and ReservedSpace field layout.
++extern "C" {
++extern bool UseSerialGC, UseCompressedOops;
++int mcvr_page_size() asm("_ZN2os12vm_page_sizeEv");
++void mcvr_members(void*,char*,size_t,size_t,size_t,bool,bool)
++ asm("_ZN13ReservedSpace18initialize_membersEPcmmmbb");
++void __real__ZN17ReservedHeapSpaceC1EmmmPKc(void*,size_t,size_t,size_t,const char*);
++}
++char* ps5_reserve_direct_heap(size_t,size_t);
++static void heap_stage(const char*);
++extern "C" void __wrap__ZN17ReservedHeapSpaceC1EmmmPKc(
++ void* self,size_t bytes,size_t alignment,size_t page,const char* file){
++ constexpr size_t gib=1ULL<<30;
++ if(bytes>2*gib && bytes<=10*gib && !file && UseSerialGC && !UseCompressedOops &&
++    page==static_cast<size_t>(mcvr_page_size())){
++  if(char* base=ps5_reserve_direct_heap(bytes,alignment)){
++   // Zero-size construction initializes the empty reservation and file descriptor.
++   __real__ZN17ReservedHeapSpaceC1EmmmPKc(self,0,alignment,page,nullptr);
++   mcvr_members(self,base,bytes,alignment,page,true,false);
++   heap_stage("Java 17 direct heap reserved");
++   return;
++  }
++  heap_stage("Java 17 direct heap unavailable, trying ordinary reservation");
++ }
++ __real__ZN17ReservedHeapSpaceC1EmmmPKc(self,bytes,alignment,page,file);
++}
+diff --git a/client/java17_bootstrap/mcvr-compat/OfflineUpdates.java b/client/java17_bootstrap/mcvr-compat/OfflineUpdates.java
+new file mode 100644
+index 0000000..7c06b26
+--- /dev/null
++++ b/client/java17_bootstrap/mcvr-compat/OfflineUpdates.java
+@@ -0,0 +1,23 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++package mcvr.java17.mixin;
++
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Pseudo;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++// Mod Menu initializes its HTTP client even when the update setting is off.
++// Preserve logger setup, the menu UI and local configuration screens.
++@Pseudo
++@Mixin(targets="com.terraformersmc.modmenu.util.ModrinthUtil", remap=false)
++abstract class OfflineUpdates {
++    @Inject(method="<clinit>", at=@At(value="INVOKE",
++        target="Ljava/net/http/HttpClient;newHttpClient()Ljava/net/http/HttpClient;"),
++        cancellable=true, require=0)
++    private static void mcvrSkipClient(CallbackInfo ci) { ci.cancel(); }
++
++    @Inject(method={"checkForUpdates()V","triggerV2DeprecatedToast()V"},
++        at=@At("HEAD"), cancellable=true, require=0)
++    private static void mcvrSkipUpdate(CallbackInfo ci) { ci.cancel(); }
++}
+diff --git a/client/java17_bootstrap/mcvr-compat/WorldIo.java b/client/java17_bootstrap/mcvr-compat/WorldIo.java
+new file mode 100644
+index 0000000..66be022
+--- /dev/null
++++ b/client/java17_bootstrap/mcvr-compat/WorldIo.java
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++package mcvr.java17.mixin;
++
++import java.util.concurrent.*;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Redirect;
++
++// Fabric 1.20.1 Util.ioPool. Preserve the game's naming, error handling
++// and shutdown. Queue overlapping requests instead of creating a thread
++// per outstanding operation during integrated-server startup.
++@Mixin(targets="net.minecraft.class_156", remap=false)
++abstract class WorldIo {
++    // Keep Minecraft's original ForkJoinPool. Managed waits may need
++    // compensation threads to run completions queued on that same pool.
++    @Redirect(method="method_27959()Ljava/util/concurrent/ExecutorService;",
++        at=@At(value="INVOKE", target="Ljava/util/concurrent/Executors;newCachedThreadPool(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;"))
++    private static ExecutorService mcvrWorldIo(ThreadFactory factory) {
++        if (!Boolean.getBoolean("mcvr.vs2.limitWorldIo")) return Executors.newCachedThreadPool(factory);
++        var pool=new ThreadPoolExecutor(3,3,10L,TimeUnit.SECONDS,new LinkedBlockingQueue<>(),factory);
++        pool.allowCoreThreadTimeOut(true);
++        return pool;
++    }
++}
+diff --git a/client/java17_bootstrap/mcvr-compat/fabric.mod.json b/client/java17_bootstrap/mcvr-compat/fabric.mod.json
+new file mode 100644
+index 0000000..0582d1b
+--- /dev/null
++++ b/client/java17_bootstrap/mcvr-compat/fabric.mod.json
+@@ -0,0 +1,10 @@
++{
++  "schemaVersion": 1,
++  "id": "mcvr_java17_compat",
++  "version": "1.0.0",
++  "name": "MCVR Java 17 Compatibility",
++  "description": "Disables Mod Menu's HTTP updater on the PS5 Java 17 runtime.",
++  "license": "GPL-3.0-or-later",
++  "environment": "client",
++  "mixins": ["mcvr-java17.mixins.json"]
++}
+diff --git a/client/java17_bootstrap/mcvr-compat/mcvr-java17.mixins.json b/client/java17_bootstrap/mcvr-compat/mcvr-java17.mixins.json
+new file mode 100644
+index 0000000..18bcdb6
+--- /dev/null
++++ b/client/java17_bootstrap/mcvr-compat/mcvr-java17.mixins.json
+@@ -0,0 +1,7 @@
++{
++  "required": true,
++  "minVersion": "0.8",
++  "package": "mcvr.java17.mixin",
++  "compatibilityLevel": "JAVA_17",
++  "client": ["OfflineUpdates"]
++}
+diff --git a/client/java17_bootstrap/mcvr_nio_access.c b/client/java17_bootstrap/mcvr_nio_access.c
+new file mode 100644
+index 0000000..e75f5fb
+--- /dev/null
++++ b/client/java17_bootstrap/mcvr_nio_access.c
+@@ -0,0 +1,44 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++#include <errno.h>
++#include <fcntl.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++// Java 17's exists0 uses F_OK, whereas the port's descriptor fallback only
++// covers R_OK. For MCVR files verify an actual read-only open and file type.
++// ZipFS uses W_OK for its new output JAR. Only for instance Fabric cache
++// files, confirm write access with a real non-creating, non-truncating open.
++// The original JAR, packaged files and other permission checks are unchanged.
++int mcvr_nio_access(const char *path, int mode) {
++    int result = access(path, mode);
++    if (result == 0 || (mode != F_OK && mode != W_OK) || !path || path[0] != '/') return result;
++    int error = errno;
++    static const char *const roots[] = {"/app0/assets/java17/extra/", LTS_NIO_ROOTS};
++    if (strstr(path, "/../") || !strcmp(strrchr(path, '/'), "/..")) return result;
++    for (unsigned i = 0; i < sizeof roots / sizeof *roots; ++i) {
++        if (strncmp(path, roots[i], strlen(roots[i]))) continue;
++        if (mode == W_OK) {
++            const char *instance = path + strlen(roots[i]);
++            const char *game = strchr(instance, '/');
++            const char cache[] = "/game/.fabric/";
++            if (!strstr(roots[i], "/instances/") || !game || game == instance ||
++                strncmp(game, cache, sizeof cache - 1)) return result;
++        }
++        int flags = mode == W_OK ? O_WRONLY : O_RDONLY;
++        int fd;
++        do { fd = open(path, flags | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC); }
++        while (fd < 0 && errno == EINTR);
++        // Files.createDirectories must see ENOENT while walking up to an
++        // existing parent. Preserve genuine permission errors.
++        if (fd < 0 && errno == ENOENT) return -1;
++        if (fd >= 0) {
++            struct stat st;
++            int ok = fstat(fd, &st) == 0 && (S_ISREG(st.st_mode) || (mode == F_OK && S_ISDIR(st.st_mode)));
++            if (close(fd) == 0 && ok) return 0;
++        }
++        break;
++    }
++    errno = error;
++    return result;
++}
 diff --git a/client/java17_bootstrap/startup.cpp b/client/java17_bootstrap/startup.cpp
-index a315f5a..ab81e78 100644
+index a315f5a..4752d86 100644
 --- a/client/java17_bootstrap/startup.cpp
 +++ b/client/java17_bootstrap/startup.cpp
-@@ -53,6 +53,7 @@ extern "C" int client_ps5_audio_event_preinit();
+@@ -15,6 +15,11 @@
+ #include <sys/stat.h>
+ #include <cstdlib>
+ #include <unistd.h>
++#ifdef PROSPERO_JAVA17_WORKER
++#include "heap.hpp"
++#include "thread_stacks.hpp"
++static const char* worker_heap=mcvr_heap::fallback.maximum;
++#endif
+ extern "C" int ps5shaderc_fault_begin(void);
+ // The Java 17 exception trace extension does not exist in the Java 21 VM.
+ #ifdef JNI_VERSION_21
+@@ -53,6 +58,7 @@ extern "C" int client_ps5_audio_event_preinit();
  extern "C" int sceAudioOutInit();
  extern "C" int sceAudioOutOpen(int, int, int, unsigned, unsigned, unsigned);
  extern "C" int sceAudioOutClose(int);
@@ -10,8 +548,34 @@ index a315f5a..ab81e78 100644
  extern "C" jint ps5_ps5openal_JNI_OnLoad(JavaVM*, void*);
  extern "C" {
  int client_ps5_audio_early_init_result = INT32_MIN;
-@@ -363,15 +364,14 @@ void run(int i){
+@@ -329,6 +335,7 @@ void run(int i){
+   // workers run the checks sequentially on the same thread.
+   if(!read_entry_class()){finish(i,-1717,"Entry class preflight failed");return;}
+   stage("Java 17 worker entry class buffered before VM creation");
++  stage(worker_heap);
+ #endif
+   JavaVMOption options[]={
+ #ifdef JNI_VERSION_21
+@@ -352,26 +359,30 @@ void run(int i){
+    {const_cast<char*>("-XX:-UseCompressedOops"),nullptr},
+ #ifdef PROSPERO_JAVA17_EARLY_HEAP
+    // The direct reservation already backs the maximum heap. The 3.3.1
+-   // worker sees heavy promotion during first-world load on 1.18. Keep both
+-   // generations at full capacity and allow more short-lived survivors.
++   // worker sees heavy promotion during first-world load on 1.18. Keep a 2 GiB
++   // initial heap and allow more short-lived survivors.
+    {const_cast<char*>("-Xms2048m"),nullptr},
+    {const_cast<char*>("-XX:SurvivorRatio=5"),nullptr},
+    {const_cast<char*>("-XX:MetaspaceSize=96m"),nullptr},
+ #else
+    {const_cast<char*>("-Xms1024m"),nullptr},
+ #endif
++#ifdef PROSPERO_JAVA17_WORKER
++   {const_cast<char*>(worker_heap),nullptr},
++   {const_cast<char*>("-XX:NativeMemoryTracking=off"),nullptr},
++#else
     {const_cast<char*>("-Xmx2048m"),nullptr},
++#endif
  #endif
     {const_cast<char*>("-XX:UseAVX=0"),nullptr},{const_cast<char*>("-XX:UseSSE=2"),nullptr},
 -#if defined(PROSPERO_JAVA17_WORKER) && !defined(JNI_VERSION_21)
@@ -31,7 +595,7 @@ index a315f5a..ab81e78 100644
  #else
     // Minecraft 1.20 derives its worker count from availableProcessors minus one.
     {const_cast<char*>("-XX:ActiveProcessorCount=6"),nullptr},
-@@ -393,6 +393,9 @@ void run(int i){
+@@ -393,6 +404,9 @@ void run(int i){
     {const_cast<char*>("-XX:-CreateCoredumpOnCrash"),nullptr},
     {const_cast<char*>("-XX:ErrorFile=/download0/java" LTS_MAJOR "-hs-error-%p.log"),nullptr},
     {const_cast<char*>("-Xlog:class+init=info,gc=info,os+thread=info,jni+resolve=debug:file=/download0/java" LTS_MAJOR "-startup-070-%p.log:uptimemillis,tid,tags:filecount=0"),nullptr},
@@ -41,7 +605,7 @@ index a315f5a..ab81e78 100644
     {const_cast<char*>("vfprintf"),reinterpret_cast<void*>(&print_vm)},
     {const_cast<char*>("exit"),reinterpret_cast<void*>(&exit_vm)},{const_cast<char*>("abort"),reinterpret_cast<void*>(&abort_vm)}
    };
-@@ -403,6 +406,24 @@ void run(int i){
+@@ -403,6 +417,27 @@ void run(int i){
    unsigned owned=ps5shaderc_fault_extended_status(&errors);
    if(logfile){std::fprintf(logfile,"Fault recorder handlers=%d owned=0x%x errors=0x%x anchor=%p\n",handlers,owned,errors,reinterpret_cast<void*>(&run));std::fflush(logfile);}
    if(handlers!=4){ps5shaderc_fault_end();finish(i,-1721,"Incomplete startup fault recorder");return;}
@@ -63,10 +627,13 @@ index a315f5a..ab81e78 100644
 +#if defined(PROSPERO_JAVA17_WORKER) && !defined(JNI_VERSION_21)
 +  stage("Serial GC, 3 processors, 2 background workers");
 +#endif
++#ifdef PROSPERO_JAVA17_WORKER
++  worker_stacks::initialize();
++#endif
    stage("Entering genuine Java " LTS_MAJOR " JNI_CreateJavaVM");
    int rc=JNI_CreateJavaVM(&vm,reinterpret_cast<void**>(&env),&args);
    ps5shaderc_fault_end();
-@@ -419,10 +440,8 @@ void run(int i){
+@@ -419,10 +454,8 @@ void run(int i){
    stage("Installing row3 fault scope and entering JNI consumer checks");
    int handlers=ps5shaderc_fault_begin();
    if(handlers!=4){ps5shaderc_fault_end();finish(i,-1723,"Incomplete row3 fault recorder");return;}
@@ -79,6 +646,176 @@ index a315f5a..ab81e78 100644
  #ifndef JNI_VERSION_21
    JVM_PS5SetExceptionTraceEnabled(false);
  #endif
+@@ -517,7 +550,9 @@ extern "C" void client_input_present_note(const char* event, unsigned, long long
+ extern "C" const char* prospero_gpu_display_name() { return "PS5 AMD Radeon"; }
+ 
+ #ifdef PROSPERO_JAVA17_WORKER
++static void heap_stage(const char* message){stage(message);}
+ int main(int argc,char** argv){
++ worker_heap=java17_heap::selected(argc,argv);
+  for(int i=0;i+1<argc;i++)if(argv[i]&&argv[i+1]&&!std::strcmp(argv[i],"--prospero-java17")){
+   auto value=argv[i+1];
+   if(std::strlen(value)==68&&!std::strncmp(value,PROSPERO_JAVA17_WORKER "-",4)
+diff --git a/client/java17_bootstrap/thread_stacks.hpp b/client/java17_bootstrap/thread_stacks.hpp
+new file mode 100644
+index 0000000..c8a0866
+--- /dev/null
++++ b/client/java17_bootstrap/thread_stacks.hpp
+@@ -0,0 +1,154 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#pragma once
++#include <pthread.h>
++#include <sys/mman.h>
++#include <stdint.h>
++#include <errno.h>
++#include <string.h>
++#include <unistd.h>
++
++// Java 17's detached HotSpot workers can run out of flexible stack memory
++// independently of the heap. Like the Java 25 port, own fallback stacks
++// through pthread_join, including the thread's TLS destructors.
++extern "C" {
++int64_t sceKernelGetDirectMemorySize();
++int sceKernelAllocateDirectMemory(int64_t,int64_t,size_t,size_t,int,int64_t*);
++int sceKernelMapDirectMemory(void**,size_t,int,int,int64_t,size_t);
++int sceKernelMunmap(void*,size_t);
++int sceKernelReleaseDirectMemory(int64_t,size_t);
++bool __real__ZN2os18pd_uncommit_memoryEPcmb(char*,size_t,bool);
++}
++static void heap_stage(const char*);
++namespace worker_stacks {
++constexpr size_t page=16384, budget=64ULL<<20;
++using Entry=void*(*)(void*);
++struct Slot {
++ pthread_attr_t attr;
++ bool valid, used, running;
++ unsigned done;
++ size_t bytes;
++ int64_t physical;
++ void* base;
++ pthread_t thread;
++ Entry func;
++ void* arg;
++};
++static Slot slots[64]{};
++static size_t held;
++static pthread_mutex_t mutex=PTHREAD_MUTEX_INITIALIZER;
++static bool available;
++struct Lock {
++ Lock(){pthread_mutex_lock(&mutex);}
++ ~Lock(){pthread_mutex_unlock(&mutex);}
++};
++static bool contains(char* p,size_t bytes){
++ Lock guard;
++ for(auto& s:slots){
++  if(!s.base||bytes>s.bytes)continue;
++  uintptr_t offset=(uintptr_t)p-(uintptr_t)s.base;
++  if(offset<=s.bytes-bytes)return true;
++ }
++ return false;
++}
++static void release(Slot& s){
++ Lock guard;
++ // Quarantine a failed release rather than reuse uncertain backing.
++ if(s.base && sceKernelMunmap(s.base,s.bytes))return;
++ s.base=nullptr;
++ if(s.physical>=0 && sceKernelReleaseDirectMemory(s.physical,s.bytes))return;
++ held-=s.bytes;
++ s.used=false;
++}
++static void* start(void* ptr){
++ auto& s=*static_cast<Slot*>(ptr);
++ void* result=s.func(s.arg);
++ __atomic_store_n(&s.done,1u,__ATOMIC_RELEASE);
++ return result;
++}
++static void collect(){
++ for(auto& s:slots){
++  {
++   Lock guard;
++   if(!s.running||!__atomic_load_n(&s.done,__ATOMIC_ACQUIRE))continue;
++   s.running=false;
++  }
++  if(!pthread_join(s.thread,nullptr))release(s);
++ }
++}
++static void* reaper(void*){
++ for(;;){usleep(100000);collect();}
++ return nullptr;
++}
++static void initialize(){
++ // Acquire reusable attributes before HotSpot and the renderer compete
++ // for flexible memory. A slot is reused only after its thread is joined.
++ for(auto& s:slots){
++  s.valid=!pthread_attr_init(&s.attr) &&
++          !pthread_attr_setdetachstate(&s.attr,PTHREAD_CREATE_JOINABLE) &&
++          !pthread_attr_setguardsize(&s.attr,0);
++ }
++ pthread_attr_t a;
++ if(pthread_attr_init(&a))return;
++ pthread_t t;
++ available=!pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED) &&
++           !pthread_attr_setstacksize(&a,128*1024) && !pthread_create(&t,&a,reaper,nullptr);
++ pthread_attr_destroy(&a);
++ heap_stage(available?"Stack fallback ready":"Stack fallback unavailable");
++}
++static int create(pthread_t* out,size_t bytes,Entry f,void* arg){
++ if(!available||!bytes||bytes>budget){heap_stage("Stack retry size or unavailable");return EAGAIN;}
++ bytes=(bytes+page-1)&~(page-1);
++ Slot* chosen=nullptr;
++ {
++  Lock guard;
++  if(bytes>budget-held){heap_stage("Stack retry budget");return EAGAIN;}
++  for(auto& s:slots)if(s.valid&&!s.used){
++   s.used=true;s.bytes=bytes;s.physical=-1;s.done=0;
++   held+=bytes;chosen=&s;break;
++  }
++ }
++ if(!chosen){heap_stage("Stack retry attributes");return EAGAIN;}
++ auto& s=*chosen;
++ int64_t physical=-1;
++ if(sceKernelAllocateDirectMemory(0,sceKernelGetDirectMemorySize(),bytes,page,12,&physical)){
++  heap_stage("Stack retry allocation");release(s);return EAGAIN;
++ }
++ s.physical=physical;
++ void* base=reinterpret_cast<void*>(uintptr_t(0x1000000000ULL));
++ if(sceKernelMapDirectMemory(&base,bytes,PROT_READ|PROT_WRITE,0,physical,page)){
++  heap_stage("Stack retry mapping");release(s);return EAGAIN;
++ }
++ {Lock guard;s.base=base;}
++ memset(base,0,bytes);
++ s.func=f;s.arg=arg;
++ int rc=pthread_attr_setstack(&s.attr,base,bytes);
++ if(rc){heap_stage("Stack retry setstack");release(s);return rc;}
++ rc=pthread_create(&s.thread,&s.attr,start,&s);
++ if(rc){heap_stage(rc==EAGAIN?"Stack retry pthread EAGAIN":"Stack retry pthread error");release(s);return rc;}
++ *out=s.thread;
++ {Lock guard;s.running=true;}
++ return 0;
++}
++}
++// Only the embedded JVM object redirects pthread_create here.
++extern "C" int mcvr_jvm_create(pthread_t* out,const pthread_attr_t* attr,
++                              worker_stacks::Entry entry,void* arg){
++ int rc=pthread_create(out,attr,entry,arg);
++ if(rc!=EAGAIN||!attr)return rc;
++ int saved=errno,mode=0;
++ size_t bytes=0;
++ if(!pthread_attr_getdetachstate(attr,&mode)&&mode==PTHREAD_CREATE_DETACHED &&
++    !pthread_attr_getstacksize(attr,&bytes)){
++  int retry=worker_stacks::create(out,bytes,entry,arg);
++  heap_stage(retry?"Stack fallback failed":"Stack fallback started");
++  if(!retry)rc=0;
++ }
++ errno=saved;
++ return rc;
++}
++// Ordinary BSD uncommit can replace a mapping. Keep direct-backed stack
++// guard pages in their original mapping until the matching join.
++extern "C" bool __wrap__ZN2os18pd_uncommit_memoryEPcmb(char* base,size_t bytes,bool exec){
++ if(!exec && worker_stacks::contains(base,bytes))return mprotect(base,bytes,PROT_NONE)==0;
++ return __real__ZN2os18pd_uncommit_memoryEPcmb(base,bytes,exec);
++}
 diff --git a/client/launcher/branding_logo.hpp b/client/launcher/branding_logo.hpp
 index d2dd665..5291acd 100644
 --- a/client/launcher/branding_logo.hpp
@@ -1063,7 +1800,7 @@ index 703acd3..62ecaa0 100644
   boolean exists(){return Files.isRegularFile(root.resolve("session"),LinkOption.NOFOLLOW_LINKS);}
   synchronized void clear()throws Exception{if(Files.isSymbolicLink(root))throw new java.io.IOException("Unsafe account storage");Files.deleteIfExists(root.resolve("session"));Files.deleteIfExists(root.resolve("session.tmp"));Files.deleteIfExists(root.resolve("key"));}
 diff --git a/client/launcher/java/ProsperoDependencies.java b/client/launcher/java/ProsperoDependencies.java
-index e8c16f0..d235ae0 100644
+index e8c16f0..98dafb5 100644
 --- a/client/launcher/java/ProsperoDependencies.java
 +++ b/client/launcher/java/ProsperoDependencies.java
 @@ -100,10 +100,13 @@ final class ProsperoDependencies {
@@ -1091,6 +1828,76 @@ index e8c16f0..d235ae0 100644
    boolean active=cobblemonJava25(scan.roots.get("cobblemon"),version,Integer.toString(Runtime.version().feature()));
    Path file=game.resolve("config/fabric_loader_dependencies.json"),owner=game.resolve("config/.prosperocraft-cobblemon-java");
    ProsperoDownloads.noLinks(file);ProsperoDownloads.noLinks(owner);
+@@ -165,7 +169,7 @@ final class ProsperoDependencies {
+    for(Module mod:new HashSet<>(chosen.values()))for(var dep:mod.depends.entrySet())requirements.computeIfAbsent(dep.getKey(),k->new ArrayList<>()).add(new Need(mod.id,dep.getKey(),dep.getValue()));
+    var missing=new ArrayList<Need>();boolean changed=false;
+    for(var entry:requirements.entrySet()){
+-    String id=entry.getKey();String builtin=id.equals("minecraft")?game:id.equals("java")?Integer.toString(Runtime.version().feature()):id.equals("fabricloader")?versions==null?"0.20.1":versions.fabric:null;
++    String id=entry.getKey();String builtin=id.equals("minecraft")?game:id.equals("java")?(ProsperoVersions.java17(game)?"17":Integer.toString(Runtime.version().feature())):id.equals("fabricloader")?versions==null?"0.20.1":versions.fabric:null;
+     if(builtin!=null){for(Need need:entry.getValue())if(!(id.equals("java")&&cobblemonJava25(chosen.get(need.owner),game,builtin))&&!accepts(versions,builtin,need.versions))throw new IOException(need.owner+" requires "+id+" "+need.versions+"; installed "+builtin);continue;}
+     List<Module> candidates=scan.modules.get(id);if(candidates==null){missing.addAll(entry.getValue());continue;}
+     Module fixed=scan.roots.get(id),best=null;
+diff --git a/client/launcher/java/ProsperoFabric.java b/client/launcher/java/ProsperoFabric.java
+index 81d2a51..ba49f54 100644
+--- a/client/launcher/java/ProsperoFabric.java
++++ b/client/launcher/java/ProsperoFabric.java
+@@ -15,12 +15,15 @@ final class ProsperoFabric {
+  final Path cache;final ProsperoDownloads download;
+  ProsperoFabric(Path cache){this(cache,new ProsperoDownloads());}
+  ProsperoFabric(Path cache,ProsperoDownloads download){this.cache=cache;this.download=download;}
+- static void game(String version)throws IOException{if(!ProsperoVersions.legacy26(version)&&(version==null||!Prospero121.RELEASES.contains(version)))throw new IOException("Invalid Fabric game version");}
++ static boolean java17Supported(String version){
++  return "1.18".equals(version)||"1.20.1".equals(version)||"1.20.4".equals(version);
++ }
++ static void game(String version)throws IOException{if(!java17Supported(version)&&!ProsperoVersions.legacy26(version)&&(version==null||!Prospero121.RELEASES.contains(version)))throw new IOException("Invalid Fabric game version");}
+  Path receiptPath(String version)throws IOException{game(version);return cache.resolve("fabric/"+version+"/receipt.json");}
+  Receipt install(String version,ProsperoInstall.Progress progress,BooleanSupplier cancel)throws Exception {
+   game(version);Receipt previous=null;try{previous=read(version);verify(previous);}catch(Exception missing){}
+   // Keep a previously chosen, verified loader pinned when repairing an instance.
+-  String loader=ProsperoVersions.release121(version)?LOADER_121:previous==null?"":previous.loader;
++  String loader=(java17Supported(version)||ProsperoVersions.release121(version))?LOADER_121:previous==null?"":previous.loader;
+   if(loader.isEmpty())for(var row:download.json(META+version,cancel).getAsJsonArray()){
+    var l=row.getAsJsonObject().getAsJsonObject("loader");if(l.get("stable").getAsBoolean()){loader=l.get("version").getAsString();break;}
+   }
+@@ -47,8 +50,37 @@ final class ProsperoFabric {
+   if(receipt.files.isEmpty())throw new IOException("Fabric profile contains no libraries");
+   ProsperoInstall.active(cancel);ProsperoInstall.save(receiptPath(version),new Gson().toJson(receipt));progress.update("Fabric "+loader+" ready",1,1);return receipt;
+  }
+- Receipt read(String version)throws Exception {Path path=receiptPath(version);ProsperoDownloads.noLinks(path);if(Files.size(path)>256*1024)throw new IOException("Invalid Fabric receipt");Receipt r=new Gson().fromJson(Files.readString(path),Receipt.class);if(r==null||!version.equals(r.game)||!MAIN.equals(r.main)||r.loader==null||(ProsperoVersions.release121(version)&&!LOADER_121.equals(r.loader))||!r.loader.matches("[0-9][A-Za-z0-9.+_-]{0,60}")||r.files==null||r.files.isEmpty()||r.files.size()>64)throw new IOException("Repair the Fabric download");return r;}
++ Receipt read(String version)throws Exception {Path path=receiptPath(version);ProsperoDownloads.noLinks(path);if(Files.size(path)>256*1024)throw new IOException("Invalid Fabric receipt");Receipt r=new Gson().fromJson(Files.readString(path),Receipt.class);if(r==null||!version.equals(r.game)||!MAIN.equals(r.main)||r.loader==null||((java17Supported(version)||ProsperoVersions.release121(version))&&!LOADER_121.equals(r.loader))||!r.loader.matches("[0-9][A-Za-z0-9.+_-]{0,60}")||r.files==null||r.files.isEmpty()||r.files.size()>64)throw new IOException("Repair the Fabric download");return r;}
+  void verify(Receipt receipt)throws Exception {for(var e:receipt.files){Path p=ProsperoInstall.relative(cache,e.path);ProsperoDownloads.safe(e.pin.url());ProsperoDownloads.noLinks(p);if(!Files.isRegularFile(p)||Files.size(p)!=e.pin.size()||!ProsperoDownloads.hash(p,e.pin.algorithm()).equals(e.pin.hash()))throw new IOException("Fabric files need Repair download");}}
++ // Prepare the pinned loader's first-run directories in the launcher.
++ // Never replace a previously remapped client or follow a linked cache.
++ static void prepareJava17Cache(Path game,String version)throws IOException{
++  if(!java17Supported(version))throw new IOException("Unsupported Fabric cache version");
++  ProsperoStorageRoot.noLinks(game);
++  Path root=game.resolve(".fabric");
++  Path remaps=root.resolve("remappedJars");
++  for(Path dir:List.of(root,remaps,remaps.resolve("minecraft-"+version+"-"+LOADER_121),root.resolve("processedMods"))){
++   try{Files.createDirectory(dir);}
++   catch(FileAlreadyExistsException exists){
++    if(!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS))throw new IOException("Invalid Fabric cache folder",exists);
++   }
++  }
++ }
++ List<String> java17Libraries(String version)throws Exception{
++  if(!java17Supported(version))throw new IOException("Unsupported Java 17 Fabric version");
++  Receipt profile=read(version);
++  verify(profile);
++  var paths=new LinkedHashSet<String>();
++  for(var entry:profile.files){
++   String path=entry.path();
++   if(!path.startsWith("fabric/libraries/")||!path.endsWith(".jar")||!paths.add(path))
++    throw new IOException("Invalid Fabric library list");
++  }
++  if(!paths.contains("fabric/libraries/net/fabricmc/intermediary/"+version+"/intermediary-"+version+".jar")
++    ||!paths.contains("fabric/libraries/net/fabricmc/fabric-loader/"+profile.loader+"/fabric-loader-"+profile.loader+".jar"))
++   throw new IOException("Repair the Fabric loader and mappings");
++  return List.copyOf(paths);
++ }
+  java.net.URLClassLoader loader(Receipt receipt,java.net.URLClassLoader vanilla)throws Exception {
+   verify(receipt);
+   boolean matched=ProsperoVersions.release121(receipt.game);
 diff --git a/client/launcher/java/ProsperoGuestAccounts.java b/client/launcher/java/ProsperoGuestAccounts.java
 new file mode 100644
 index 0000000..cf15133
@@ -1288,8 +2095,37 @@ index 0000000..81c03ae
 +        return active + " GB active for all instances. Changes require restarting MCVR.";
 +    }
 +}
+diff --git a/client/launcher/java/ProsperoJava17.java b/client/launcher/java/ProsperoJava17.java
+index af559a5..42414f4 100644
+--- a/client/launcher/java/ProsperoJava17.java
++++ b/client/launcher/java/ProsperoJava17.java
+@@ -68,7 +68,11 @@ final class ProsperoJava17 {
+   return group;
+  }
+  static String prepare(Path path,Path cache,ProsperoInstall.Receipt r,String[] args)throws Exception{
++  return prepare(path,cache,r,args,java.util.List.of());
++ }
++ static String prepare(Path path,Path cache,ProsperoInstall.Receipt r,String[] args,java.util.List<String> fabric)throws Exception{
+   String group=binding(r);
++  if(!fabric.isEmpty()&&(!ProsperoFabric.java17Supported(r.version)||fabric.size()>64))throw new IOException("Invalid Java 17 Fabric profile");
+   var bytes=new ByteArrayOutputStream();
+   try(var out=new DataOutputStream(bytes)){
+    out.writeUTF(r.version);
+@@ -76,6 +80,12 @@ final class ProsperoJava17 {
+    for(String entry:r.classpath)out.writeUTF(ProsperoInstall.relative(cache,entry).toAbsolutePath().toString());
+    out.writeShort(args.length);
+    for(String value:args)out.writeUTF(value);
++   // Vanilla retains the original packet format. Only verified profile entries follow the arguments.
++   if(!fabric.isEmpty()){
++    out.writeUTF("fabric");
++    out.writeShort(fabric.size());
++    for(String entry:fabric)out.writeUTF(ProsperoInstall.relative(cache,entry).toAbsolutePath().toString());
++   }
+   }
+   if(bytes.size()>131044)throw new IOException("Java 17 launch options too large");
+   byte[] key=new byte[32],iv=new byte[12];
 diff --git a/client/launcher/java/ProsperoLauncher.java b/client/launcher/java/ProsperoLauncher.java
-index 1400ee9..f539b2b 100644
+index 1400ee9..dc2059e 100644
 --- a/client/launcher/java/ProsperoLauncher.java
 +++ b/client/launcher/java/ProsperoLauncher.java
 @@ -4,10 +4,308 @@ import java.util.*;
@@ -1620,7 +2456,7 @@ index 1400ee9..f539b2b 100644
 + private int previousIcon=1;
 + private String draftLoaderLabel(){return draftLoader==FABRIC_MCVR?"Fabric MCVR":draftLoader==1?"Fabric":"Vanilla";}
 + private void selectLoader(int choice)throws java.io.IOException {
-+  if(choice!=0&&draftJava17())throw new java.io.IOException("Java 17 versions require Vanilla");
++  if(choice!=0&&draftJava17()&&!(choice==1&&ProsperoFabric.java17Supported(versions.get(versionChoice).id())))throw new java.io.IOException("This loader is unavailable for the selected version");
 +  if(choice==FABRIC_MCVR){
 +   int index=0;
 +   while(index<versions.size()&&!ProsperoLibrary.VR_VERSION.equals(versions.get(index).id()))index++;
@@ -2209,7 +3045,7 @@ index 1400ee9..f539b2b 100644
   }
   private void installDefaultContent(ProsperoLibrary.Instance instance,int attempt)throws Exception {
 -  if(!instance.defaultContentPending||ProsperoModrinth.defaultMods(instance.loader).isEmpty())return;
-+  if(!instance.defaultContentPending||(!instance.psvr2&&ProsperoModrinth.defaultMods(instance.loader).isEmpty()))return;
++  if(ProsperoVersions.java17(instance.version)||!instance.defaultContentPending||(!instance.psvr2&&ProsperoModrinth.defaultMods(instance.loader).isEmpty()))return;
    try(var checker=fabric.dependencies(instance.version)){
 -   modrinth.installDefaults(library.game(instance),instance.version,instance.loader,checker,(text,done,size)->{
 +   ProsperoInstall.Progress progress=(text,done,size)->{
@@ -2233,16 +3069,23 @@ index 1400ee9..f539b2b 100644
     Path work = library.game(instance);
     if (modrinth.hasControlify(work)) {
      try { ProsperoControlifyGuidePreset.prepare(work); }
-@@ -451,7 +919,7 @@ public final class ProsperoLauncher {
+@@ -451,39 +919,47 @@ public final class ProsperoLauncher {
     }
    }
    microphone.prepare(); // Automatic system input; physical controller/system mute remains authoritative.
 -  installer.verify(installed);receipt=installed;if(java17)ProsperoJava17.binding(installed);loader=java17?null:installer.loader(installed);if("fabric".equals(instance.loader)){var f=fabric.read(instance.version);loader=fabric.loader(f,loader);fabricLoaderVersion=f.loader;}detail=instance;offlineLaunch=offline;localLaunchName=localProfileSelected()?library.settings().localPlayer:"";launchPrepared=true;launch=!awaitingTutorial;message="Starting "+instance.name;
-+  installer.verify(installed);receipt=installed;if(java17)verifyJava17Runtime(Path.of("/app0"),ProsperoJava17.binding(installed));loader=java17?null:installer.loader(installed);if("fabric".equals(instance.loader)){var f=fabric.read(instance.version);loader=fabric.loader(f,loader);fabricLoaderVersion=f.loader;}detail=instance;offlineLaunch=offline;localLaunchName=localProfileSelected()?library.settings().localPlayer:"";launchPrepared=true;launch=!awaitingTutorial;message="Starting "+instance.name;
++  installer.verify(installed);receipt=installed;if(java17)verifyJava17Runtime(Path.of("/app0"),ProsperoJava17.binding(installed));loader=java17?null:installer.loader(installed);if("fabric".equals(instance.loader)){var f=fabric.read(instance.version);if(java17)fabric.verify(f);else loader=fabric.loader(f,loader);fabricLoaderVersion=f.loader;}detail=instance;offlineLaunch=offline;localLaunchName=localProfileSelected()?library.settings().localPlayer:"";launchPrepared=true;launch=!awaitingTutorial;message="Starting "+instance.name;
   }
   static boolean supported(String version){return ProsperoVersions.java17(version)||"26.2".equals(version)||"26.3".equals(version)||snapshot(version)||Prospero121.supported(version,"vanilla");}
   static boolean supported(String version,String loader){
-@@ -464,6 +932,14 @@ public final class ProsperoLauncher {
+-  if(ProsperoVersions.java17(version))return "vanilla".equals(loader)&&supported(version);
++  if(ProsperoVersions.java17(version))return "vanilla".equals(loader)||("fabric".equals(loader)&&ProsperoFabric.java17Supported(version));
+   return ProsperoVersions.release121(version)?Prospero121.supported(version,loader):supported(version);}
+  static boolean experimental(String version,String loader){
+-  if(ProsperoVersions.java17(version))return "vanilla".equals(loader)&&!"1.20.1".equals(version);
++  if(ProsperoVersions.java17(version))return supported(version,loader)&&("fabric".equals(loader)||!"1.20.1".equals(version));
+   return Prospero121.experimental(version,loader);
+  }
   private static String java17Badge(String version){
    return ProsperoVersions.java17(version)&&experimental(version,"vanilla")?"  [Experimental]":"";
   }
@@ -2256,15 +3099,25 @@ index 1400ee9..f539b2b 100644
 + }
   static String java17Launch(String[] args)throws Exception{
    if(current.receipt==null||!ProsperoVersions.java17(current.receipt.version))return null;
-   if(!"vanilla".equals(current.detail.loader))throw new java.io.IOException("Java 17 currently supports Vanilla only");
-@@ -475,15 +951,12 @@ public final class ProsperoLauncher {
+-  if(!"vanilla".equals(current.detail.loader))throw new java.io.IOException("Java 17 currently supports Vanilla only");
+-  return ProsperoJava17.prepare(Path.of("/download0/prospero-java17.launch"),current.cacheRoot,current.receipt,args);
++  String version=current.receipt.version;
++  if(!supported(version,current.detail.loader))throw new java.io.IOException("Unsupported Java 17 loader");
++  List<String> libraries="fabric".equals(current.detail.loader)?current.fabric.java17Libraries(version):List.of();
++  if(!libraries.isEmpty())ProsperoFabric.prepareJava17Cache(current.library.game(current.detail),version);
++  return ProsperoJava17.prepare(Path.of("/download0/prospero-java17.launch"),current.cacheRoot,current.receipt,args,libraries);
+  }
+  static boolean developmentTest(String version,String loader){
+   if(ProsperoVersions.java17(version))return false;
+   return ProsperoGraphics.zink(version,loader)&&!Prospero121.supported(version,loader);}
   static boolean launchable(String version,String loader){return supported(version,loader)||developmentTest(version,loader);}
   private boolean draftJava17(){return !versions.isEmpty()&&ProsperoVersions.java17(versions.get(versionChoice).id());}
-  private void selectVanilla17(){if(draftJava17())draftLoader=0;}
+- private void selectVanilla17(){if(draftJava17())draftLoader=0;}
 - private boolean draftSupported(String version){
 -  // Selecting a Java 17 release switches the draft to Vanilla.
 -  return launchable(version,draftLoader==1&&!ProsperoVersions.java17(version)?"fabric":"vanilla");
 - }
++ private void selectVanilla17(){if(draftJava17()&&!supported(versions.get(versionChoice).id(),draftLoader==1?"fabric":"vanilla"))draftLoader=0;}
 + private boolean draftSupported(String version){return ProsperoVersions.java17(version)&&draftLoader<FABRIC_MCVR?launchable(version,"vanilla"):draftLoader>=FABRIC_MCVR?ProsperoLibrary.VR_VERSION.equals(version):launchable(version,draftLoader==1?"fabric":"vanilla");}
   private List<String> loaderChoices(){
 -  if(!draftJava17())return List.of("Vanilla",fabricLabel(),"NeoForge  [Coming soon]");
@@ -2272,11 +3125,11 @@ index 1400ee9..f539b2b 100644
    String soon="  [Coming soon]";
    return List.of(draftSupported(versions.get(versionChoice).id())?"Vanilla"+java17Badge(versions.get(versionChoice).id()):"Vanilla"+soon,
 -                 "Fabric"+soon,"NeoForge"+soon,"Forge"+soon);
-+                 "Fabric"+soon,"Fabric MCVR"+soon,"NeoForge"+soon);
++                 ProsperoFabric.java17Supported(versions.get(versionChoice).id())?"Fabric  [Experimental]":"Fabric"+soon,"Fabric MCVR"+soon,"NeoForge"+soon);
   }
   private String fabricLabel(){return "Fabric";}
   static boolean selectedZink(){return current.receipt!=null&&ProsperoGraphics.zink(current.receipt.version,current.detail.loader);}
-@@ -508,9 +981,8 @@ public final class ProsperoLauncher {
+@@ -508,9 +984,8 @@ public final class ProsperoLauncher {
    throw new IllegalArgumentException("Invalid keyboard direction");
   }
   private void beginName(int back){keyboardReturn=back;page=6;keyboard=back==12?(contentInstalled?installedQuery:contentQuery):back==5?detail.name:draftName;originalText=keyboard;key=0;}
@@ -2287,7 +3140,7 @@ index 1400ee9..f539b2b 100644
   }
   private void keyboard(int buttons)throws Exception {
    if((buttons&0x80)!=0)key=keyboardMove(key,-1);if((buttons&0x20)!=0)key=keyboardMove(key,1);
-@@ -524,148 +996,27 @@ public final class ProsperoLauncher {
+@@ -524,148 +999,27 @@ public final class ProsperoLauncher {
  
    if((buttons&0x4000)!=0&&keyboard.length()<keyboardLimit())keyboard+=chars.charAt(key);
    if((buttons&0x1000)!=0&&!keyboard.isEmpty())keyboard=keyboard.substring(0,keyboard.length()-1);
@@ -2447,7 +3300,7 @@ index 1400ee9..f539b2b 100644
   synchronized String[] tick(int buttons){
    int desktopTag=buttons>>>28;
    boolean action=desktopTag==0?(buttons&0xf008)!=0:
-@@ -676,7 +1027,6 @@ public final class ProsperoLauncher {
+@@ -676,7 +1030,6 @@ public final class ProsperoLauncher {
     migrationAfter=System.nanoTime()+600_000_000L;
    }
    String[] before=state();int serial=feedbackSerial;String[] after=tickModel(buttons);
@@ -2455,7 +3308,7 @@ index 1400ee9..f539b2b 100644
    if(buttons==0)queueMigration();
    if(buttons!=0&&serial==feedbackSerial){
     boolean changed=false;for(int at:new int[]{2,8,9,10,11,12,13,15,19,22,24,26,27,28,29,30,31,64,68,75,79})changed|=!before[at].equals(after[at]);
-@@ -688,7 +1038,7 @@ public final class ProsperoLauncher {
+@@ -688,7 +1041,7 @@ public final class ProsperoLauncher {
    return !migrationClosed&&!busy&&!webMutating&&web==null&&!launch&&!launchPrepared&&epoch==migrationEpoch;
   }
   private void queueMigration(){
@@ -2464,7 +3317,7 @@ index 1400ee9..f539b2b 100644
        System.nanoTime()<migrationAfter||!migrationAllowed(migrationEpoch))return;
    var instances=library.instances();
    var chosen=detail!=null&&library.usesLegacy(detail)&&!migrationFailed.contains(detail.id)?detail:
-@@ -753,19 +1103,25 @@ public final class ProsperoLauncher {
+@@ -753,19 +1106,25 @@ public final class ProsperoLauncher {
     }
    }
   }
@@ -2499,7 +3352,7 @@ index 1400ee9..f539b2b 100644
   }
   private void createInstance(){page=1;tab=0;top=false;row=0;if(versions.isEmpty()&&!busy)catalog();}
   private int cardCount(){return library.instances().size()+1;}
-@@ -779,14 +1135,99 @@ public final class ProsperoLauncher {
+@@ -779,14 +1138,99 @@ public final class ProsperoLauncher {
   private void cardPage(int direction){int next=selected/8*8+direction*8;if(next>=0&&next<cardCount()){selected=Math.min(cardCount()-1,next+selected%8);top=false;}}
   private int listFirst=0,listReturnFirst=0;
   private int visibleListFirst(int size){int visible=page==13?7:8;listFirst=Math.max(0,Math.min(Math.min(listFirst,row),Math.max(0,size-visible)));if(row>=listFirst+visible)listFirst=row-visible+1;return listFirst;}
@@ -2603,7 +3456,7 @@ index 1400ee9..f539b2b 100644
   private int hitStart;
   private Thread thumbnails;
   private void stopThumbnails(){
-@@ -815,17 +1256,17 @@ public final class ProsperoLauncher {
+@@ -815,17 +1259,17 @@ public final class ProsperoLauncher {
   private void browse(int offset,int focus){
    if(busy)return;
    stopThumbnails();
@@ -2627,7 +3480,7 @@ index 1400ee9..f539b2b 100644
       icons.put(local.project(),modrinth.cachedIcon(game,local.project()));
     }
     synchronized(this){
-@@ -860,8 +1301,352 @@ public final class ProsperoLauncher {
+@@ -860,8 +1304,352 @@ public final class ProsperoLauncher {
    contentOffset=offset;row=focus;
   }
   private static final int SHADOW_BUTTON=16,INSTALLED_BUTTON=17;
@@ -2798,7 +3651,7 @@ index 1400ee9..f539b2b 100644
 +  if(!contentInstalled)modFile=localContent.stream().filter(i->i.project().equals(modProject)).findFirst().orElse(null);
 +  var queued=contentQueue.stream().filter(q->q.kind()==contentKind&&q.project().equals(modProject)).findFirst();
 +  var labels=new ArrayList<String>();modActions.clear();
-+  boolean approved=hasApproved()&&ProsperoModrinth.approved("",detail.couch).hits().stream().anyMatch(h->h.id().equals(modProject));
++  boolean approved=hasApproved()&&choicesForMods("",detail).hits().stream().anyMatch(h->h.id().equals(modProject));
 +  modHeading=modName+(approved?("  ·  Approved"):"");
 +  if(module(modProject)!=0){
 +   if(modFile==null){modActions.add(ModAction.RESTORE);labels.add("Restore and enable");}
@@ -2981,7 +3834,7 @@ index 1400ee9..f539b2b 100644
    allInstalled=localContent=List.of();contentTotal=0;browse();
   }
   private void searchInput(int b)throws Exception{
-@@ -896,6 +1681,10 @@ public final class ProsperoLauncher {
+@@ -896,6 +1684,10 @@ public final class ProsperoLauncher {
    if((b&0x20)!=0&&slot%cols<cols-1&&slot+1<contentRows()){row++;return;}
    if((b&0x4000)==0)return;
    var hit=visibleHit(slot);
@@ -2992,7 +3845,7 @@ index 1400ee9..f539b2b 100644
    var matches=localContent.stream().filter(i->i.project().equals(hit.id())).toList();
    if(matches.size()==1){
     stopThumbnails();pendingUninstall=matches.getFirst();uninstallReturnRow=row;page=14;row=0;return;
-@@ -935,7 +1724,7 @@ public final class ProsperoLauncher {
+@@ -935,7 +1727,7 @@ public final class ProsperoLauncher {
     if(contentTotal>0)moveInstalled(contentOffset+Math.max(0,slot)+((b&0x200)!=0?capacity():-capacity()),false);
     return true;
    }
@@ -3001,7 +3854,7 @@ index 1400ee9..f539b2b 100644
     boolean mods=contentKind==ProsperoModrinth.Kind.MOD;
     if((b&0x80)!=0)row=!mods&&row==2?0:Math.max(0,row-1);
     if((b&0x20)!=0)row=!mods&&row==0?2:Math.min(3,row+1);
-@@ -969,22 +1758,18 @@ public final class ProsperoLauncher {
+@@ -969,22 +1761,18 @@ public final class ProsperoLauncher {
   }
   private int contentRows(){return contentInstalled?Math.min(capacity(),Math.max(0,localContent.size()-contentOffset)):Math.min(capacity(),Math.max(0,hitStart+contentHits.size()-contentOffset));}
   private void contentInput(int buttons)throws Exception {
@@ -3034,7 +3887,7 @@ index 1400ee9..f539b2b 100644
   }
   private ProsperoModrinth.SodiumChange pendingSodium;
   private int sodiumReturnRow;
-@@ -993,7 +1778,7 @@ public final class ProsperoLauncher {
+@@ -993,7 +1781,7 @@ public final class ProsperoLauncher {
    stopThumbnails();
      var instance=detail;message="Preparing download queue";completed=0;total=1;runTask("CONTENT",attempt->{
     try(var checker="fabric".equals(instance.loader)?fabric.dependencies(instance.version):null){
@@ -3043,7 +3896,7 @@ index 1400ee9..f539b2b 100644
     }catch(ProsperoModrinth.ConfirmSodium prompt){
      synchronized(this){
       if(!cancelled(attempt)&&detail==instance&&page==12){
-@@ -1003,7 +1788,7 @@ public final class ProsperoLauncher {
+@@ -1003,7 +1791,7 @@ public final class ProsperoLauncher {
      }
      return;
     }finally{
@@ -3052,7 +3905,7 @@ index 1400ee9..f539b2b 100644
     }
     synchronized(this){if(!cancelled(attempt)){message="Downloads and required dependencies complete.";feedback("success");cached=null;}}
    });
-@@ -1019,23 +1804,33 @@ public final class ProsperoLauncher {
+@@ -1019,23 +1807,33 @@ public final class ProsperoLauncher {
     int expected=(command>>>20)&255,kind=(command>>>16)&15,target=command&0x7fff;
     if(expected!=page||page==5&&kind==3&&target==2&&!canUseMods())return state();
     boolean click=(command&0x8000)!=0;
@@ -3097,7 +3950,7 @@ index 1400ee9..f539b2b 100644
    }else if(tag==2){int key=command&255;
     if(key==1)return tickModel(page==6?0x8000:0x4000);
     if(key==2&&page==6){if(!keyboard.isEmpty())keyboard=keyboard.substring(0,keyboard.offsetByCodePoints(keyboard.length(),-1));}
-@@ -1044,26 +1839,33 @@ public final class ProsperoLauncher {
+@@ -1044,26 +1842,33 @@ public final class ProsperoLauncher {
    cached=null;return state();
   }
   private String[] tickModel(int buttons){
@@ -3143,7 +3996,7 @@ index 1400ee9..f539b2b 100644
      else if(!webMutating&&web!=null){var status=web.status();if(!status.addresses().isEmpty()&&(buttons&0xa0)!=0)webAddress=Math.floorMod(webAddress+((buttons&0x20)!=0?1:-1),status.addresses().size());}
      if(buttons!=0)cached=null;return state();
     }
-@@ -1073,7 +1875,7 @@ public final class ProsperoLauncher {
+@@ -1073,7 +1878,7 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
      else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
       if((buttons&0x4000)!=0){if(row==0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
@@ -3152,7 +4005,7 @@ index 1400ee9..f539b2b 100644
       }
      }if(buttons!=0)cached=null;return state();
     }
-@@ -1081,7 +1883,7 @@ public final class ProsperoLauncher {
+@@ -1081,7 +1886,7 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=2;row=SETTINGS_CONTROLS;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(22,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(22,row+1);if((buttons&0x4000)!=0){if(row==0){library.settings().controllerKeys=ProsperoInput.DEFAULT.clone();library.save();message="Default controller bindings restored.";}else{bindingIndex=row+7;int choice=ProsperoInput.CODES.indexOf(library.settings().controllerKeys[bindingIndex]);dropdown(7,Math.max(0,choice));}}}if(buttons!=0)cached=null;return state();
     }
     if(page==12){contentInput(buttons);if(buttons!=0)cached=null;return state();}
@@ -3161,7 +4014,7 @@ index 1400ee9..f539b2b 100644
     if(page==9&&pendingSodium!=null){
      if(busy)return state();
      if((buttons&0x90)!=0)row=0;
-@@ -1099,52 +1901,64 @@ public final class ProsperoLauncher {
+@@ -1099,52 +1904,64 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=5;row=6;}
      else if((buttons&0x4008)!=0&&busy){message="Wait for the current task before deleting an instance.";feedback("error");}
      else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
@@ -3245,7 +4098,7 @@ index 1400ee9..f539b2b 100644
     feedback("error");
    }
    return state();
-@@ -1166,12 +1980,13 @@ public final class ProsperoLauncher {
+@@ -1166,12 +1983,13 @@ public final class ProsperoLauncher {
    return String.format(Locale.ROOT,"  ·  %.1f MB/s  ·  %s",bytesPerSecond/1048576.0,left);
   }
   private String[] state(){
@@ -3263,7 +4116,7 @@ index 1400ee9..f539b2b 100644
    if(page==9&&pendingSodium!=null){
     f[103]="SODIUM";
     String from=pendingSodium.from().split("[+]",2)[0];
-@@ -1180,9 +1995,23 @@ public final class ProsperoLauncher {
+@@ -1180,9 +1998,23 @@ public final class ProsperoLauncher {
    }
    if(page==14&&pendingUninstall!=null){f[82]="Uninstall this file?";f[85]=pendingUninstall.filename();f[96]=contentIcons.getOrDefault(pendingUninstall.project(),"");f[70]="Only this file is removed. Worlds and settings are kept. Mods that depend on it may stop working.";}
    if(page==13){f[109]=java.util.stream.IntStream.range(0,23).mapToObj(i->i==0?"Restore default controller bindings":ProsperoInput.ACTIONS[i+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[i+7])).max(Comparator.comparingInt(String::length)).orElse("");f[82]="Controller keybinds";int first=visibleListFirst(23);f[107]=first>0?(first-1==0?"Restore default controller bindings":ProsperoInput.ACTIONS[first+6]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+6])):"";f[108]=first+7<23?ProsperoInput.ACTIONS[first+14]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[first+14]):"";f[83]="23";f[84]=""+first;for(int n=0;n<7&&first+n<23;n++){int index=first+n;f[85+n]=index==0?"Restore default controller bindings":ProsperoInput.ACTIONS[index+7]+"  :  "+ProsperoInput.label(library.settings().controllerKeys[index+7]);}f[70]="USB keyboard/mouse use Minecraft Controls. Controller menu controls stay available.";}
@@ -3289,7 +4142,7 @@ index 1400ee9..f539b2b 100644
     if(contentInstalled){
      var item=localContent.get(contentOffset+n);
      f[111+n]=(item.disabled()?"[D] ":"[I] ")+item.title();
-@@ -1193,32 +2022,49 @@ public final class ProsperoLauncher {
+@@ -1193,32 +2025,49 @@ public final class ProsperoLauncher {
      var hit=visibleHit(n);
      boolean queued=contentQueue.stream().anyMatch(q->q.project().equals(hit.id())&&q.kind()==contentKind);
      boolean installed=localContent.stream().anyMatch(i->i.project().equals(hit.id()));
@@ -3347,7 +4200,7 @@ index 1400ee9..f539b2b 100644
    if(page==4&&detail!=null&&lastFailure!=null&&detail.id.equals(lastFailure.instance())){
     f[107]=lastFailure.reason().title;f[108]=lastFailure.reason().action;
    }
-@@ -1237,56 +2083,38 @@ public final class ProsperoLauncher {
+@@ -1237,56 +2086,38 @@ public final class ProsperoLauncher {
     f[7]="L1 / R1  Tabs     X  Select     CIRCLE  Back     OPTIONS  Controls";
     settingsFirst=Math.min(settingsFirst,row);
     if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
@@ -3427,12 +4280,12 @@ index 1400ee9..f539b2b 100644
 +   if(busy&&"PLAYIT".equals(task))f[107]=claimUrl;
 +  }
 +  if(!guestLogin.isEmpty()){f[71]="GUEST";f[5]=guestLogin;f[80]="";f[8]="GUEST SIGN-IN";}
-+  f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";if(page==1&&draftJava17())f[70]="Vanilla only"+java17Badge(versions.get(versionChoice).id())+" / Back up worlds and use a separate instance.";if(page==1&&draftLoader==FABRIC_MCVR)f[70]="26.3 / TV, PS VR2 or VR + TV / Switch with Square before launch";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;return cached=f;
++  f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";if(page==1&&draftJava17())f[70]=(ProsperoFabric.java17Supported(versions.get(versionChoice).id())?"Vanilla or experimental Fabric":"Vanilla only")+" / Back up worlds first.";if(page==1&&draftLoader==FABRIC_MCVR)f[70]="26.3 / TV, PS VR2 or VR + TV / Switch with Square before launch";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;return cached=f;
   }
   synchronized String[] arguments(Path ignoredWork,Path ignoredAssets)throws Exception {
    if(!launch||detail==null||receipt==null)throw new IllegalStateException("No installed instance selected");
 diff --git a/client/launcher/java/ProsperoLibrary.java b/client/launcher/java/ProsperoLibrary.java
-index d6d24b4..0c91d62 100644
+index d6d24b4..0196737 100644
 --- a/client/launcher/java/ProsperoLibrary.java
 +++ b/client/launcher/java/ProsperoLibrary.java
 @@ -5,13 +5,24 @@ import java.util.*;
@@ -3534,7 +4387,7 @@ index d6d24b4..0c91d62 100644
    if(!Set.of("vanilla","fabric").contains(loader))throw new IOException("This loader is coming soon");
    if(state.instances.size()>=256)throw new IOException("This library is full");if(!ProsperoVersions.valid(version)||icon<0||icon>=ICONS.length)throw new IOException("Invalid instance choice");
 -  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.defaultContentPending=Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
-+  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.couch=couch;instance.hybrid=hybrid;instance.defaultContentPending=Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
++  Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.couch=couch;instance.hybrid=hybrid;instance.defaultContentPending=!ProsperoVersions.java17(version)&&Set.of("fabric","neoforge").contains(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
   }
   static Path instanceDir(Path library,Instance i){return library.resolve("instances").resolve(i.id);}
   Path gameRoot(Instance i){return legacyInstances.contains(i.id)?legacy:root;}
@@ -8344,7 +9197,7 @@ index 0000000..f476117
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..9e13b98
+index 0000000..fc1609b
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,97 @@
@@ -8378,7 +9231,7 @@ index 0000000..9e13b98
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T127 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T143 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -8394,7 +9247,7 @@ index 0000000..9e13b98
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T127 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T143 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -8713,7 +9566,7 @@ index 0000000..ddbae24
 +};
 +}
 diff --git a/client/startup/ClientStartup25.java b/client/startup/ClientStartup25.java
-index 8bd4265..f32076f 100644
+index 8bd4265..e4680d3 100644
 --- a/client/startup/ClientStartup25.java
 +++ b/client/startup/ClientStartup25.java
 @@ -8,6 +8,17 @@ import org.lwjgl.system.MemoryUtil;
@@ -8768,7 +9621,7 @@ index 8bd4265..f32076f 100644
         var stack = owner.getStackTrace();
         for (int frame = 0; frame < Math.min(stack.length, 12); frame++)
          console.println("  at " + stack[frame]);
-@@ -417,9 +430,6 @@ public final class ClientStartup25 {
+@@ -417,19 +430,35 @@ public final class ClientStartup25 {
     stage("Opening ProsperoCraft launcher; account credentials remain in memory");
     String[] selectedArguments=ProsperoLauncher.run(ClientStartup25::launcherMenu,
         showLibraryProgress?ClientStartup25::libraryProgress:ProsperoStorageRoot.SILENT);
@@ -8778,7 +9631,9 @@ index 8bd4265..f32076f 100644
     clientInstance=ProsperoLauncher.selectedInstanceId();
     ProsperoFailure.clear(reports);
     java17Ticket=ProsperoLauncher.java17Launch(selectedArguments);
-@@ -428,8 +438,27 @@ public final class ClientStartup25 {
+-   if(java17Ticket!=null){stage("Starting selected Java 17 Vanilla instance");normalQuit=true;return;}
++   if(java17Ticket!=null){stage("Starting Java 17 "+ProsperoLauncher.gameMain());normalQuit=true;return;}
+    stage("Launcher display closed; handing off to original Minecraft Main");
     if(!gamePreflight())throw new IllegalStateException("Original artifact preflight failed; inspect startup logs");
     stage("PS5_LAUNCH phase=PREPARE_INSTANCE");
     Path work=ProsperoLauncher.selectedWork();prepareWork(work);prepareAudio(work);
@@ -8817,7 +9672,7 @@ index 8bd4265..f32076f 100644
     normalQuit=true;
     stage("PS5_SESSION CLEAN_QUIT; original SDL/window/renderer/audio shutdown complete; replacing process before library/relaunch");
 diff --git a/client/startup/bootstrap.cpp b/client/startup/bootstrap.cpp
-index 934b712..485d6bb 100644
+index 934b712..7aca629 100644
 --- a/client/startup/bootstrap.cpp
 +++ b/client/startup/bootstrap.cpp
 @@ -1,3 +1,6 @@
@@ -8853,7 +9708,15 @@ index 934b712..485d6bb 100644
  #include "../launcher/native_menu.hpp"
  extern "C" void prospero_graphics_init(void);
  #ifdef PROSPERO_PREPARE_ZINK_SCREEN
-@@ -184,7 +193,7 @@ FILE *startup_log=nullptr;
+@@ -140,6 +149,7 @@ bool resume_library=false,return_to_library=false;
+ #ifdef PROSPERO_HOST_BETA
+ static const char* hosting_version=nullptr;
+ static char selected_host[48]{};
++static const char* java17_heap=mcvr_heap::standard.maximum;
+ static char selected_java17[69]{};
+ static char host_work_option[256];
+ static const char* host_selection(const char* token,const char** instance) {
+@@ -184,7 +194,7 @@ FILE *startup_log=nullptr;
  constexpr const char* build_version=PROSPERO_APP_VERSION;
  char run_id[96]="No client run initialized";
  void session_status(const char* state) {
@@ -8862,7 +9725,7 @@ index 934b712..485d6bb 100644
   ps5::log_share::write_note(PROSPERO_REPORT_PATH("probe-session.txt"),note);
  }
  char exception_detail[1536]{};
-@@ -354,6 +363,7 @@ void run_test(int i) {
+@@ -354,6 +364,7 @@ void run_test(int i) {
    startup_log=std::fopen(PROSPERO_REPORT_PATH("java25-startup.log"),"a");
    if(!startup_log) {result(i,errno,"Cannot open persistent startup log");return;}
    std::fprintf(startup_log,"\n=== CLIENT RUN %s BUILD %s ===\n",run_id,build_version);std::fflush(startup_log);
@@ -8870,13 +9733,14 @@ index 934b712..485d6bb 100644
  #ifdef PROSPERO_PERSISTENT_SHADER_CACHE
    log_stage(prospero_storage::shader_cache_ready
        ? "PS5_MESA_CACHE persistent directory ready"
-@@ -469,6 +479,13 @@ void run_test(int i) {
+@@ -469,6 +480,14 @@ void run_test(int i) {
  #endif
    log_stage("Runtime ENTER/DONE checkpoint sampling enabled: 1 in 4096");
    log_stage("Core image opened and JIMAGE header verified");
 +#ifdef PROSPERO_PSVR2
 +  auto heap_profile = mcvr_heap::begin(PROSPERO_REPORT_PATH("mcvr-heap.cfg"),
 +                                       PROSPERO_REPORT_PATH("mcvr-heap.boot"));
++  java17_heap=heap_profile.maximum;
 +  log_stage(heap_profile.maximum);
 +  log_stage(heap_profile.target);
 +  log_stage(heap_profile.status);
@@ -8884,7 +9748,7 @@ index 934b712..485d6bb 100644
    JavaVMOption options[]={
  #ifdef PROSPERO_FINAL_SDL_EXIT
     {const_cast<char *>("-Dps5.finalSdlExitCleanup=true"),nullptr},
-@@ -501,8 +518,8 @@ void run_test(int i) {
+@@ -501,8 +520,8 @@ void run_test(int i) {
     {const_cast<char *>("-XX:ReservedCodeCacheSize=96m"),nullptr},
  #endif
     {const_cast<char *>("-XX:SweeperThreshold=50.0"),nullptr},
@@ -8895,7 +9759,7 @@ index 934b712..485d6bb 100644
     {const_cast<char *>("--enable-native-access=ALL-UNNAMED"),nullptr},
     {const_cast<char *>("--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED"),nullptr},
     {const_cast<char *>("-XX:+UseCompactObjectHeaders"),nullptr},
-@@ -514,7 +531,11 @@ void run_test(int i) {
+@@ -514,7 +533,11 @@ void run_test(int i) {
  #endif
     {const_cast<char *>("-Djava.awt.headless=true"),nullptr},
     {const_cast<char *>("-Xms128m"),nullptr},
@@ -8908,7 +9772,7 @@ index 934b712..485d6bb 100644
     // Grow only on demand; retain the existing ZGC target for ordinary workloads.
     {const_cast<char *>("-Xmx3072m"),nullptr},
  #ifdef PROSPERO_MOD_MEMORY_PRESSURE
-@@ -532,7 +553,7 @@ void run_test(int i) {
+@@ -532,7 +555,7 @@ void run_test(int i) {
     // Bootstrap class metadata needs far less than the default 1 GiB reservation.
     {const_cast<char *>("-XX:CompressedClassSpaceSize=64m"),nullptr},
     {const_cast<char *>("-Xshare:off"),nullptr},
@@ -8917,7 +9781,7 @@ index 934b712..485d6bb 100644
  #ifdef PROSPERO_ZGC
     {const_cast<char *>("-XX:+UseZGC"),nullptr},
     {const_cast<char *>("-XX:ParallelGCThreads=4"),nullptr},
-@@ -570,7 +591,7 @@ void run_test(int i) {
+@@ -570,7 +593,7 @@ void run_test(int i) {
     {const_cast<char *>("-XX:ActiveProcessorCount=4"),nullptr},
  #endif
     {const_cast<char *>("-XX:-UsePerfData"),nullptr},
@@ -8926,7 +9790,7 @@ index 934b712..485d6bb 100644
     {const_cast<char *>("-Dps5.startupObserver=" PROSPERO_STARTUP_OBSERVER),nullptr},
  #ifdef PROSPERO_FABRIC261_OBSERVER
     {const_cast<char *>("-Dps5.fabric261Observer=true"),nullptr},
-@@ -582,9 +603,9 @@ void run_test(int i) {
+@@ -582,9 +605,9 @@ void run_test(int i) {
     {const_cast<char *>("-Dps5.save263Observer=true"),nullptr},
  #endif
     {const_cast<char *>(CLIENT_CLASSPATH_OPTION),nullptr},
@@ -8939,7 +9803,7 @@ index 934b712..485d6bb 100644
     {const_cast<char *>("-Dlog4j.configurationFile=/app0/assets/java25/log4j2-startup.xml"),nullptr},
     {const_cast<char *>("-Dlog4j2.disableJmx=true"),nullptr},
     // Always resolve relative paths against user.dir. UnixFileSystem then
-@@ -626,7 +647,7 @@ void run_test(int i) {
+@@ -626,7 +649,7 @@ void run_test(int i) {
    if(startup_log) {std::fprintf(startup_log,"JNI_CreateJavaVM returned %d\n",rc);std::fflush(startup_log);}
    if(rc==JNI_OK && (!java_vm||!java_env)) rc=-1302;
    if(rc!=JNI_OK) {java_vm=nullptr;java_env=nullptr;skip_vm_dependents();read_previous_log();}
@@ -8948,7 +9812,7 @@ index 934b712..485d6bb 100644
   } else if(!java_vm||!java_env) {
    result(i,-1303,"Create the VM first; relaunch to retry");
   } else if(i>=2 && i<=3) {
-@@ -675,6 +696,9 @@ void run_test(int i) {
+@@ -675,6 +698,9 @@ void run_test(int i) {
     {const_cast<char *>("launcherMenu"),const_cast<char *>("()Z"),reinterpret_cast<void *>(&prospero_menu::menu)},
     {const_cast<char *>("cpuInformation"),const_cast<char *>("()[Ljava/lang/String;"),reinterpret_cast<void *>(&cpu_information)},
     {const_cast<char *>("cleanSystemExit"),const_cast<char *>("(Z)Z"),reinterpret_cast<void *>(&clean_system_exit)}
@@ -8958,7 +9822,7 @@ index 934b712..485d6bb 100644
  #ifdef PROSPERO_LIBRARY_PROGRESS
     ,{const_cast<char *>("libraryProgress"),const_cast<char *>("(Ljava/lang/String;JJ)Z"),reinterpret_cast<void *>(&prospero_menu::library_progress)}
  #endif
-@@ -761,6 +785,14 @@ static void notify(const char* text) {
+@@ -761,6 +787,14 @@ static void notify(const char* text) {
   (void)sceKernelSendNotificationRequest(0,&n,sizeof(n),0);
  }
  int main(int argc,char** argv) {
@@ -8973,7 +9837,7 @@ index 934b712..485d6bb 100644
   for(int i=0;i<argc;++i)if(argv[i]&&std::strcmp(argv[i],"--prospero-library")==0)resume_library=true;
  #ifdef PROSPERO_HOST_BETA
   const char* hosting_instance=nullptr;
-@@ -780,19 +812,23 @@ int main(int argc,char** argv) {
+@@ -780,19 +814,23 @@ int main(int argc,char** argv) {
    resume_library=true;
   }else if(unsetenv("PROSPERO_SERVER_VERSION")!=0)return 1;
  #endif
@@ -8999,22 +9863,25 @@ index 934b712..485d6bb 100644
   (void)sceSystemServiceHideSplashScreen();
   // Native UI owns VideoOut/controller on its thread before creating Java.
   // Core constructors and early AudioOut init stay on the original startup thread.
-@@ -881,6 +917,7 @@ int main(int argc,char** argv) {
+@@ -881,7 +919,8 @@ int main(int argc,char** argv) {
  #ifdef PROSPERO_HOST_BETA
    int rc;
    if(selected_java17[0]){
+-   const char* arguments[]={"--prospero-java17",selected_java17,nullptr};
 +   log_stage(selected_java17[2]=='1'?"JAVA17 launching 331":"JAVA17 launching 332");
-    const char* arguments[]={"--prospero-java17",selected_java17,nullptr};
++   const char* arguments[]={"--prospero-java17",selected_java17,"--mcvr-heap",java17_heap,nullptr};
     rc=sceSystemServiceLoadExec(selected_java17[2]=='1'?"/app0/java17-331.bin":"/app0/java17-332.bin",arguments);
     std::memset(selected_java17,0,sizeof(selected_java17));
+    std::remove("/download0/prospero-java17.launch");
 diff --git a/client/startup/mcvr_java17.hpp b/client/startup/mcvr_java17.hpp
 new file mode 100644
-index 0000000..5800e2a
+index 0000000..435bbdb
 --- /dev/null
 +++ b/client/startup/mcvr_java17.hpp
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,204 @@
 +#pragma once
 +#include <cstdio>
++#include <initializer_list>
 +#include <cstring>
 +#include <sys/stat.h>
 +
@@ -9029,7 +9896,13 @@ index 0000000..5800e2a
 + if(!in)return;
 + if(st.st_size>262144)std::fseek(in,-262144,SEEK_END);
 + const char* const markers[]={"JAVA: entered run", "JAVA: before Path.of", "JAVA: before writer open", "JAVA: writer opened", "JAVA: basics passed", "JAVA: before RuntimeMXBean", "JAVA: RuntimeMXBean passed", "JAVA: before LWJGL", "JAVA: LWJGL passed", "JAVA: before original Main", "JAVA: before classpath manifest", "JAVA: verified manifest parsed", "JAVA: before game classloader", "JAVA: game classloader ready", "JAVA: original Main class initialized", "JAVA: starting worker", "JAVA: joining worker", "JAVA: writing first stage", "JAVA: first stage buffered", "JAVA: first stage flushed"};
-+ const char* const native[]={"Serial GC, 3 processors, 2 background workers","OpenAL checking driver","OpenAL starting constructors","JNI consumer fault scope ready",
++ const char* const native[]={
++  "Stack retry size or unavailable","Stack retry budget","Stack retry attributes",
++  "Stack retry allocation","Stack retry mapping","Stack retry setstack",
++  "Stack retry pthread EAGAIN","Stack retry pthread error",
++  "Stack fallback ready","Stack fallback unavailable","Stack fallback started","Stack fallback failed",
++  "Java 17 direct heap reserved","Java 17 direct heap unavailable, trying ordinary reservation",
++  "-Xmx3072m","-Xmx5120m","-Xmx6144m","-Xmx7168m","-Xmx8192m","-Xmx10240m","Fabric ZipFS read only","Fabric ZipFS writable","Fabric ZipFS round trip passed","Fabric ZipFS check failed","Fabric ZipFS cleanup failed","Fabric cache visible","Fabric cache missing","Fabric client visible","Fabric client missing","Fabric classpath visible","Fabric classpath incomplete","Fabric KnotClient selected","Fabric KnotClient initialized","Serial GC, 3 processors, 2 background workers","OpenAL checking driver","OpenAL starting constructors","JNI consumer fault scope ready",
 +  "JNI: find ClassLoader","JNI: get system loader method","JNI: obtain system loader","JNI: define consumer probe class","JNI: register original multiply","JNI: resolve consumer run method","JNI: register consumer diagnostic native","JNI: invoke consumer run","JNI: consumer run returned",
 +  "OpenAL PS5 ready","OpenAL JNI version mismatch","OpenAL PS5 driver unavailable","Pre-JVM GLFW initialized","Entry class open failed","Entry class incomplete or invalid",
 +  "Java 17 worker entry class buffered before VM creation","Entering genuine Java 17 JNI_CreateJavaVM",
@@ -9043,6 +9916,9 @@ index 0000000..5800e2a
 + int remaining=80;
 + while(remaining>0&&std::fgets(line,sizeof(line),in)){
 +  line[std::strcspn(line,"\r\n")]=0;
++  unsigned mib=0;
++  if(std::sscanf(line,"Java 17 max MiB %5u",&mib)==1 && mib<=10240)
++   std::fprintf(out,"JAVA17 max MiB=%u\n",mib);
 +  const char* label=nullptr;
 +  for(auto s:markers)if(!std::strcmp(s,line))label=s;
 +  for(auto s:native)if(!std::strcmp(s,line))label=s;
@@ -9071,6 +9947,15 @@ index 0000000..5800e2a
 +    --remaining;continue;
 +   }
 +  }
++  if(std::strstr(line,"Failed to start the native thread")||
++     (std::strstr(line,"Failed to start thread")&&!std::strstr(line,"pthread_create failed"))){
++   const char* category="other";
++   for(auto prefix:{"IO-Worker","Worker-Main","Worker-","Netty Local Client IO","Netty Server IO","Netty Client IO","Netty","ForkJoinPool","Chunk Render","DefaultDispatcher",
++                    "Server thread","Server Watchdog","Render thread","Thread-","pool-","Sound engine","Timer-"}){
++    if(std::strstr(line,prefix)){category=prefix;break;}
++   }
++   std::fprintf(out,"JAVA17 failed thread family=%s\n",category);
++  }
 +  if(std::strstr(line,"pthread_create failed")||std::strstr(line,"Failed to start thread")){
 +   label=std::strstr(line,"EAGAIN")?"Thread creation EAGAIN":
 +    std::strstr(line,"ENOMEM")?"Thread creation ENOMEM":"Thread creation failed";
@@ -9095,14 +9980,18 @@ index 0000000..5800e2a
 + if(stat(path,&st)!=0||st.st_size==0)return;
 + FILE* in=std::fopen(path,"rb");if(!in)return;
 + if(st.st_size>262144)std::fseek(in,-262144,SEEK_END);
-+ char line[512],frames[6][193]={},state[32]={};
++ char line[512],frames[16][193]={},state[32]={};
++ unsigned mainWait=0,ioWait=0,server=0,sound=0;
++ unsigned total=0,io=0,workers=0,netty=0,fork=0,chunk=0,kotlin=0;
 + int count=0;bool active=false;long long sample=0,latest=0;
 + while(std::fgets(line,sizeof(line),in)){
++  if(std::sscanf(line,"Waits %5u %5u %5u %5u",&mainWait,&ioWait,&server,&sound)==4)continue;
++  if(std::sscanf(line,"Pools %5u %5u %5u %5u %5u %5u %5u",&total,&io,&workers,&netty,&fork,&chunk,&kotlin)==7)continue;
 +  if(std::sscanf(line,"Snapshot ms=%lld",&sample)==1){active=false;continue;}
 +  if(std::sscanf(line,"Render thread %31[A-Z_]",state)==1){
 +   latest=sample;count=0;active=true;continue;
 +  }
-+  if(!active||count==6)continue;
++  if(!active||count==16)continue;
 +  if(std::strncmp(line,"  ",2)){active=false;continue;}
 +  char* symbol=line+2;
 +  char* open=std::strchr(symbol,'(');if(!open)continue;
@@ -9113,6 +10002,9 @@ index 0000000..5800e2a
 +   std::memcpy(frames[count++],symbol,len+1);
 + }
 + std::fclose(in);
++ const char* states[]={"absent","new","runnable","blocked","waiting","timed_waiting","terminated"};
++ if(total&&server<7)std::fprintf(out,"JAVA17 future waits main=%u io=%u server=%s sound=%u\n",mainWait,ioWait,states[server],sound);
++ if(total)std::fprintf(out,"JAVA17 threads total=%u io=%u workers=%u netty=%u fork=%u chunk=%u kotlin=%u\n",total,io,workers,netty,fork,chunk,kotlin);
 + if(!latest)return;
 + std::fprintf(out,"JAVA17 render modified=%lld sample_ms=%lld state=%s\n",(long long)st.st_mtime,latest,state);
 + for(int i=0;i<count;++i)std::fprintf(out,"JAVA17 render frame %d %s\n",i,frames[i]);
@@ -9133,7 +10025,56 @@ index 0000000..5800e2a
 + std::fclose(in);
 + if(sig)std::fprintf(out,"JAVA17 last fault modified=%lld signal=%llu code=%llu\n",(long long)st.st_mtime,sig,code);
 +}
++// Match only constant tokens. Do not copy user-controlled log lines, paths,
++// server chat, player names, or VM arguments into the LAN report.
++inline void game_summary(FILE* out,const char* path,const char* kind){
++ struct stat st{};
++ if(stat(path,&st)!=0||st.st_size==0)return;
++ FILE* in=std::fopen(path,"rb");
++ if(!in)return;
++ if(st.st_size>262144)std::fseek(in,-262144,SEEK_END);
++ const char* markers[]={"VS PHYSICS THREAD CRASHED","KrunchNativePhysicsThreadPoolReference","FN$d.invokeSuspend","unable to create native thread","Java heap space","GC overhead limit exceeded","Direct buffer memory","Krunch libraries are not loaded","NotImplementedError","PipelinePlugin","VSCoreImpl.newPipeline","ShipSavedData","MixinApplyError","SodiumWorldRenderer","MCVR VS2 remote physics only","mcvr_vs2","KrunchJni","KrunchDebug","valkyrienskies","mcvr_java17_compat","ModrinthUtil","java/net/http/HttpClient","java.net.http.HttpClient","Loading Minecraft","Fabric Loader","Incompatible mods found",
++  "fabric-api ","ferritecore ","modmenu ","sodium ","sodium-extra ",
++  "SpongePowered MIXIN","Loaded configuration file for Sodium:",
++  "Loaded configuration file for Sodium Extra:","Searching for graphics cards",
++  "Initializing MixinExtras","Backend library","OpenGL Vendor","OpenGL Renderer",
++  "Reloading ResourceManager","Sound engine started","Created:","Stopping!",
++  "Mixin apply failed","Mixin transformation of","InvalidMixinException","InjectionError",
++  "NoClassDefFoundError","ClassNotFoundException","NoSuchMethodError","NoSuchFieldError",
++  "UnsatisfiedLinkError","ExceptionInInitializerError","ServiceConfigurationError",
++  "OutOfMemoryError","StackOverflowError","FileSystemException","AccessDeniedException",
++  "UnsupportedOperationException","IllegalStateException","NullPointerException",
++  "pthread_create failed","Too many open files",
++  "No space left on device","Operation not permitted","Read-only file system",
++  "Failed to start thread","Failed to load a library","Minecraft has crashed",
++  "org.lwjgl.","com.sun.jna.","me.jellysquid.mods.sodium.","net.caffeinemc.",
++  "me.flashyreese.mods.sodiumextra.","net.fabricmc.fabric.","com.terraformersmc.","malte0811.ferritecore."};
++ int fileReports=0;
++ bool seen[sizeof(markers)/sizeof(*markers)]={};
++ char line[1024];
++ std::fprintf(out,"JAVA17 %s modified=%lld bytes=%lld\n",kind,(long long)st.st_mtime,(long long)st.st_size);
++ while(std::fgets(line,sizeof line,in)){
++  if(std::strstr(line,"[CHAT]"))continue;
++  if(std::strstr(line,"Too many open files") && fileReports<3){
++   const char* group="other";
++   for(auto token:{".mca",".mcr",".jar",".zip",".dat",".json",".log",".class","/region/","/poi/","/entities/"}){
++    if(std::strstr(line,token)){group=token;break;}
++   }
++   std::fprintf(out,"JAVA17 descriptor exhaustion group=%s\n",group);
++   ++fileReports;
++  }
++  for(unsigned i=0;i<sizeof(markers)/sizeof(*markers);++i){
++   if(!seen[i]&&std::strstr(line,markers[i])){
++    seen[i]=true;
++    std::fprintf(out,"JAVA17 %s marker %s\n",kind,markers[i]);
++   }
++  }
++ }
++ std::fclose(in);
++}
 +inline void report(FILE* out){
++ game_summary(out,"/download0/mc120-java17-game.log","game");
++ game_summary(out,"/download0/mc120-java17-console.log","console");
 + render_summary(out,"/download0/mc120-java17-threads.log");
 + fault_summary(out,"/download0/mc120-java17-fault.log");
 + summarize(out,"/download0/mc120-java17-bootstrap.log","bootstrap");
@@ -9914,10 +10855,10 @@ index 0000000..4b2cae8
 +}
 diff --git a/tests/psvr2/LauncherTest.java b/tests/psvr2/LauncherTest.java
 new file mode 100644
-index 0000000..dbf96d5
+index 0000000..19e2cb2
 --- /dev/null
 +++ b/tests/psvr2/LauncherTest.java
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,116 @@
 +import java.nio.file.*;
 +import java.io.File;
 +
@@ -9927,10 +10868,30 @@ index 0000000..dbf96d5
 +   assert ProsperoVersions.catalog(version,"release",false):version;
 +   assert ProsperoLauncher.launchable(version,"vanilla"):version;
 +   assert ProsperoLauncher.experimental(version,"vanilla")!=version.equals("1.20.1"):version;
-+   for(String loader:new String[]{"fabric","forge","neoforge"})assert !ProsperoLauncher.launchable(version,loader);
++   boolean enabled=java.util.Set.of("1.18","1.20.1","1.20.4").contains(version);
++   assert ProsperoLauncher.launchable(version,"fabric")==enabled:version;
++   assert ProsperoLauncher.experimental(version,"fabric")==enabled:version;
++   for(String loader:new String[]{"forge","neoforge"})assert !ProsperoLauncher.launchable(version,loader);
 +  }
-+  System.out.println("PASS Java 17 catalog, Vanilla restriction and 12 experimental badges");
++  System.out.println("PASS Java 17 catalog, three Fabric versions and 12 experimental badges");
 +  Path game=Files.createTempDirectory("vr-launch").toRealPath();
++  for(String v:java.util.List.of("1.18","1.20.1","1.20.4")){
++   ProsperoFabric.prepareJava17Cache(game,v);
++   Path cached=game.resolve(".fabric/remappedJars/minecraft-"+v+"-0.20.1/client-intermediary.jar");
++   Files.writeString(cached,"existing");
++   ProsperoFabric.prepareJava17Cache(game,v);
++   assert Files.readString(cached).equals("existing")&&Files.isDirectory(game.resolve(".fabric/processedMods"));
++  }
++  Path linked=Files.createDirectory(game.resolve("linked"));
++  Files.createSymbolicLink(linked.resolve(".fabric"),game.resolve(".fabric"));
++  try{ProsperoFabric.prepareJava17Cache(linked,"1.20.1");throw new AssertionError("Linked cache accepted");}
++  catch(java.io.IOException expected){}
++  Files.delete(linked.resolve(".fabric"));
++  Files.delete(linked);
++  try(var paths=Files.walk(game.resolve(".fabric"))){
++   for(Path entry:paths.sorted(java.util.Comparator.reverseOrder()).toList())Files.delete(entry);
++  }
++  System.out.println("PASS Fabric remap cache creation, reuse and linked-folder rejection");
 +  Path jar=Path.of(args[0]).toAbsolutePath();
 +  Path mods=Files.createDirectory(game.resolve("mods"));
 +  Path installed=mods.resolve("renamed.jar");
@@ -10678,12 +11639,63 @@ index 0000000..e7e996a
 +    auto profile = mcvr_heap::begin("mcvr-heap.cfg", "mcvr-heap.boot");
 +    std::printf("%s %s %s\n",profile.maximum,profile.target,profile.status);
 +}
+diff --git a/tests/psvr2/java17_heap.cpp b/tests/psvr2/java17_heap.cpp
+new file mode 100644
+index 0000000..10c93e0
+--- /dev/null
++++ b/tests/psvr2/java17_heap.cpp
+@@ -0,0 +1,45 @@
++#include "../../client/java17_bootstrap/heap.hpp"
++#include <cassert>
++
++bool UseSerialGC=true, UseCompressedOops=false;
++static bool available=true;
++static char backing;
++static size_t ordinary, direct, initialized;
++int mcvr_page_size(){return 16384;}
++static void heap_stage(const char*){}
++char* ps5_reserve_direct_heap(size_t size,size_t){
++ direct=size;
++ return available?&backing:nullptr;
++}
++void __real__ZN17ReservedHeapSpaceC1EmmmPKc(void*,size_t size,size_t,size_t,const char*){
++ ordinary=size;
++}
++void mcvr_members(void*,char* base,size_t size,size_t alignment,size_t page,bool special,bool executable){
++ assert(base==&backing && alignment==65536 && page==16384 && special && !executable);
++ initialized=size;
++}
++int main(){
++ constexpr size_t gib=1ULL<<30;
++ char flag[]="--mcvr-heap", value[48];
++ char* args[]={flag,value};
++ assert(!std::strcmp(java17_heap::selected(0,nullptr),"-Xmx3072m"));
++ for(int gb=1;gb<=12;gb++){
++  std::snprintf(value,sizeof(value),"-Xmx%dm",gb*1024);
++  bool supported=gb==3 || (gb>=5 && gb<=8) || gb==10;
++  assert(!std::strcmp(java17_heap::selected(2,args),supported?value:"-Xmx3072m"));
++  if(!supported)continue;
++  ordinary=1;
++  __wrap__ZN17ReservedHeapSpaceC1EmmmPKc(nullptr,gb*gib,65536,16384,nullptr);
++  assert(!ordinary && direct==gb*gib && initialized==direct);
++ }
++ std::strcpy(value,"-Xmx8192m -Dextra=yes");
++ assert(!std::strcmp(java17_heap::selected(2,args),"-Xmx3072m"));
++ direct=initialized=0;
++ UseCompressedOops=true;
++ __wrap__ZN17ReservedHeapSpaceC1EmmmPKc(nullptr,8*gib,65536,16384,nullptr);
++ assert(!direct && ordinary==8*gib);
++ UseCompressedOops=false;
++ available=false;
++ __wrap__ZN17ReservedHeapSpaceC1EmmmPKc(nullptr,6*gib,65536,16384,nullptr);
++ assert(!initialized && direct==6*gib && ordinary==6*gib);
++}
 diff --git a/tests/psvr2/java17_report.cpp b/tests/psvr2/java17_report.cpp
 new file mode 100644
-index 0000000..7c158f8
+index 0000000..d253322
 --- /dev/null
 +++ b/tests/psvr2/java17_report.cpp
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,47 @@
 +#include "../../client/startup/mcvr_java17.hpp"
 +#include <cassert>
 +int main(int argc,char** argv){
@@ -10693,12 +11705,14 @@ index 0000000..7c158f8
 +            "ProsperoCraft Java 17 bootstrap070\nCHECK 0 result 0: ready\n"
 +            "OpenAL checking driver\nOpenAL starting constructors\nOpenAL PS5 ready\nJNI: find ClassLoader\n"
 +            "SHADERC FAULT signal=0x000000000000000b\nSHADERC FAULT code=0x0000000000000001\n"
++            "Loaded configuration file for Sodium: Private data\n[CHAT] StackOverflowError\n"
++            "java.nio.file.FileSystemException: Private data.mca: Too many open files\njava.lang.UnsatisfiedLinkError: Private data\n"
 +            "SHADERC FAULT address=0xdeadbeef\n"
 +            "Memory failure: Native thread allocation; Java heap used=123 committed=456 max=789\n"
-+            "Failed to start thread Private data - pthread_create failed (EAGAIN)\n"
++            "Failed to start the native thread for java.lang.Thread IO-Worker-Private data\nFailed to start thread Private data - pthread_create failed (EAGAIN)\n"
 +            "Frame window 2: 110 submissions in 5001 ms\nFrame window 3: 220 submissions in 5050 ms\n"
 +            "Snapshot ms=60000\nRender thread BLOCKED\n  example.Old.frame(Private data)\n"
-+            "Snapshot ms=75000\nRender thread WAITING\n  java.base@17/java.lang.Thread.join(Private data)\n"
++            "Snapshot ms=75000\nWaits 1 2 4 1\nPools 31 3 1 2 2 1 2\nRender thread WAITING\n  java.base@17/java.lang.Thread.join(Private data)\n"
 +            "Server thread RUNNABLE\n  example.Hidden.secret(Private data)\n"
 +            "JAVA: entered run\nJAVA: before LWJGL\nPrivate data\n"
 +            "JAVA exception class depth0: java.lang.IllegalStateException\n"
@@ -10709,6 +11723,7 @@ index 0000000..7c158f8
 + mcvr_java17::summarize(out,argv[1],"bootstrap");
 + mcvr_java17::render_summary(out,argv[1]);
 + mcvr_java17::fault_summary(out,argv[1]);
++ mcvr_java17::game_summary(out,argv[1],"game");
 + std::rewind(out);char buf[2048]={};std::fread(buf,1,sizeof(buf)-1,out);std::fclose(out);
 + assert(std::strstr(buf,"CHECK 0 result 0")&&!std::strstr(buf,"result -1"));
 + assert(std::strstr(buf,"before LWJGL")&&!std::strstr(buf,"Private data"));
@@ -10716,11 +11731,86 @@ index 0000000..7c158f8
 + assert(std::strstr(buf,"signal=11 code=1")&&!std::strstr(buf,"deadbeef"));
 + assert(std::strstr(buf,"OpenAL PS5 ready")&&std::strstr(buf,"JNI: find ClassLoader"));
 + assert(std::strstr(buf,"Native thread allocation heap_used=123 committed=456 max=789"));
++ assert(std::strstr(buf,"descriptor exhaustion group=.mca"));
 + assert(std::strstr(buf,"Thread creation EAGAIN"));
++ assert(std::strstr(buf,"failed thread family=IO-Worker"));
++ assert(std::strstr(buf,"future waits main=1 io=2 server=waiting sound=1"));
++ assert(std::strstr(buf,"threads total=31 io=3 workers=1 netty=2 fork=2 chunk=1 kotlin=2"));
 + assert(std::strstr(buf,"version=1.18")&&std::strstr(buf,"window=3 submissions=220"));
 + assert(std::strstr(buf,"sample_ms=75000 state=WAITING")&&std::strstr(buf,"java.lang.Thread.join"));
 + assert(!std::strstr(buf,"example.Hidden")&&!std::strstr(buf,"example.Old"));
++ assert(std::strstr(buf,"game marker UnsatisfiedLinkError")&&std::strstr(buf,"configuration file for Sodium:"));
++ assert(!std::strstr(buf,"StackOverflowError"));
 + puts("PASS latest Java 17 worker diagnostics and private output filtering");
++}
+diff --git a/tests/psvr2/java17_stacks.cpp b/tests/psvr2/java17_stacks.cpp
+new file mode 100644
+index 0000000..20a7b5f
+--- /dev/null
++++ b/tests/psvr2/java17_stacks.cpp
+@@ -0,0 +1,63 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#include <pthread.h>
++#include <cassert>
++#include <atomic>
++#include <cstdlib>
++#include <cerrno>
++static bool rejectAll;
++static int simulate(pthread_t* thread,const pthread_attr_t* attr,void*(*entry)(void*),void* arg){
++ int state=0;
++ if(attr)pthread_attr_getdetachstate(attr,&state);
++ if(rejectAll||state==PTHREAD_CREATE_DETACHED){errno=ENOMEM;return EAGAIN;}
++ return pthread_create(thread,attr,entry,arg);
++}
++#define pthread_create simulate
++#include "../../client/java17_bootstrap/thread_stacks.hpp"
++#undef pthread_create
++static int maps=0;
++static std::atomic<bool> finish(false),active(false);
++static void heap_stage(const char*){}
++int64_t sceKernelGetDirectMemorySize(){return 1LL<<30;}
++int sceKernelAllocateDirectMemory(int64_t,int64_t,size_t,size_t,int,int64_t* p){*p=123;return 0;}
++int sceKernelMapDirectMemory(void** p,size_t bytes,int,int,int64_t,size_t align){
++ int rc=posix_memalign(p,align,bytes);
++ if(!rc)maps++;
++ return rc;
++}
++int sceKernelMunmap(void* p,size_t){--maps;free(p);return 0;}
++int sceKernelReleaseDirectMemory(int64_t p,size_t){assert(p==123);return 0;}
++bool __real__ZN2os18pd_uncommit_memoryEPcmb(char*,size_t,bool){return false;}
++static void* task(void*){
++ char inside=0;
++ assert(worker_stacks::contains(&inside,1));
++ active=true;
++ while(!finish)usleep(1000);
++ return nullptr;
++}
++int main(){
++ using namespace worker_stacks;
++ initialize();
++ assert(!available);
++ available=true; // use synchronous collection to verify join order
++ pthread_t t;
++ pthread_attr_t a;
++ assert(!pthread_attr_init(&a));
++ assert(!pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED));
++ assert(!pthread_attr_setstacksize(&a,(1<<20)-4096));
++ assert(create(&t,budget+page,task,nullptr)==EAGAIN && !held);
++ rejectAll=true;
++ assert(mcvr_jvm_create(&t,&a,task,nullptr)==EAGAIN && !maps && !held);
++ rejectAll=false;
++ for(int i=0;i<12;i++){
++  active=false;finish=false;
++  assert(!mcvr_jvm_create(&t,&a,task,nullptr));
++  for(int j=0;j<1000&&!active;j++)usleep(1000);
++  assert(active);
++  collect();
++  assert(maps==1 && held==(1<<20));
++  finish=true;
++  for(int j=0;j<1000&&held;j++){usleep(1000);collect();}
++  assert(!held&&!maps);
++ }
++ pthread_attr_destroy(&a);
 +}
 diff --git a/tests/psvr2/menu.cpp b/tests/psvr2/menu.cpp
 new file mode 100644
@@ -11011,12 +12101,45 @@ index 0000000..6af8aea
 +extern "C" JNIEXPORT jint JNICALL Java_ClientStartup25_effectState(JNIEnv*,jclass) {
 +    return motor + 10 * resistance[0] + 100 * resistance[1] + 1000 * (gazeReads - gazeStops);
 +}
+diff --git a/tests/psvr2/nio_fabric.c b/tests/psvr2/nio_fabric.c
+new file mode 100644
+index 0000000..27fd827
+--- /dev/null
++++ b/tests/psvr2/nio_fabric.c
+@@ -0,0 +1,27 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++#include <assert.h>
++#include <stdio.h>
++#include <unistd.h>
++#include <errno.h>
++#include <string.h>
++int denied(const char *path, int mode) { (void)path; (void)mode; errno=EPERM; return -1; }
++int mcvr_nio_access(const char*,int);
++int main(int argc, char **argv) {
++    assert(argc==3);
++    const char *file=argv[1];
++    assert(mcvr_nio_access(file,W_OK)==-1 && access(file,F_OK)!=0);
++    FILE *f=fopen(file,"w"); assert(f);
++    fputs("test",f); assert(fclose(f)==0);
++    assert(mcvr_nio_access(file,F_OK)==0);
++    int writable=mcvr_nio_access(file,W_OK)==0;
++    printf("Fabric temporary JAR writable = %d\n",writable);
++    f=fopen(file,"r"); assert(f);
++    char data[5]={0}; assert(fread(data,1,4,f)==4 && !strcmp(data,"test")); fclose(f);
++    assert(mcvr_nio_access(file,X_OK)==-1);
++    assert(mcvr_nio_access(argv[2],W_OK)==-1);
++    assert(unlink(file)==0);
++    assert(symlink(argv[2],file)==0);
++    assert(mcvr_nio_access(file,W_OK)==-1);
++    assert(unlink(file)==0);
++    return writable?0:1;
++}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..fbfba1b
+index 0000000..7ac92ee
 --- /dev/null
 +++ b/tests/psvr2/run.sh
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,79 @@
 +#!/bin/sh
 +set -eu
 +cd "$(dirname "$0")"
@@ -11027,6 +12150,10 @@ index 0000000..fbfba1b
 +    Linux) platform=linux ;;
 +esac
 +export PROSPERO_DIAGNOSTIC_ROOT="$tmp"
++c++ -std=c++20 -Wall -Wextra -Werror java17_heap.cpp -o "$tmp/java17_heap"
++"$tmp/java17_heap"
++c++ -std=c++20 -pthread -Wall -Wextra -Werror java17_stacks.cpp -o "$tmp/java17_stacks"
++"$tmp/java17_stacks"
 +c++ -std=c++20 -Wall -Wextra -Werror menu.cpp -o "$tmp/menu"
 +"$tmp/menu"
 +cc -std=c11 -Wall -Wextra -Werror -fPIC -I"${GHOST_VR:-../../../Ghost-VR}/pc/ps5xr/runtime/src" -c ../../client/psvr2/log.c -o "$tmp/log.o"
@@ -11067,9 +12194,9 @@ index 0000000..fbfba1b
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T127 S00 early.begin' "$tmp/psvr2.log")" = 5
++test "$(grep -c 'T143 S00 early.begin' "$tmp/psvr2.log")" = 5
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T127 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T143 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 2000' "$tmp/psvr2.log"
 +grep -q 'output.eye.height 2040' "$tmp/psvr2.log"
 +grep -q 'output.row.pixels 4096' "$tmp/psvr2.log"
@@ -11078,7 +12205,7 @@ index 0000000..fbfba1b
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T127 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T143 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

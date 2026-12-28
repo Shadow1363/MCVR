@@ -6,8 +6,8 @@ The [listing](apps/PPSA73642.json) targets v1.3. Verify installation on PS5 befo
 | --- | --- |
 | Name | MCVR |
 | Title ID | PPSA73642 |
-| contentVersion | 01.000.018 |
-| Release tag | v1.3 |
+| contentVersion | 01.000.029 |
+| Release tag | v1.20 |
 | Release asset | PPSA73642.zip |
 | Catalog section | Games / PC ports |
 
@@ -19,7 +19,7 @@ From the project root, after packaging, run the following. The last command expe
 
 ```sh
 python3 store/prepare.py
-(cd PSVR2-test-127 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-143 && shasum -a 256 -c SHA256SUMS)
 (cd build-display/catalog && python3 -m catalog check --apps-dir ../../store/apps)
 ```
 

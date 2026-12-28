@@ -7,10 +7,30 @@ public class LauncherTest {
    assert ProsperoVersions.catalog(version,"release",false):version;
    assert ProsperoLauncher.launchable(version,"vanilla"):version;
    assert ProsperoLauncher.experimental(version,"vanilla")!=version.equals("1.20.1"):version;
-   for(String loader:new String[]{"fabric","forge","neoforge"})assert !ProsperoLauncher.launchable(version,loader);
+   boolean enabled=java.util.Set.of("1.18","1.20.1","1.20.4").contains(version);
+   assert ProsperoLauncher.launchable(version,"fabric")==enabled:version;
+   assert ProsperoLauncher.experimental(version,"fabric")==enabled:version;
+   for(String loader:new String[]{"forge","neoforge"})assert !ProsperoLauncher.launchable(version,loader);
   }
-  System.out.println("PASS Java 17 catalog, Vanilla restriction and 12 experimental badges");
+  System.out.println("PASS Java 17 catalog, three Fabric versions and 12 experimental badges");
   Path game=Files.createTempDirectory("vr-launch").toRealPath();
+  for(String v:java.util.List.of("1.18","1.20.1","1.20.4")){
+   ProsperoFabric.prepareJava17Cache(game,v);
+   Path cached=game.resolve(".fabric/remappedJars/minecraft-"+v+"-0.20.1/client-intermediary.jar");
+   Files.writeString(cached,"existing");
+   ProsperoFabric.prepareJava17Cache(game,v);
+   assert Files.readString(cached).equals("existing")&&Files.isDirectory(game.resolve(".fabric/processedMods"));
+  }
+  Path linked=Files.createDirectory(game.resolve("linked"));
+  Files.createSymbolicLink(linked.resolve(".fabric"),game.resolve(".fabric"));
+  try{ProsperoFabric.prepareJava17Cache(linked,"1.20.1");throw new AssertionError("Linked cache accepted");}
+  catch(java.io.IOException expected){}
+  Files.delete(linked.resolve(".fabric"));
+  Files.delete(linked);
+  try(var paths=Files.walk(game.resolve(".fabric"))){
+   for(Path entry:paths.sorted(java.util.Comparator.reverseOrder()).toList())Files.delete(entry);
+  }
+  System.out.println("PASS Fabric remap cache creation, reuse and linked-folder rejection");
   Path jar=Path.of(args[0]).toAbsolutePath();
   Path mods=Files.createDirectory(game.resolve("mods"));
   Path installed=mods.resolve("renamed.jar");

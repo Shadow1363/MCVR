@@ -149,6 +149,7 @@ bool resume_library=false,return_to_library=false;
 #ifdef PROSPERO_HOST_BETA
 static const char* hosting_version=nullptr;
 static char selected_host[48]{};
+static const char* java17_heap=mcvr_heap::standard.maximum;
 static char selected_java17[69]{};
 static char host_work_option[256];
 static const char* host_selection(const char* token,const char** instance) {
@@ -482,6 +483,7 @@ void run_test(int i) {
 #ifdef PROSPERO_PSVR2
   auto heap_profile = mcvr_heap::begin(PROSPERO_REPORT_PATH("mcvr-heap.cfg"),
                                        PROSPERO_REPORT_PATH("mcvr-heap.boot"));
+  java17_heap=heap_profile.maximum;
   log_stage(heap_profile.maximum);
   log_stage(heap_profile.target);
   log_stage(heap_profile.status);
@@ -918,7 +920,7 @@ int main(int argc,char** argv) {
   int rc;
   if(selected_java17[0]){
    log_stage(selected_java17[2]=='1'?"JAVA17 launching 331":"JAVA17 launching 332");
-   const char* arguments[]={"--prospero-java17",selected_java17,nullptr};
+   const char* arguments[]={"--prospero-java17",selected_java17,"--mcvr-heap",java17_heap,nullptr};
    rc=sceSystemServiceLoadExec(selected_java17[2]=='1'?"/app0/java17-331.bin":"/app0/java17-332.bin",arguments);
    std::memset(selected_java17,0,sizeof(selected_java17));
    std::remove("/download0/prospero-java17.launch");

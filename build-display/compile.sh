@@ -33,10 +33,20 @@ for f in "$xr/psvr2.c" Ghost-VR/core/gvr_stats.c ProsperoCraft/client/psvr2/log.
 done
 clang++ "${flags[@]}" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
  -DMCVR_LSFG=1 -DPROSPERO_{PSVR2,ZGC_SINGLE_OLD_WORKER,LARGE_MOD_HEAP,EXTENDED_NATIVE_DIRECT,MOD_MEMORY_PRESSURE,ZINK_PIPELINE_SHADERS,ZINK_SYNC_COMPILE,PERSISTENT_SHADER_CACHE,HOST_BETA,WORLD2612_OBSERVER,CHUNK_WORKERS_5}=1 \
- -DPROSPERO_LWJGL333_CLOSURE_RESERVE=512 '-DPROSPERO_APP_VERSION="01.000.018"' \
+ -DPROSPERO_LWJGL333_CLOSURE_RESERVE=512 '-DPROSPERO_APP_VERSION="01.000.029"' \
  -I"$rt"/{native/renderer,build/native,src,native,java25/probe,java25/platform} -I"$w" \
  -IProsperoCraft/client/native -IProsperoCraft/client/launcher/toolkit/src \
  -I"${VK_INCLUDE:-$HOME/Downloads/longshot_oberon/deps/cpm/vulkanheaders/v1.4.345/include}" \
  -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/darwin" \
  -c ProsperoCraft/client/save_headroom/bootstrap.cpp -o "$w/main-vr.o"
-"$JAVA_HOME/bin/javac" --release 25 -cp "$java/ports/lwjgl-3.4.3-ps5-modules.jar:$java/ports/lwjgl-3.4.3-ps5-platform.jar:$java/ports/lwjgl-glfw-3.4.1-ps5-callback343.jar:$java/ports/lwjgl-tinyfd-3.4.1.jar:$java/client/jars/*:$java/client-probe.jar" -d "$w/classes" ProsperoCraft/client/startup/ClientStartup25.java ProsperoCraft/client/launcher/java/{ProsperoLauncher,ProsperoTile,ProsperoWorlds,ProsperoPacks,ProsperoGuestAccounts,ProsperoAccountStore,ProsperoModrinth,ProsperoModpack,ProsperoDependencies,ProsperoHeap,ProsperoVR,ProsperoTheme,ProsperoLibrary,ProsperoWeb,ProsperoWebPage,ProsperoStorageRoot}.java
+"$JAVA_HOME/bin/javac" --release 25 -cp "$java/ports/lwjgl-3.4.3-ps5-modules.jar:$java/ports/lwjgl-3.4.3-ps5-platform.jar:$java/ports/lwjgl-glfw-3.4.1-ps5-callback343.jar:$java/ports/lwjgl-tinyfd-3.4.1.jar:$java/client/jars/*:$java/client-probe.jar" -d "$w/classes" ProsperoCraft/client/startup/ClientStartup25.java ProsperoCraft/client/launcher/java/{ProsperoLauncher,ProsperoJava17,ProsperoFabric,ProsperoTile,ProsperoWorlds,ProsperoPacks,ProsperoGuestAccounts,ProsperoAccountStore,ProsperoModrinth,ProsperoModpack,ProsperoDependencies,ProsperoHeap,ProsperoVR,ProsperoTheme,ProsperoLibrary,ProsperoWeb,ProsperoWebPage,ProsperoStorageRoot}.java
+
+"$JAVA_HOME/bin/javac" --release 17 -d "$w/classes17" ProsperoCraft/client/java17_bootstrap/HelloLts.java
+"$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -d "$w/shim17" ProsperoCraft/client/java17_bootstrap/fabric-compat/{Messager,Diagnostic}.java
+"$JAVA_HOME/bin/jar" cf "$w/mixin-logging.jar" -C "$w/shim17" javax
+w=build-display
+compat=ProsperoCraft/client/java17_bootstrap/mcvr-compat
+mixin=${MCVR_MIXIN_JAR:-"$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.4+mixin.0.8.7/5f66cc9f59b8efaa942155a3d5a30599bf6640dd/sponge-mixin-0.17.4+mixin.0.8.7.jar"}
+test "$(shasum -a 256 "$mixin" | cut -d ' ' -f 1)" = 1f0ae44db7295f8626f33b1dc0ad7f043d8954a8d6847247875fcc5dfcecc934
+"$JAVA_HOME/bin/javac" --release 17 -proc:none -cp "$mixin" -d "$w/compat17" "$compat/OfflineUpdates.java"
+"$JAVA_HOME/bin/jar" cf "$w/mcvr-java17-compat.jar" -C "$w/compat17" mcvr/java17/mixin/OfflineUpdates.class -C "$compat" fabric.mod.json -C "$compat" mcvr-java17.mixins.json
