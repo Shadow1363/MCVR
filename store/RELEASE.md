@@ -1,21 +1,20 @@
-**[Download MCVR v1.1 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.1/PPSA73642.zip)**
+**[Download MCVR v1.2 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.2/PPSA73642.zip)**
 
-This is the console-tested Test 113 build, unchanged. If you already installed Test 113, you have v1.1. Back up your worlds before updating. Create fresh SkyWars and Hunger Games worlds for the new rules. Existing saves keep their installed packs.
+If you already installed Test 120, you have this build. Back up your saves before updating. Create a new BedWars world to get the latest settings.
 
-## SkyWars Solo
+## BedWars on Airshow
 
-Open **Fabric MCVR → Minigames → SkyWars Solo** on Minecraft Java 26.3. Choose **Stonehenge** or **Vahido**, then pick Normal or Insane loot. Play with 2–12 players, including up to four on one console.
+Open **Fabric MCVR → Minigames → BedWars** on Minecraft Java 26.3. Play with 2–16 players across eight teams, with up to four on one PS5.
 
-- Choose from 35 kits using the hotbar selector. Confirm with lime dye. P1 holds D-pad Right to start.
-- Break blocks, bridge to center and knock opponents off islands with eggs or snowballs. Craft a mace by placing a heavy core above a breeze rod.
-- Return to the glass lobby after elimination or use the eye to spectate. The arena rebuilds between rounds.
+- Use a wool icon to choose a team of one or two. P1 holds D-pad Right to start. Circle cancels.
+- Spawn with a wooden sword and offhand shield. Buy your first axe and pickaxe for 10 iron each or turn on **Auto Tools** before starting.
+- Trade with island villagers, upgrade your team and defend your bed. A skull message shows who died and whether they can respawn.
+- Watch for sudden death. Dragons tear through bridges and terrain. Finish the round to restore Airshow and play again.
 
-## Other changes
+## Also included
 
-- Hunger Games uses Normal difficulty with natural mob spawning disabled.
-- Both games randomize chest slots, allow free look during countdowns and cancel pearl teleports at the world border.
-- Organiz Inventory prioritizes stronger weapons and building blocks and keeps spare bows in the backpack when space permits.
+Configure Organiz Inventory through Mod Menu. Choose hotbar order, stack merging and armor upgrades. PS VR2 logs now identify missing headset functions and preserve earlier initialization errors.
 
-PS5 title ID **PPSA73642** · Content version **01.000.004** · Minecraft Java Edition required. Quest remains a separate experimental build.
+PS5 title **PPSA73642** · Content version **01.000.011** · Minecraft Java Edition required. Quest remains experimental on its separate branch.
 
-[SkyWars guide](https://github.com/Shadow1363/MCVR/blob/v1.1/minigames/skywars/README.md) · [Setup](https://github.com/Shadow1363/MCVR/blob/v1.1/README.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v1.1/CREDITS.md)
+[BedWars guide](https://github.com/Shadow1363/MCVR/blob/v1.2/minigames/bedwars/README.md) · [Setup](https://github.com/Shadow1363/MCVR/blob/v1.2/README.md) · [Credits and licenses](https://github.com/Shadow1363/MCVR/blob/v1.2/CREDITS.md)

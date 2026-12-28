@@ -318,6 +318,7 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             for(var r : lookup.listRegistries().toList()) for(var item : r.listElements().toList()) bind.invoke(item,java.util.List.of());
             for (var pending : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(lookup)) pending.apply();
             InventoryChecks.run();
+            BedChecks.run();
             var arenaBorder = new net.minecraft.world.level.border.WorldBorder();
             arenaBorder.setCenter(268.5,12.5);
             arenaBorder.setSize(33);

@@ -1,0 +1,509 @@
+{
+  "schema": 1,
+  "id": "bedwars",
+  "title": "BedWars",
+  "version": "26.3",
+  "hint": "Use wool to choose a team. Protect your bed and eliminate rival teams.",
+  "detect": "bedwars:start",
+  "trigger": 105,
+  "settings": [
+    {
+      "key": "pace",
+      "label": "Match clock",
+      "objective": "global",
+      "values": [
+        1,
+        2,
+        5
+      ],
+      "labels": [
+        "Normal",
+        "Double speed",
+        "Quick test"
+      ]
+    },
+    {
+      "key": "respawn",
+      "label": "Respawn delay",
+      "objective": "global",
+      "values": [
+        5,
+        3,
+        1
+      ],
+      "labels": [
+        "5 seconds",
+        "3 seconds",
+        "1 second"
+      ]
+    },
+    {
+      "key": "income",
+      "label": "Base resources",
+      "objective": "global",
+      "values": [
+        1,
+        2
+      ],
+      "labels": [
+        "Normal",
+        "Double"
+      ]
+    },
+    {
+      "key": "dragons",
+      "label": "Sudden death",
+      "objective": "global",
+      "values": [
+        1,
+        0
+      ],
+      "labels": [
+        "Dragons",
+        "No dragons"
+      ]
+    },
+    {
+      "key": "auto_tools",
+      "label": "Auto Tools",
+      "objective": "global",
+      "values": [
+        0,
+        1
+      ],
+      "labels": [
+        "Off",
+        "On"
+      ]
+    }
+  ],
+  "presets": {
+    "Standard": [
+      1,
+      5,
+      1,
+      1,
+      0
+    ],
+    "Rush": [
+      2,
+      3,
+      2,
+      1,
+      1
+    ],
+    "Quick test": [
+      5,
+      1,
+      2,
+      0,
+      1
+    ]
+  },
+  "worlds": [
+    {
+      "id": "airshow",
+      "title": "Airshow",
+      "map": {
+        "url": "bundled:airshow",
+        "algorithm": "SHA-256",
+        "hash": "9b037b1347abd79a1cb9257117e02b38e1fa6636b38aa410c60e8cb81b259310",
+        "size": 310888
+      },
+      "points": [
+        {
+          "kind": "lobby",
+          "id": "lobby",
+          "dimension": "overworld",
+          "x": 0,
+          "y": 118,
+          "z": 0
+        },
+        {
+          "kind": "bed",
+          "id": "red_bed",
+          "dimension": "overworld",
+          "x": -40,
+          "y": 63,
+          "z": -77
+        },
+        {
+          "kind": "spawn",
+          "id": "red_spawn",
+          "dimension": "overworld",
+          "x": -40,
+          "y": 63,
+          "z": -83
+        },
+        {
+          "kind": "forge",
+          "id": "red_forge",
+          "dimension": "overworld",
+          "x": -40,
+          "y": 63,
+          "z": -86
+        },
+        {
+          "kind": "shop",
+          "id": "red_shop",
+          "dimension": "overworld",
+          "x": -35,
+          "y": 63,
+          "z": -84
+        },
+        {
+          "kind": "upgrades",
+          "id": "red_upgrades",
+          "dimension": "overworld",
+          "x": -45,
+          "y": 63,
+          "z": -84
+        },
+        {
+          "kind": "bed",
+          "id": "blue_bed",
+          "dimension": "overworld",
+          "x": 40,
+          "y": 67,
+          "z": -77
+        },
+        {
+          "kind": "spawn",
+          "id": "blue_spawn",
+          "dimension": "overworld",
+          "x": 40,
+          "y": 67,
+          "z": -83
+        },
+        {
+          "kind": "forge",
+          "id": "blue_forge",
+          "dimension": "overworld",
+          "x": 40,
+          "y": 67,
+          "z": -86
+        },
+        {
+          "kind": "shop",
+          "id": "blue_shop",
+          "dimension": "overworld",
+          "x": 45,
+          "y": 67,
+          "z": -84
+        },
+        {
+          "kind": "upgrades",
+          "id": "blue_upgrades",
+          "dimension": "overworld",
+          "x": 35,
+          "y": 67,
+          "z": -84
+        },
+        {
+          "kind": "bed",
+          "id": "cyan_bed",
+          "dimension": "overworld",
+          "x": 40,
+          "y": 63,
+          "z": 77
+        },
+        {
+          "kind": "spawn",
+          "id": "cyan_spawn",
+          "dimension": "overworld",
+          "x": 40,
+          "y": 63,
+          "z": 83
+        },
+        {
+          "kind": "forge",
+          "id": "cyan_forge",
+          "dimension": "overworld",
+          "x": 40,
+          "y": 63,
+          "z": 86
+        },
+        {
+          "kind": "shop",
+          "id": "cyan_shop",
+          "dimension": "overworld",
+          "x": 35,
+          "y": 63,
+          "z": 84
+        },
+        {
+          "kind": "upgrades",
+          "id": "cyan_upgrades",
+          "dimension": "overworld",
+          "x": 45,
+          "y": 63,
+          "z": 84
+        },
+        {
+          "kind": "bed",
+          "id": "lime_bed",
+          "dimension": "overworld",
+          "x": 77,
+          "y": 67,
+          "z": -40
+        },
+        {
+          "kind": "spawn",
+          "id": "lime_spawn",
+          "dimension": "overworld",
+          "x": 83,
+          "y": 67,
+          "z": -40
+        },
+        {
+          "kind": "forge",
+          "id": "lime_forge",
+          "dimension": "overworld",
+          "x": 86,
+          "y": 67,
+          "z": -40
+        },
+        {
+          "kind": "shop",
+          "id": "lime_shop",
+          "dimension": "overworld",
+          "x": 84,
+          "y": 67,
+          "z": -35
+        },
+        {
+          "kind": "upgrades",
+          "id": "lime_upgrades",
+          "dimension": "overworld",
+          "x": 84,
+          "y": 67,
+          "z": -45
+        },
+        {
+          "kind": "bed",
+          "id": "yellow_bed",
+          "dimension": "overworld",
+          "x": 77,
+          "y": 63,
+          "z": 40
+        },
+        {
+          "kind": "spawn",
+          "id": "yellow_spawn",
+          "dimension": "overworld",
+          "x": 83,
+          "y": 63,
+          "z": 40
+        },
+        {
+          "kind": "forge",
+          "id": "yellow_forge",
+          "dimension": "overworld",
+          "x": 86,
+          "y": 63,
+          "z": 40
+        },
+        {
+          "kind": "shop",
+          "id": "yellow_shop",
+          "dimension": "overworld",
+          "x": 84,
+          "y": 63,
+          "z": 45
+        },
+        {
+          "kind": "upgrades",
+          "id": "yellow_upgrades",
+          "dimension": "overworld",
+          "x": 84,
+          "y": 63,
+          "z": 35
+        },
+        {
+          "kind": "bed",
+          "id": "gray_bed",
+          "dimension": "overworld",
+          "x": -77,
+          "y": 63,
+          "z": -40
+        },
+        {
+          "kind": "spawn",
+          "id": "gray_spawn",
+          "dimension": "overworld",
+          "x": -83,
+          "y": 63,
+          "z": -40
+        },
+        {
+          "kind": "forge",
+          "id": "gray_forge",
+          "dimension": "overworld",
+          "x": -86,
+          "y": 63,
+          "z": -40
+        },
+        {
+          "kind": "shop",
+          "id": "gray_shop",
+          "dimension": "overworld",
+          "x": -84,
+          "y": 63,
+          "z": -45
+        },
+        {
+          "kind": "upgrades",
+          "id": "gray_upgrades",
+          "dimension": "overworld",
+          "x": -84,
+          "y": 63,
+          "z": -35
+        },
+        {
+          "kind": "bed",
+          "id": "white_bed",
+          "dimension": "overworld",
+          "x": -40,
+          "y": 67,
+          "z": 77
+        },
+        {
+          "kind": "spawn",
+          "id": "white_spawn",
+          "dimension": "overworld",
+          "x": -40,
+          "y": 67,
+          "z": 83
+        },
+        {
+          "kind": "forge",
+          "id": "white_forge",
+          "dimension": "overworld",
+          "x": -40,
+          "y": 67,
+          "z": 86
+        },
+        {
+          "kind": "shop",
+          "id": "white_shop",
+          "dimension": "overworld",
+          "x": -45,
+          "y": 67,
+          "z": 84
+        },
+        {
+          "kind": "upgrades",
+          "id": "white_upgrades",
+          "dimension": "overworld",
+          "x": -35,
+          "y": 67,
+          "z": 84
+        },
+        {
+          "kind": "bed",
+          "id": "pink_bed",
+          "dimension": "overworld",
+          "x": -77,
+          "y": 67,
+          "z": 40
+        },
+        {
+          "kind": "spawn",
+          "id": "pink_spawn",
+          "dimension": "overworld",
+          "x": -83,
+          "y": 67,
+          "z": 40
+        },
+        {
+          "kind": "forge",
+          "id": "pink_forge",
+          "dimension": "overworld",
+          "x": -86,
+          "y": 67,
+          "z": 40
+        },
+        {
+          "kind": "shop",
+          "id": "pink_shop",
+          "dimension": "overworld",
+          "x": -84,
+          "y": 67,
+          "z": 35
+        },
+        {
+          "kind": "upgrades",
+          "id": "pink_upgrades",
+          "dimension": "overworld",
+          "x": -84,
+          "y": 67,
+          "z": 45
+        },
+        {
+          "kind": "diamond",
+          "id": "diamond0",
+          "dimension": "overworld",
+          "x": -40,
+          "y": 61,
+          "z": -40
+        },
+        {
+          "kind": "diamond",
+          "id": "diamond1",
+          "dimension": "overworld",
+          "x": -40,
+          "y": 65,
+          "z": 40
+        },
+        {
+          "kind": "diamond",
+          "id": "diamond2",
+          "dimension": "overworld",
+          "x": 40,
+          "y": 61,
+          "z": 40
+        },
+        {
+          "kind": "diamond",
+          "id": "diamond3",
+          "dimension": "overworld",
+          "x": 40,
+          "y": 65,
+          "z": -40
+        },
+        {
+          "kind": "emerald",
+          "id": "emerald0",
+          "dimension": "overworld",
+          "x": -12,
+          "y": 61,
+          "z": -12
+        },
+        {
+          "kind": "emerald",
+          "id": "emerald1",
+          "dimension": "overworld",
+          "x": -12,
+          "y": 65,
+          "z": 12
+        },
+        {
+          "kind": "emerald",
+          "id": "emerald2",
+          "dimension": "overworld",
+          "x": 12,
+          "y": 61,
+          "z": 12
+        },
+        {
+          "kind": "emerald",
+          "id": "emerald3",
+          "dimension": "overworld",
+          "x": 12,
+          "y": 65,
+          "z": -12
+        }
+      ]
+    }
+  ]
+}

@@ -35,8 +35,16 @@ loom {
 	}
 }
 
+repositories {
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+}
+
 dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    // The config entrypoint is resolved by Mod Menu only when installed.
+    def menuApi = file('../build-display/mod75/modmenu-21.0.3.jar')
+    if (menuApi.exists()) compileOnly files(menuApi)
+    else compileOnly 'maven.modrinth:modmenu:21.0.3'
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 }
 
@@ -76,7 +84,7 @@ tasks.register('consoleChecks', JavaExec) {
     enableAssertions = true
 }
 check.dependsOn consoleChecks
-tasks.named('test') { exclude '**/ConsoleChecks.class', '**/InventoryChecks.class' } // Run via JavaExec above
+tasks.named('test') { exclude '**/ConsoleChecks.class', '**/InventoryChecks.class', '**/BedChecks.class' } // Run via JavaExec above
 
 // Isolate the Fabric pre-launch test from the user's normal run directory.
 tasks.register('creativeChecks', JavaExec) {

@@ -269,10 +269,14 @@ static int in_code(const module_info_t *mi, uintptr_t at)
 #define EXPORTS_FILE "/data/ghostvr/fw/exports.txt"
 static uintptr_t exports_file_offset(const char *file, const char *name)
 {
-    static int fw_ok = -1;
+    int fw_ok = -1; /* Validate each newly opened file, including retries. */
     FILE *f = fopen(EXPORTS_FILE, "r");
-    if (!f)
+    if (!f) {
+        int err = errno;
+        pc_vr_note("exports.open.error", err);
+        (void)err;
         return 0;
+    }
     char line[160], lib[64], sym[96];
     unsigned long off = 0, found = 0;
     unsigned fw = 0;
@@ -282,6 +286,8 @@ static uintptr_t exports_file_offset(const char *file, const char *name)
             memset(&v, 0, sizeof v);
             v.size = sizeof v;
             fw_ok = sceKernelGetSystemSwVersion(&v) == 0 && (v.version >> 16) == fw;
+            pc_vr_note("exports.file.fw", (int)fw);
+            pc_vr_note("exports.file.match", fw_ok);
             XRLOG("psvr2: %s is for %x, this console is %x", EXPORTS_FILE, fw, v.version >> 16);
         } else if (fw_ok > 0 && sscanf(line, "%63s %95s %lx", lib, sym, &off) == 3 && !strcmp(lib, file) &&
                    !strcmp(sym, name)) {
@@ -299,9 +305,10 @@ static int resolve_module(int h, const char *file, slot_t *slots, size_t n,
     module_info_t mi;
     uintptr_t base = 0;
     const export_table_t *t = NULL;
-    int tried_base = 0, ok = 1;
+    int tried_base = 0, first_error = 0;
     for (size_t i = 0; i < n; i++) {
-        if (sceKernelDlsym(h, slots[i].name, slots[i].slot) == 0 && *slots[i].slot)
+        int lookup = sceKernelDlsym(h, slots[i].name, slots[i].slot);
+        if (lookup == 0 && *slots[i].slot)
             continue;
         if (!tried_base) {
             base = module_base(h, file, &mi);
@@ -312,6 +319,8 @@ static int resolve_module(int h, const char *file, slot_t *slots, size_t n,
             t = NULL; /* test build: as on a firmware with no table (M7's proof on 13.60) */
 #endif
             tried_base = 1;
+            pc_vr_note("exports.base.available", base != 0);
+            pc_vr_note("exports.table.fw", t ? t->fw : 0);
             if (t)
                 XRLOG("psvr2: %s by export offsets (table %d.%02d), base %p", file, t->fw / 100, t->fw % 100,
                       (void *)base);
@@ -329,10 +338,12 @@ static int resolve_module(int h, const char *file, slot_t *slots, size_t n,
         }
         if (!*slots[i].slot) {
             XRLOG("psvr2: missing %s (no table for this firmware and no exports file from the app)", slots[i].name);
-            ok = 0;
+            // Slot names are static constants. Never log addresses or file contents.
+            pc_vr_note(slots[i].name, lookup ? lookup : -1);
+            if (!first_error) first_error = lookup ? lookup : -1;
         }
     }
-    return ok ? 0 : -1;
+    return first_error;
 }
 
 static void *direct_alloc(size_t size, size_t align)
@@ -1502,7 +1513,8 @@ static int psvr2_init_impl(void)
                                 klibSceHmd2Tables, COUNT(klibSceHmd2Tables));
     if (h >= 0) pc_vr_step(3, "Hmd2.resolve", resolve_Hmd2);
     if (h < 0 || resolve_Hmd2) {
-        psvr2_tell(h < 0 ? "libSceHmd2" : "libSceHmd2 functions", h < 0 ? h : 0, TELL_REPORT);
+        psvr2_tell(h < 0 ? "libSceHmd2" : "libSceHmd2 functions", h < 0 ? h : resolve_Hmd2,
+                   "Send MCVR psvr2.log with your firmware version.");
         return -1;
     }
     h = load_sysmodule(SYSMODULE_VRTRACKER2, "libSceVrTracker2");
@@ -1512,7 +1524,8 @@ static int psvr2_init_impl(void)
                                 COUNT(klibSceVrTracker2Tables));
     if (h >= 0) pc_vr_step(5, "VrTracker2.resolve", resolve_VrTracker2);
     if (h < 0 || resolve_VrTracker2) {
-        psvr2_tell(h < 0 ? "libSceVrTracker2" : "libSceVrTracker2 functions", h < 0 ? h : 0, TELL_REPORT);
+        psvr2_tell(h < 0 ? "libSceVrTracker2" : "libSceVrTracker2 functions", h < 0 ? h : resolve_VrTracker2,
+                   "Send MCVR psvr2.log with your firmware version.");
         return -1;
     }
 

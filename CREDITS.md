@@ -15,6 +15,7 @@ MCVR is an independent fork by Shadow1363. Changes through 2026-12-17 include na
 ## Bundled minigames
 
 - [Manhunt](minigames/manhunt/README.md) is the MCVR data pack by Shadow1363, distributed under [GPL-3.0-or-later](minigames/manhunt/LICENSE).
+- [BedWars](minigames/bedwars/README.md) uses an MCVR [GPL-3.0-or-later pack](minigames/bedwars/LICENSE) and Couchcraft server code. Shadow1363 supplied the Airshow save. Credit for the original Airshow arena belongs to its creators. The code license does not cover the map. Gameplay draws on Hypixel Bed Wars.
 - [SkyWars Solo](minigames/skywars/README.md) is an MCVR [GPL-3.0-or-later data pack](minigames/skywars/LICENSE). Shadow1363 supplied the Stonehenge and Vahido saves. The data pack license excludes the maps.
 - [Hunger Games](minigames/hunger/README.md) is an MCVR [GPL-3.0-or-later data pack](minigames/hunger/LICENSE). Shadow1363 supplied the separate Cavern Large arena. The data pack license excludes the map.
 - [Tumble](minigames/tumble/README.md) is an MCVR [GPL-3.0-or-later data pack](minigames/tumble/LICENSE). The separate Tumble - Default arena was supplied by Shadow1363 for this build. The data pack license does not cover the map.

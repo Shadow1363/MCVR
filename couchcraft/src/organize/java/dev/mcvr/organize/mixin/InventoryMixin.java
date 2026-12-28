@@ -33,7 +33,7 @@ public abstract class InventoryMixin extends Screen {
                 b.active = false;
             }
         }).bounds(book.x()+22, book.y(), 40, 18).build());
-        organiz$button.setTooltip(Tooltip.create(Component.literal("Merge stacks and sort • Sword, pickaxe, axe, food")));
+        organiz$button.setTooltip(Tooltip.create(Component.literal("Sort using your Organiz Inventory settings in Mod Menu")));
     }
 
     @Inject(method = "containerTick", at = @At("TAIL"))

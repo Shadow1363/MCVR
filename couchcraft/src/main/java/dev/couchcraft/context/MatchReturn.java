@@ -38,6 +38,7 @@ public final class MatchReturn {
         return true;
     }
 
+    public BedWars bedwars;
     public void check(IntegratedServer server) {
         if (sent || !Boolean.getBoolean("mcvr.minigames")) return;
         var board = server.getScoreboard();
@@ -48,6 +49,10 @@ public final class MatchReturn {
         if(active && !manhunt) System.out.println("[Couchcraft] Manhunt client render distance limited to 8 chunks");
         manhunt=active;
         if(game==null){lobby=null;return;}
+        if ("bedwars".equals(game.id())) {
+            if (bedwars==null) bedwars=new BedWars(server,game);
+            bedwars.tick();
+        } else bedwars=null;
         if ("skywars".equals(game.id())) SkyWarsMenu.tick(server);
         if(MinigameCatalog.inLobby(server)){
             if(lobby==null || server.getTickCount()%10==0)

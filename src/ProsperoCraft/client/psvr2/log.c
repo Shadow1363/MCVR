@@ -10,6 +10,7 @@
 // addresses, raw controller samples or poses. Init worker is joined before JNI returns.
 static int stage, last_rc, allocation_rc;
 static uint32_t firmware;
+static int resolve_stage, resolve_rc;
 typedef struct { uint64_t size; char text[0x1c]; uint32_t version; } pc_sw_version;
 extern int sceKernelGetSystemSwVersion(pc_sw_version *);
 
@@ -27,7 +28,7 @@ static void append_log(const char *line) {
 }
 static void record(const char *name, int step, int value) {
     char line[160];
-    snprintf(line,sizeof line,"PSVR2 T113 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
+    snprintf(line,sizeof line,"PSVR2 T120 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
     append_log(line);
 }
 // Write each 300-frame summary together to avoid repeated file opens.
@@ -43,7 +44,7 @@ void pc_vr_timings(const float *values) {
     for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
         unsigned value = (unsigned)values[i];
         int n = snprintf(lines+used,sizeof(lines)-used,
-            "PSVR2 T113 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
+            "PSVR2 T120 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
         if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
         used += (size_t)n;
     }
@@ -70,7 +71,20 @@ void pc_vr_step(int step,const char *name,int value) {
 }
 void pc_vr_result(int result,float *data) {
     record("init.result",stage,result);
+    // A failed worker creation never ran the resolver. Keep the original
+    // failure visible until a new attempt actually runs or succeeds.
+    if (result == -3 && (stage == 3 || stage == 5) && last_rc) {
+        resolve_stage = stage;
+        resolve_rc = last_rc;
+    } else if (stage != 18 || result != -3) {
+        resolve_stage = resolve_rc = 0;
+    }
     if (result==-3 || result==-5) {
+        if (stage == 18 && resolve_stage) {
+            stage = resolve_stage;
+            last_rc = resolve_rc;
+            record("init.previous.resolve", stage, last_rc);
+        }
         data[0]=(float)stage;
         data[1]=(float)((uint32_t)last_rc>>16);
         data[2]=(float)((uint32_t)last_rc&65535);

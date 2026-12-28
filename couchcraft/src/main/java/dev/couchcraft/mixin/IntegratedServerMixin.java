@@ -16,10 +16,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Runs on the server thread. If the world allows commands, couch guests may use them like the host. */
 @Mixin(IntegratedServer.class)
-public abstract class IntegratedServerMixin implements MinigameCatalog.Access {
+public abstract class IntegratedServerMixin implements MinigameCatalog.Access, dev.couchcraft.context.BedWars.Access {
+    @Override public dev.couchcraft.context.BedWars mcvr$beds() { return mcvr$round.bedwars; }
+    @Inject(method="getMaxPlayers",at=@At("HEAD"),cancellable=true)
+    private void mcvr$capacity(CallbackInfoReturnable<Integer> result) {
+        if (mcvr$round!=null && mcvr$round.bedwars!=null) result.setReturnValue(16);
+    }
     @Override public boolean mcvr$manhunt(){return mcvr$round.manhunt();}
     @Override public MinigameCatalog.Lobby mcvr$lobby(){return mcvr$round.lobby();}
     @Unique private final MatchReturn mcvr$round = new MatchReturn();
+
+    @Inject(method="stopServer",at=@At("HEAD"))
+    private void mcvr$restoreAirshow(CallbackInfo ci){
+        if(mcvr$round.bedwars!=null)mcvr$round.bedwars.restoreBeforeSave();
+    }
 
     @Inject(method = "tickServer", at = @At("TAIL"))
     private void mcvr$checkRound(java.util.function.BooleanSupplier budget, CallbackInfo ci) {
