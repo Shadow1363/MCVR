@@ -13,6 +13,7 @@ __pycache__/
 /build-display/*
 !/build-display/compile.sh
 !/build-display/link.py
+!/build-display/worker.py
 !/build-display/package.py
 !/build-display/test.sh
 !/build-display/test_cursor.py

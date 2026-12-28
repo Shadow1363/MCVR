@@ -1,4 +1,4 @@
-"""Relink the verified 316 release twice, first without changes as a control."""
+"""Relink the verified 339 release twice, first without changes as a control."""
 from pathlib import Path
 from zipfile import ZipFile
 import json, hashlib, os, re, subprocess, shutil
@@ -11,10 +11,10 @@ def sha(p):
  with p.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
 def run(*args):
  subprocess.run(list(map(str,args)),check=True)
-release=json.loads(Path('inputs/client316-build-validation.json').read_text())
-source=Path('inputs/client316-openal-source-relink.zip')
-assert sha(source)=='9ec4573cf5e3dc7da3ebdaf1fdda1547fd0cdc20f4c39d11eadb41764c5d707d'
-assert sha(Path('inputs/PPSA99874.zip'))==release['package_sha256']=='2d85a2fabd172f73efbf06e164cfe193f5778b13aa8eef3ac49d07c2e5f78af1'
+release=json.loads(Path('inputs/339/client339-build-validation.json').read_text())
+source=Path('inputs/339/client339-openal-source-relink.zip')
+assert sha(source)=='b4884c251379bc719df0865bcdb3c705370379e2c033a492f823f86c283d9d74'
+assert sha(Path('inputs/339/PPSA99874.zip'))==release['package_sha256']=='c932312abc07fbb45e5b9e2369f6459dedcdfda4cacc6ae40a386f1fd3a64ec0'
 if not (kit/'manifest.json').exists():
  with ZipFile(source) as z:
   for name in z.namelist():
@@ -46,7 +46,7 @@ def build(vr):
     assert sha(rebuilt)!=sha(p)
     args.append(rebuilt)
     continue
-   if re.fullmatch(r'inputs/\d+-main316\.o',x):
+   if re.fullmatch(r'inputs/\d+-main339\.o',x):
     assert (w/'client_classpath.hpp').read_bytes().split(b'"')[1]+b'\0' in p.read_bytes()
     replaced.append(x)
     if vr:

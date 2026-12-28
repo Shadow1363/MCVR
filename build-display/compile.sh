@@ -23,7 +23,7 @@ from zipfile import ZipFile
 import re
 w=Path('build-display')
 dispatch(w)
-cp,=re.findall(rb'-Djava\.class\.path=[^\0]+',ZipFile('inputs/PPSA99874.zip').read('PPSA99874/eboot.bin'))
+cp,=re.findall(rb'-Djava\.class\.path=[^\0]+',ZipFile('inputs/339/PPSA99874.zip').read('PPSA99874/eboot.bin'))
 assert b'lwjgl-tinyfd' in cp and b'"' not in cp
 (w/'client_classpath.hpp').write_text('#pragma once\n#define CLIENT_CLASSPATH_OPTION "'+cp.decode()+'"\n')
 PY
@@ -33,7 +33,7 @@ for f in "$xr/psvr2.c" Ghost-VR/core/gvr_stats.c ProsperoCraft/client/psvr2/log.
 done
 clang++ "${flags[@]}" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
  -DMCVR_LSFG=1 -DPROSPERO_{PSVR2,ZGC_SINGLE_OLD_WORKER,LARGE_MOD_HEAP,EXTENDED_NATIVE_DIRECT,MOD_MEMORY_PRESSURE,ZINK_PIPELINE_SHADERS,ZINK_SYNC_COMPILE,PERSISTENT_SHADER_CACHE,HOST_BETA,WORLD2612_OBSERVER,CHUNK_WORKERS_5}=1 \
- -DPROSPERO_LWJGL333_CLOSURE_RESERVE=512 '-DPROSPERO_APP_VERSION="01.000.011"' \
+ -DPROSPERO_LWJGL333_CLOSURE_RESERVE=512 '-DPROSPERO_APP_VERSION="01.000.018"' \
  -I"$rt"/{native/renderer,build/native,src,native,java25/probe,java25/platform} -I"$w" \
  -IProsperoCraft/client/native -IProsperoCraft/client/launcher/toolkit/src \
  -I"${VK_INCLUDE:-$HOME/Downloads/longshot_oberon/deps/cpm/vulkanheaders/v1.4.345/include}" \

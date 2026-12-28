@@ -75,6 +75,21 @@ public class PresetTest {
    assert Files.isRegularFile(plain.resolve("mods/sodium-fabric-0.9.2+mc26.3.jar"));
    assert client.queue(plain).isEmpty();
    System.out.println("PASS plain Fabric selected version");
+   for(var queueClient:List.of(client,client.forCouch(false))){
+    var trial=Files.createDirectories(Files.createTempDirectory(root,"confirm").resolve("game"));
+    queueClient.select(trial,new ProsperoModrinth.Selection(sodium,"Sodium",ProsperoModrinth.Kind.MOD,"WpLMZKBh","0.9.4"));
+    queueClient.downloadAll(trial,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);
+    queueClient.toggle(trial,new ProsperoModrinth.Selection(ProsperoModrinth.VITRAIL,"Vitrail",ProsperoModrinth.Kind.MOD));
+    try{queueClient.downloadAll(trial,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker);throw new AssertionError("missing confirmation");}
+    catch(ProsperoModrinth.ConfirmSodium prompt){
+     assert queueClient.queue(trial).size()==1;
+     assert Files.exists(trial.resolve("mods/sodium-fabric-0.9.4+mc26.3.jar"));
+     queueClient.downloadQueued(trial,"26.3","fabric",(s,n,m)->{},()->false,f->{},checker,prompt.change);
+     assert queueClient.queue(trial).isEmpty();
+     assert Files.exists(trial.resolve("mods/sodium-fabric-0.9.2+mc26.3.jar"));
+    }
+   }
+   System.out.println("PASS Vitrail confirmation, cancel state and approved managed Sodium replacement");
    var manualGame=Files.createDirectories(root.resolve("picker/game"));
    var coop=client.forCouch(false);
    for(String release:List.of("WpLMZKBh","bAZQdGpg")){

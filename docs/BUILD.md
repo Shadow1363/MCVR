@@ -12,19 +12,19 @@ Before distributing binaries, match each component to its [notices](../CREDITS.m
 
 ## Discord listings
 
-Set the public HTTPS origin in `MCVR_DISCORD_URL` before building Couchcraft to change the destination in `mcvr-playit.jar`. The default for v1.2 is `https://notsureyet.breathofshadows.com`. A process environment variable of the same name overrides the bundled origin at runtime. Keep bot credentials exclusively on the server. The client sends host, world, address and optional player limit to `/v1/world` only for an opted-in Minecraft profile with a public Playit tunnel.
+Set the public HTTPS origin in `MCVR_DISCORD_URL` before building Couchcraft to change the destination in `mcvr-playit.jar`. The default for v1.3 is `https://notsureyet.breathofshadows.com`. A process environment variable of the same name overrides the bundled origin at runtime. Keep bot credentials exclusively on the server. The client sends host, world, address and optional player limit to `/v1/world` only for an opted-in Minecraft profile with a public Playit tunnel.
 
 ## Build reference
 
-The [build scripts](../build-display) target macOS with JDK 25, LLVM 23, Cairo, pkg-config, ImageMagick 7, Node.js 22+, Python 3.11+, Vulkan headers and the PS5 homebrew toolchain. Set `VK_INCLUDE` to the Vulkan include directory. Supply the original 316 release ZIP as `inputs/PPSA99874.zip`, the matching `inputs/client316-build-validation.json` and `inputs/client316-openal-source-relink.zip`, the SDK under `inputs/ps5-payload-sdk` and the compatible converter at `build-display/ps5-native-tool`. The control executable matched upstream exactly, though intermediate debug symbols differed.
+The [build scripts](../build-display) target macOS with JDK 25, LLVM 23, Cairo, pkg-config, ImageMagick 7, Node.js 22+, Python 3.11+, Vulkan headers and the PS5 homebrew toolchain. Set `VK_INCLUDE` to the Vulkan include directory. Supply the original 339 release ZIP as `inputs/339/PPSA99874.zip`, the matching `inputs/339/client339-build-validation.json` and `inputs/339/client339-openal-source-relink.zip`, the SDK under `inputs/ps5-payload-sdk` and the compatible converter at `build-display/ps5-native-tool`. The control executable matched upstream exactly, though intermediate debug symbols differed.
 
 First build the [v1.1 embedded runtime](../runtime/zgc10/README.md). Run from the root after restoring sources and supplying those inputs. Keep downloaded release ZIPs separate. Packaging requires a fresh output path and regenerates the local validation record and checksum.
 
 ```sh
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/llvm/bin:$PATH"
-unzip -q inputs/PPSA99874.zip -d build-display
-# Extract the five pinned maps from the v1.2 install ZIP.
+unzip -q inputs/339/PPSA99874.zip -d build-display
+# Extract the five pinned maps from the v1.3 install ZIP.
 unzip -p inputs/PPSA73642.zip PPSA73642/assets/java25/client-probe.jar > build-display/release-probe.jar
 for map in tumble cavern stonehenge vahido airshow; do
   unzip -p build-display/release-probe.jar "$map-map.zip" > "build-display/$map-map.zip"
@@ -41,21 +41,32 @@ bash build-display/compile.sh
 bash build-display/test.sh
 bash support/check.sh
 python3 build-display/link.py > build-display/link2.log 2>&1
+mkdir -p build-display/worker339/runtime
+git -C ps5-java25-homebrew fetch origin bc5c1e21ce8285e96a4ef160f38726cc50150d06
+git -C ps5-java25-homebrew archive bc5c1e21ce8285e96a4ef160f38726cc50150d06 Development/java25/lts Development/native | tar -x -C build-display/worker339/runtime
+curl -fsSL https://raw.githubusercontent.com/openjdk/jdk17u/jdk-17.0.14%2B7/src/java.base/share/native/include/jni.h -o build-display/worker339/jni.h
+python3 build-display/worker.py
 python3 build-display/package.py
 python3 build-display/test_cursor.py
-(cd PSVR2-test-120 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-127 && shasum -a 256 -c SHA256SUMS)
 ```
 
 After hardware testing, copy sce_sys/param.json and sce_sys/icon0.png from the approved ZIP to the repository’s sce_sys directory. Update the tag and test folder in store/prepare.py and follow the [catalog checks](../store/README.md).
 
-The source package and relink control use upstream PPSA99874. The output directory, native diagnostics and Java title identity use PPSA73642. Keep the Java compatibility property app_version at 01.000.316 because the inherited launcher gates Fabric features on it. MCVR's separate contentVersion is set in build-display/package.py. The native launcher version is set in build-display/compile.sh.
+The source package and relink control use upstream PPSA99874. The output directory, native diagnostics and Java title identity use PPSA73642. Keep the Java compatibility property app_version at 01.000.339 because the inherited launcher gates Fabric features on it. MCVR's separate contentVersion is set in build-display/package.py. The native launcher version is set in build-display/compile.sh.
 
 The report page is generated from support/index.html during compilation. Update its build label and log filter alongside the native test identifier. Use a clean staging directory for each build. Compare the local validation record (`validation.json` in the output directory) and [store checklist](../store/README.md) before any release.
 
-After verifying the pinned source trees and tagging the release, run `python3 release_sources.py v1.2 build-display/MCVR-v1.2-sources.tar.gz`. This exporter excludes Windows DLLs and executables, including upstream treadmill binaries and unrelated test fixtures. The PS5 Fabric build also excludes desktop OpenVR native dependencies. Run Gradle directly in the exported source trees, or use restore.py in a fresh Git checkout.
+After verifying the pinned source trees and tagging the release, run `python3 release_sources.py v1.3 build-display/MCVR-v1.3-sources.tar.gz`. This exporter excludes Windows DLLs and executables, including upstream treadmill binaries and unrelated test fixtures. The PS5 Fabric build also excludes desktop OpenVR native dependencies. Run Gradle directly in the exported source trees, or use restore.py in a fresh Git checkout.
 
 Test builds stay local. When updating the pinned source trees, copy their four cumulative patches into `patches/` and run `python3 restore.py --verify` before committing `sources.json`.
 
 ### Launcher icons
 
 The native build uses the checked-in lucide_icons.hpp. To update it, install Playwright with Chromium and run `node branding/lucide.cjs` from the repository root after restoring the source tree. Set CHROME_BIN for a local Chromium executable. Copy the generated header into the matching src/ProsperoCraft directory before taking a snapshot. The inputs under branding/lucide come from lucide-static 0.468.0.
+
+### Java 17 startup troubleshooting
+
+MCVR v1.3 uses Serial GC and two Minecraft background workers for both Java 17 executables. Worker 331 runs Vanilla 1.18 through 1.20.1 and worker 332 runs 1.20.2 through 1.20.4. Both reserve up to 2 GiB of Java heap independently of the Java 25 launcher setting.
+
+After a failure, reopen the launcher and inspect the newest `JAVA17 REPORT` entries in `/startup.log` on the diagnostic server. Match report timestamps to the failed run. An older fault record can persist across launches. Look for `OpenAL PS5 ready`, `Minecraft main invoked`, and the first failure type and frame. A failure in `Thread.start` warrants checking the thread warnings and heap counters before changing memory settings.

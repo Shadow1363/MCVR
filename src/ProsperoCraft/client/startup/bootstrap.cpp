@@ -26,6 +26,7 @@ extern "C" void prospero_hid_preload(void);
 extern "C" int sceAudioOutOpen(int,int,int,unsigned,unsigned,unsigned);
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "demo_renderer.hpp"
+#include "mcvr_java17.hpp"
 #include "log_share.hpp"
 #include "log_retention.hpp"
 #include "buffer_bridge.hpp"
@@ -148,6 +149,7 @@ bool resume_library=false,return_to_library=false;
 #ifdef PROSPERO_HOST_BETA
 static const char* hosting_version=nullptr;
 static char selected_host[48]{};
+static char selected_java17[69]{};
 static char host_work_option[256];
 static const char* host_selection(const char* token,const char** instance) {
  if(!token)return nullptr;
@@ -361,6 +363,7 @@ void run_test(int i) {
   startup_log=std::fopen(PROSPERO_REPORT_PATH("java25-startup.log"),"a");
   if(!startup_log) {result(i,errno,"Cannot open persistent startup log");return;}
   std::fprintf(startup_log,"\n=== CLIENT RUN %s BUILD %s ===\n",run_id,build_version);std::fflush(startup_log);
+  mcvr_java17::report(startup_log);
 #ifdef PROSPERO_PERSISTENT_SHADER_CACHE
   log_stage(prospero_storage::shader_cache_ready
       ? "PS5_MESA_CACHE persistent directory ready"
@@ -732,6 +735,8 @@ void run_test(int i) {
      const char* token=java_env->GetStringUTFChars(value,nullptr);
      const char* instance=nullptr;
      if(host_selection(token,&instance))std::snprintf(selected_host,sizeof(selected_host),"%s",token);
+     if(token&&std::strlen(token)==68&&(!std::strncmp(token,"331-",4)||!std::strncmp(token,"332-",4))
+         &&std::strspn(token+4,"0123456789abcdef")==64)std::memcpy(selected_java17,token,69);
      if(token)java_env->ReleaseStringUTFChars(value,token);
      java_env->DeleteLocalRef(value);
     }
@@ -911,7 +916,13 @@ int main(int argc,char** argv) {
   std::fflush(nullptr);
 #ifdef PROSPERO_HOST_BETA
   int rc;
-  if(selected_host[0]){
+  if(selected_java17[0]){
+   log_stage(selected_java17[2]=='1'?"JAVA17 launching 331":"JAVA17 launching 332");
+   const char* arguments[]={"--prospero-java17",selected_java17,nullptr};
+   rc=sceSystemServiceLoadExec(selected_java17[2]=='1'?"/app0/java17-331.bin":"/app0/java17-332.bin",arguments);
+   std::memset(selected_java17,0,sizeof(selected_java17));
+   std::remove("/download0/prospero-java17.launch");
+  }else if(selected_host[0]){
    const char* arguments[]={"--prospero-server",selected_host,nullptr};
    rc=sceSystemServiceLoadExec("/app0/eboot.bin",arguments);
   }else rc=prospero_session::restart_library();

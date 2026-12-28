@@ -1,9 +1,9 @@
 {
   "ProsperoCraft": {
     "url": "https://github.com/mateo-cogeanu/ProsperoCraft.git",
-    "base": "4c65ac123fde8e09553fca636a0fa6258efbe191",
-    "head": "f57f159d6c9125ace84f1010f3d4fa432f5c384e",
-    "tree": "d712e62d71f5b69c5abd1b9f2b3718449d45a34d"
+    "base": "1cb13192ac6d755790287b1110234f9b8975c9ab",
+    "head": "1cb13192ac6d755790287b1110234f9b8975c9ab",
+    "tree": "fe26d59c7308d2fe7f381f1f4ab58488cd63ac05"
   },
   "VivecraftMod": {
     "url": "https://github.com/Vivecraft/VivecraftMod.git",

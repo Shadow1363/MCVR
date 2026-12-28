@@ -189,16 +189,27 @@ inline Focus focus{};inline std::uint64_t transition_start=0,last_draw_time=0,co
 // Hold-to-confirm: the controller X press on a destructive target is forwarded only after a full hold.
 inline constexpr std::uint64_t hold_ms=900;inline std::uint64_t hold_start=0;inline int hold_page=-1,hold_row=-1;
 inline const char* hold_label(int page,int row,const Fields& f){
- if(page==9&&row==1)return "Keep holding X to delete this instance";
+ if(page==9&&row==1)return !std::strcmp(f[103].data(),"SODIUM")?"Keep holding X to downgrade Sodium":"Keep holding X to delete this instance";
  if(page==18&&row==1&&!std::strcmp(f[82].data(),"CONFIRM"))return "Keep holding X to clean unused downloads";
  if(page==14&&row==1)return "Keep holding X to uninstall";
  return nullptr;
+}
+inline std::uint64_t now_ms(){return sceKernelGetProcessTime()/1000;}
+inline float hold_progress(std::uint64_t now){
+ if(!hold_start||now<=hold_start||hold_page!=number(11)||hold_row!=number(15))return 0.0f;
+ return std::min(1.0f,float(now-hold_start)/float(hold_ms));
+}
+inline bool controller_hold(){return hold_start||(!desktop.cursor&&std::strcmp(fields[105].data(),"PHYSICAL")!=0);}
+inline void hold_track(Canvas& c,int x,int y,int w,int h,bool active,bool light=false){
+ if(!controller_hold())return;
+ const int width=w-48,fill=active?int(width*hold_progress(now_ms())):0;
+ c.rounded(x+24,y+h-14,width,6,3,ink(light?0x70ad86:0x527060));
+ if(fill>0)c.rounded(x+24,y+h-14,fill,6,std::min(3,fill/2),ink(light?0x102c1b:0xd0ff9a));
 }
 // Result toasts follow the existing feedback serial; text is copied when the cue arrives.
 inline int toast_serial=-1;inline std::uint64_t toast_start=0,toast_until=0;inline bool toast_error=false;inline char toast_text[512]{};
 inline bool toast_visible(std::uint64_t now){return toast_text[0]&&now<toast_until&&!hold_start;}
 inline bool bottom_slot_busy(std::uint64_t now){return toast_visible(now)||hold_start;}
-inline std::uint64_t now_ms(){return sceKernelGetProcessTime()/1000;}
 inline void selection(Canvas& c,int x,int y,int w,int h){
 #ifdef PROSPERO_TOOLKIT
  if(prospero_ui::outgoing)return;
@@ -372,7 +383,8 @@ inline void compose_content(Canvas& c) noexcept {
 
  }else if(page==14){
   title(c,70,225,fields[82].data(),64,1750);content_icon(c,85,365,96,fields[96].data());title(c,220,385,fields[85].data(),36,1550);wrap(c,85,515,fields[70].data(),1640,3);
-  action(c,760,740,520,"Cancel",row==0,true);action(c,1320,740,520,"Uninstall",row==1);
+  action(c,760,740,520,"Cancel",row==0,true);action(c,1320,740,520,controller_hold()?"Hold X to uninstall":"Uninstall",row==1);
+  hold_track(c,1320,740,520,76,row==1);
  }else if(page==13){
   scrolling_list(c,false);
  }else if(page==12){
@@ -544,7 +556,10 @@ inline void compose_content(Canvas& c) noexcept {
   title(c,136,685,!std::strcmp(fields[82].data(),"WAIT")?"Storage overview":heading,36,1610);
   title(c,136,741,"Only unused Minecraft clients and partial downloads are removed. Worlds, mods and server files stay in place.",24,1630,0xaac0b6);
   action(c,136,807,790,confirm?"Cancel":"Scan again",row==0);
-  if(ready)action(c,958,807,822,confirm?"Confirm cleanup":"Clean unused files",row==1,!confirm);
+  if(ready){
+   action(c,958,807,822,confirm?(controller_hold()?"Hold X to clean unused files":"Confirm cleanup"):"Clean unused files",row==1,!confirm);
+   if(confirm)hold_track(c,958,807,822,76,row==1);
+  }
   else title(c,1010,830,!std::strcmp(fields[82].data(),"WAIT")?(!std::strcmp(fields[64].data(),"BUSY")?"Scanning…":"Scan required"):"Nothing to clean",27,710,0x9cb9a7);
  }else if(page==2){
   label(c,settings_x,170+slide,"Settings",68);
@@ -656,12 +671,14 @@ inline void compose_content(Canvas& c) noexcept {
  }else if(page==10){
   if(number(93)==1||number(93)==2)icon_selector(c);else scrolling_list(c,true);
  }else if(page==9){
+  const bool sodium=!std::strcmp(fields[103].data(),"SODIUM");
 #ifdef PROSPERO_TOOLKIT
-  c.confirm(fields[16].data(),row);
+  c.confirm(fields[16].data(),row,sodium?fields[85].data():nullptr,controller_hold()?hold_progress(now_ms()):-1.0f);
 #else
-  label(c,70,185+slide,"Delete this instance?",64);c.rounded(70,330+slide,1770,548,28,ink(0x10221c));
-  title(c,116,390+slide,fields[16].data(),48,1600);wrap(c,118,490+slide,"Permanently delete this instance, including every world and its settings? This cannot be undone. Shared downloads are kept.",1560,3);
-  action(c,116,710+slide,780,"Cancel",row==0,true);action(c,970,710+slide,780,"Delete instance",row==1,std::strcmp(fields[64].data(),"BUSY")!=0);
+  label(c,70,185+slide,sodium?"Downgrade Sodium?":"Delete this instance?",64);c.rounded(70,330+slide,1770,548,28,ink(0x10221c));
+  title(c,116,390+slide,fields[16].data(),48,1600);wrap(c,118,490+slide,sodium?fields[85].data():"Permanently delete this instance, including every world and its settings? This cannot be undone. Shared downloads are kept.",1560,3);
+  action(c,116,710+slide,780,sodium?"Cancel":"NO",row==0,true);action(c,970,710+slide,780,controller_hold()?(sodium?"Hold X to downgrade & install":"Hold X to delete"):(sodium?"Downgrade & install":"YES, DELETE"),row==1,std::strcmp(fields[64].data(),"BUSY")!=0);
+  hold_track(c,970,710+slide,780,76,row==1,true);
 #endif
  }else if(page==8||page==11){
   const bool essentials=page==11;int section=essentials?0:number(74);
@@ -812,7 +829,7 @@ inline void overlays(Canvas& c) noexcept {
  if(hold_start){
   const char* text=hold_label(number(11),number(15),fields);
   if(text){
-   const float t=std::min(1.0f,float(now-hold_start)/float(hold_ms));
+   const float t=hold_progress(now);
    // Same bottom slot as toasts: toolkit text composites above shapes, so stay clear of content text.
    constexpr int x=72,y=934,w=900,h=66;
    c.rounded(x,y,w,h,22,ink(0x1f4630));
@@ -1040,7 +1057,7 @@ inline bool update() noexcept {
  {
   const int hold_row_now=number(15);const char* target=hold_label(input_page,hold_row_now,fields);
   if(hold_start&&(!target||input_page!=hold_page||hold_row_now!=hold_row||!confirm_held||(pressed&~0x4000u)))hold_start=0;
-  if(target&&(pressed&0x4000)){pressed&=~0x4000u;hold_start=current_time?current_time:1;hold_page=input_page;hold_row=hold_row_now;}
+  if(target&&(pressed&0x4000)){desktop.cursor=false;pressed&=~0x4000u;hold_start=current_time?current_time:1;hold_page=input_page;hold_row=hold_row_now;}
   else if(hold_start&&current_time-hold_start>=hold_ms){pressed|=0x4000;hold_start=0;}
  }
  if(pressed&0x4000)pressed_at=current_time;

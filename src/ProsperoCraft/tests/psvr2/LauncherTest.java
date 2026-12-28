@@ -3,6 +3,13 @@ import java.io.File;
 
 public class LauncherTest {
  public static void main(String[] args)throws Exception {
+  for(String version:"1.18 1.18.1 1.18.2 1.19 1.19.1 1.19.2 1.19.3 1.19.4 1.20 1.20.1 1.20.2 1.20.3 1.20.4".split(" ")){
+   assert ProsperoVersions.catalog(version,"release",false):version;
+   assert ProsperoLauncher.launchable(version,"vanilla"):version;
+   assert ProsperoLauncher.experimental(version,"vanilla")!=version.equals("1.20.1"):version;
+   for(String loader:new String[]{"fabric","forge","neoforge"})assert !ProsperoLauncher.launchable(version,loader);
+  }
+  System.out.println("PASS Java 17 catalog, Vanilla restriction and 12 experimental badges");
   Path game=Files.createTempDirectory("vr-launch").toRealPath();
   Path jar=Path.of(args[0]).toAbsolutePath();
   Path mods=Files.createDirectory(game.resolve("mods"));

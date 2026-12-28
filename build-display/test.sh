@@ -31,3 +31,5 @@ if [ -f "$w/modcheck/loader.jar" ]; then
 fi
 c++ -std=c++20 ProsperoCraft/tests/psvr2/approved.cpp -o "$w/test/approved"
 "$w/test/approved"
+c++ -std=c++20 ProsperoCraft/tests/psvr2/java17_report.cpp -o "$w/test/java17-report"
+"$w/test/java17-report" "$w/test/java17-fixture.log"

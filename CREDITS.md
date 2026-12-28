@@ -4,6 +4,8 @@ MCVR is an independent fork by Shadow1363. Changes through 2026-12-17 include na
 
 ## Code used in MCVR
 
+- The Java 17 workers use [mateo-cogeanu’s PS5 runtime](https://github.com/mateo-cogeanu/ps5-java25-homebrew/tree/bc5c1e21ce8285e96a4ef160f38726cc50150d06/Development/java25/lts) and [OpenJDK 17](https://github.com/battleblow/jdk17u/tree/7d679b0486460f9f534e5e955dd192993d1ff5ef). MCVR adapts the storage paths, audio startup, thread settings and diagnostics. The release includes runtime sources, patches and the upstream notices.
+
 - [ProsperoCraft](https://github.com/mateo-cogeanu/ProsperoCraft) provides the launcher, installation and game startup. Copyright © 2026 mateo-cogeanu, ProsperoCraft. [GPL-3.0-or-later](src/ProsperoCraft/LICENSE) · [Full upstream notice](src/ProsperoCraft/NOTICE)
 - [Ghost-VR](https://theghostonline.dev/theghostonline/Ghost-VR) provides PS5XR and tracking statistics. Copyright © 2026 theghostonline. [GPL-3.0-or-later](src/Ghost-VR/LICENSE) · [Third-party notices](src/Ghost-VR/THIRD_PARTY_NOTICES.md)
 - [Vivecraft](https://github.com/Vivecraft/VivecraftMod) provides stereo rendering and motion controls. Thanks to the Vivecraft team and contributors, and to Pete Tabram and Mark Browning for Minecrift © 2013. [LGPLv3 and component licenses](src/VivecraftMod/LICENSE.md)
