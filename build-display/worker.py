@@ -1,16 +1,16 @@
-"""Rebuild both Java 17 entry points against the matching 339 runtime."""
+"""Rebuild both Java 17 entry points against the matching 341 runtime."""
 import hashlib,json,os,subprocess as sp,zipfile
 from pathlib import Path
 w=Path("build-display")
 d=w/"worker339"
 rt=d/"runtime/Development"
-kit=w/"kit"
+kit=w/"kit341"
 sdk=Path("inputs/ps5-payload-sdk")
 tool=w/"ps5-native-tool"
 def run(*args):sp.run(args,check=True)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
-source=Path("inputs/339/client339-openal-source-relink.zip")
-assert sha(source)=="b4884c251379bc719df0865bcdb3c705370379e2c033a492f823f86c283d9d74"
+source=Path("inputs/341/client341-openal-source-relink.zip")
+assert sha(source)=="83cba1375c0aa526e35ba2132db812470110832d0cc7686348212975d1183519"
 with zipfile.ZipFile(source) as archive:
  for n in archive.namelist():
   if n.startswith(("worker-inputs/","worker-33")):archive.extract(n,d)

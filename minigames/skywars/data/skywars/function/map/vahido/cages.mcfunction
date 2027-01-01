@@ -1,3 +1,4 @@
+fill -60 44 -59 60 44 61 barrier keep
 fill -45 30 -11 -43 33 -9 glass hollow
 fill -33 30 -34 -31 33 -32 glass hollow
 fill -12 30 -44 -10 33 -42 glass hollow

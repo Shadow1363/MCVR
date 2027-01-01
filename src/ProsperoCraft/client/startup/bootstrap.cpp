@@ -222,6 +222,30 @@ void network_checkpoint(JNIEnv *env,jclass,jstring stage) {
 
  env->ReleaseStringUTFChars(stage,utf);
 }
+// PS5 cannot spawn desktop helpers. Report the standard ProcessBuilder
+// failure before OpenJDK enters the unsupported native spawn path.
+static jint JNICALL unavailable_process(JNIEnv *env,jobject,jint,jbyteArray,jbyteArray,
+    jbyteArray,jint,jbyteArray,jint,jbyteArray,jintArray,jboolean){
+ static std::atomic<unsigned> attempts{0};
+ if(attempts.fetch_add(1,std::memory_order_relaxed)<3){
+  log_stage("NEO211 external process unavailable; caller in exception log");
+  jclass thread=env->FindClass("java/lang/Thread");
+  if(thread){
+   jmethodID dump=env->GetStaticMethodID(thread,"dumpStack","()V");
+   if(dump)env->CallStaticVoidMethod(thread,dump);
+  }
+  if(env->ExceptionCheck())env->ExceptionClear();
+ }
+ jclass error=env->FindClass("java/io/IOException");
+ if(error)env->ThrowNew(error,"External processes are unavailable on PS5");
+ return -1;
+}
+static jboolean JNICALL guard_neo_processes(JNIEnv *env,jclass){
+ jclass impl=env->FindClass("java/lang/ProcessImpl");
+ if(!impl)return JNI_FALSE;
+ JNINativeMethod guard{const_cast<char *>("forkAndExec"),const_cast<char *>("(I[B[B[BI[BI[B[IZ)I"),reinterpret_cast<void *>(&unavailable_process)};
+ return env->RegisterNatives(impl,&guard,1)==JNI_OK?JNI_TRUE:JNI_FALSE;
+}
 void native_snapshot(JNIEnv *env,jclass,jlong elapsed,jint phase) {
  if(!startup_observer::append(PROSPERO_REPORT_PATH("process-usage.log"),static_cast<long long>(elapsed),phase)) {
   jclass error=env->FindClass("java/io/IOException");
@@ -625,14 +649,26 @@ void run_test(int i) {
   };
   JavaVMOption resume_option{const_cast<char *>("-Dps5.launcher.resume=true"),nullptr};
   JavaVMInitArgs args{};args.version=JNI_VERSION_24;
-  JavaVMOption session_options[sizeof(options)/sizeof(options[0])+1];
+  JavaVMOption session_options[sizeof(options)/sizeof(options[0])+7];
   std::copy(std::begin(options),std::end(options),session_options);
 #ifdef PROSPERO_HOST_BETA
   if(hosting_version)for(size_t i=0;i<sizeof(options)/sizeof(options[0]);++i)
    if(std::strncmp(session_options[i].optionString,"-Duser.dir=",11)==0)session_options[i].optionString=host_work_option;
 #endif
   const int option_count=sizeof(options)/sizeof(options[0]);session_options[option_count]=resume_option;
-  args.nOptions=option_count+(resume_library?1:0);args.options=session_options;args.ignoreUnrecognized=JNI_FALSE;
+  args.nOptions=option_count+(resume_library?1:0);
+  auto neo_option=[&](const char* option){session_options[args.nOptions++]={const_cast<char*>(option),nullptr};};
+  neo_option("--add-opens=java.base/java.lang.invoke=ALL-UNNAMED");
+  // Consume before VM startup. A bad module set cannot break every subsequent launch.
+  if(::unlink("/download0/mcvr-neo211/next")==0){
+   log_stage("NeoForge 1.21.1 module boot");
+   neo_option("--module-path=/app0/assets/java25/ports/jdk.dynalink.jar:/download0/mcvr-neo211/bootstraplauncher-2.0.2.jar:/download0/mcvr-neo211/securejarhandler-3.0.8.jar:/download0/mcvr-neo211/asm-commons-9.10.1.jar:/download0/mcvr-neo211/asm-util-9.10.1.jar:/download0/mcvr-neo211/asm-analysis-9.10.1.jar:/download0/mcvr-neo211/asm-tree-9.10.1.jar:/download0/mcvr-neo211/asm-9.10.1.jar:/download0/mcvr-neo211/JarJarFileSystems-0.4.1.jar");
+   neo_option("--add-modules=jdk.dynalink,cpw.mods.bootstraplauncher,cpw.mods.securejarhandler,JarJarFileSystems,org.objectweb.asm,org.objectweb.asm.tree,org.objectweb.asm.tree.analysis,org.objectweb.asm.util,org.objectweb.asm.commons");
+   neo_option("--add-opens=java.base/java.util.jar=cpw.mods.securejarhandler");
+   neo_option("--add-opens=java.base/java.lang.invoke=cpw.mods.securejarhandler");
+   neo_option("--add-exports=java.base/sun.security.util=cpw.mods.securejarhandler");
+  }
+  args.options=session_options;args.ignoreUnrecognized=JNI_FALSE;
   // Verify the raw diagnostic write path before entering JVM code. Each
   // VM milestone then appends a line without stdio or JVM allocation.
   int trace_fd=open(PROSPERO_REPORT_PATH("java25-vm-trace.log"),O_CREAT|O_WRONLY|O_TRUNC,0600);
@@ -697,6 +733,7 @@ void run_test(int i) {
    {const_cast<char *>("nativeSnapshot"),const_cast<char *>("(JI)V"),reinterpret_cast<void *>(&native_snapshot)},
    {const_cast<char *>("launcherMenu"),const_cast<char *>("()Z"),reinterpret_cast<void *>(&prospero_menu::menu)},
    {const_cast<char *>("cpuInformation"),const_cast<char *>("()[Ljava/lang/String;"),reinterpret_cast<void *>(&cpu_information)},
+   {const_cast<char *>("guardNeoProcesses"),const_cast<char *>("()Z"),reinterpret_cast<void *>(&guard_neo_processes)},
    {const_cast<char *>("cleanSystemExit"),const_cast<char *>("(Z)Z"),reinterpret_cast<void *>(&clean_system_exit)}
 #ifdef PROSPERO_PSVR2
    ,{const_cast<char *>("psvr2"),const_cast<char *>("(I[FLjava/nio/ByteBuffer;Ljava/nio/ByteBuffer;Ljava/nio/ByteBuffer;)I"),reinterpret_cast<void *>(&prospero_vr::dispatch)}
@@ -772,6 +809,11 @@ extern "C" void client_input_present_note(const char*phase,unsigned index,long l
  int saved=errno;char text[160];std::snprintf(text,sizeof(text),"INPUT_PRESENT phase=%s image=%u value=%lld",phase,index,value);log_stage(text);errno=saved;
 }
 extern "C" void client_sdl_diagnostic(const char* text) {log_stage(text);}
+extern "C" void mcvr_upload_stage(const char *name,int value) {
+ char text[160];
+ std::snprintf(text,sizeof(text),"PS5_ZINK %s value=%d",name,value);
+ log_stage(text);
+}
 extern "C" void client_gpu_stage(const char *name,int code) {
  static ShaderStageBudget budget;
  auto decision=budget.admit(name,code);

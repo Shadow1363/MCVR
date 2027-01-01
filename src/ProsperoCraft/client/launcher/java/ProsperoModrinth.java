@@ -20,7 +20,7 @@ final class ProsperoModrinth {
  }
  List<Release> releases(String project,String game,String loader,BooleanSupplier cancel)throws Exception{
   id(project);
-  if(!"fabric".equals(loader))throw new IOException("Choose a Fabric instance first.");
+  if(!catalogLoader.equals(loader))throw new IOException("Choose a matching Fabric or NeoForge instance first.");
   var result=new ArrayList<Release>();
   var seen=new HashSet<String>();
   for(var element:projectVersions(project,Kind.MOD,game,cancel)){
@@ -57,6 +57,13 @@ final class ProsperoModrinth {
  }
  record File(String project,String version,Kind kind,String filename,ProsperoDownloads.Pin pin){}
  static final class Installed {ArrayList<File> files=new ArrayList<>();boolean controlifyRemoved;}
+ private String catalogLoader="fabric";
+ ProsperoModrinth forLoader(String loader){
+  if(!"neoforge".equals(loader))return this;
+  var neo=new ProsperoModrinth(download);
+  neo.catalogLoader="neoforge";
+  return neo;
+ }
  final ProsperoDownloads download;
  ProsperoModrinth(){this(new ProsperoDownloads());}
  ProsperoModrinth(ProsperoDownloads download){this(download,false,false,false,false);}
@@ -329,7 +336,7 @@ final class ProsperoModrinth {
   for(int cp:name.codePoints().toArray())if(Character.isISOControl(cp)||Character.getType(cp)==Character.FORMAT||Character.getType(cp)==Character.LINE_SEPARATOR||Character.getType(cp)==Character.PARAGRAPH_SEPARATOR||cp>=0xd800&&cp<=0xdfff||"/\\:<>\"|?*".indexOf(cp)>=0)return false;
   return true;
  }
- static List<Selection> defaultMods(String loader){return Set.of("fabric","neoforge").contains(loader)?List.of(new Selection(CONTROLIFY,"Controlify",Kind.MOD)):List.of();}
+ static List<Selection> defaultMods(String loader){return "fabric".equals(loader)?List.of(new Selection(CONTROLIFY,"Controlify",Kind.MOD)):List.of();}
  void installDefaults(Path game,String version,String loader,ProsperoDependencies.Versions checker,ProsperoInstall.Progress progress,BooleanSupplier cancel)throws Exception{
   List<Selection> defaults=defaultMods(loader);
   if(defaults.isEmpty()||installed(game).controlifyRemoved||hasControlify(game,true))return;
@@ -352,9 +359,9 @@ final class ProsperoModrinth {
  }
  Results search(Kind kind,String game,String loader,String query,int offset,BooleanSupplier cancel,boolean packs)throws Exception {
   if(!ProsperoVersions.valid(game))throw new IOException("Invalid content game version");if(query.length()>80||offset<0||offset>100000)throw new IOException("Invalid content search");
-  if(kind==Kind.MOD&&!loader.equals("fabric"))return new Results(List.of(),0);
+  if(kind==Kind.MOD&&!catalogLoader.equals(loader))return new Results(List.of(),0);
   var facets=new ArrayList<List<String>>();facets.add(List.of("project_type:"+(packs?"modpack":kind.type)));facets.add(List.of("versions:"+game));
-  if(kind==Kind.MOD){facets.add(List.of("categories:fabric"));facets.add(List.of("client_side:required","client_side:optional"));}
+  if(kind==Kind.MOD){facets.add(List.of("categories:"+catalogLoader));facets.add(List.of("client_side:required","client_side:optional"));}
   String url=API+"search?index=downloads&limit="+SEARCH_LIMIT+"&offset="+offset+"&query="+ProsperoDownloads.encode(query)+"&facets="+ProsperoDownloads.encode(new Gson().toJson(facets));
   var data=download.json(url,cancel).getAsJsonObject();ArrayList<Hit> hits=new ArrayList<>();
   for(var item:data.getAsJsonArray("hits")){var row=item.getAsJsonObject();String project=row.get("project_id").getAsString();id(project);hits.add(new Hit(project,row.get("title").getAsString(),ProsperoDownloads.text(row,"description"),row.get("downloads").getAsLong(),ProsperoDownloads.text(row,"icon_url")));if(hits.size()==SEARCH_LIMIT)break;}
@@ -439,7 +446,7 @@ final class ProsperoModrinth {
   if(!removed){if(list.size()>=128)throw new IOException("Download queue is full");list.add(selection);}ProsperoInstall.save(state(game,"content-queue.json"),new Gson().toJson(list));
  }
  private JsonArray projectVersions(String project,Kind kind,String game,BooleanSupplier cancel)throws Exception {
-  String filter=kind==Kind.MOD?"&loaders="+ProsperoDownloads.encode(array("fabric")):"";
+  String filter=kind==Kind.MOD?"&loaders="+ProsperoDownloads.encode(array(catalogLoader)):"";
   return download.json(API+"project/"+project+"/version?game_versions="+ProsperoDownloads.encode(array(game))+filter+"&include_changelog=false",cancel).getAsJsonArray();
  }
  private JsonObject pinnedVersion(String project,String pinned,BooleanSupplier cancel)throws Exception {
@@ -450,16 +457,16 @@ final class ProsperoModrinth {
    throw new IOException("Modrinth version "+pinned+" does not match the requested project or version");
   return version;
  }
- private static boolean matchesInstance(JsonObject version,String project,Kind kind,String game){
+ private boolean matchesInstance(JsonObject version,String project,Kind kind,String game){
   return project.equals(ProsperoDownloads.text(version,"project_id"))&&ProsperoDownloads.contains(version,"game_versions",game)
-      &&(kind!=Kind.MOD||ProsperoDownloads.contains(version,"loaders","fabric"));
+      &&(kind!=Kind.MOD||ProsperoDownloads.contains(version,"loaders",catalogLoader));
  }
  private static boolean serverOnly(JsonObject version){
   return "unsupported".equals(ProsperoDownloads.text(version,"client_side"))
       ||ProsperoDownloads.text(version,"environment").matches("server_only|dedicated_server_only|server_only_client_optional");
  }
- private static JsonObject verifyVersion(JsonObject version,String project,Kind kind,String game)throws IOException {
-  if(!matchesInstance(version,project,kind,game))throw new IOException("Modrinth version "+ProsperoDownloads.text(version,"id")+" of "+project+" does not support "+game+(kind==Kind.MOD?" Fabric":""));
+ private JsonObject verifyVersion(JsonObject version,String project,Kind kind,String game)throws IOException {
+  if(!matchesInstance(version,project,kind,game))throw new IOException("Modrinth version "+ProsperoDownloads.text(version,"id")+" of "+project+" does not support "+game+(kind==Kind.MOD?" "+("fabric".equals(catalogLoader)?"Fabric":"NeoForge"):""));
   if(incompatibleRelease(version,kind,game))throw new IOException("This release requires dependencies unavailable for Minecraft "+game+". Choose a compatible YACL release.");
   if(serverOnly(version))throw new IOException("This download is server-only");
   return version;
@@ -472,7 +479,7 @@ final class ProsperoModrinth {
    if(matchesInstance(candidate,project,kind,game)&&!incompatibleRelease(candidate,kind,game))
     return verifyVersion(candidate,project,kind,game);
   }
-  throw new IOException("No compatible download for "+project+" on "+game+(kind==Kind.MOD?" Fabric":""));
+  throw new IOException("No compatible download for "+project+" on "+game+(kind==Kind.MOD?" "+("fabric".equals(catalogLoader)?"Fabric":"NeoForge"):""));
  }
  private JsonObject requiredVersion(String project,String pinned,String game,BooleanSupplier cancel)throws Exception {
   var version=pinnedVersion(project,pinned,cancel);
@@ -480,17 +487,17 @@ final class ProsperoModrinth {
   // A publisher may accidentally pin another loader's build of the same release.
   // Only a unique Fabric sibling for the same project, release and game can stand in.
   String release=ProsperoDownloads.text(version,"version_number");
-  if(release.isBlank()||!ProsperoDownloads.contains(version,"game_versions",game)||ProsperoDownloads.contains(version,"loaders","fabric"))
+  if(release.isBlank()||!ProsperoDownloads.contains(version,"game_versions",game)||ProsperoDownloads.contains(version,"loaders",catalogLoader))
    return verifyVersion(version,project,Kind.MOD,game);
   JsonObject match=null;
   for(var item:projectVersions(project,Kind.MOD,game,cancel)){
    var candidate=item.getAsJsonObject();
    if(!release.equals(ProsperoDownloads.text(candidate,"version_number"))||!matchesInstance(candidate,project,Kind.MOD,game)
       ||incompatibleRelease(candidate,Kind.MOD,game)||serverOnly(candidate))continue;
-   if(match!=null)throw new IOException("Required dependency "+project+" "+release+" has multiple Fabric builds for "+game);
+   if(match!=null)throw new IOException("Required dependency "+project+" "+release+" has multiple matching builds for "+game);
    match=candidate;
   }
-  if(match==null)throw new IOException("Required dependency "+project+" "+release+" has no matching Fabric build for "+game+" (pinned "+pinned+")");
+  if(match==null)throw new IOException("Required dependency "+project+" "+release+" has no matching "+("fabric".equals(catalogLoader)?"Fabric":"NeoForge")+" build for "+game+" (pinned "+pinned+")");
   return match;
  }
  // These publisher releases list 1.21.9, but require Fabric API >=0.138.3+1.21.10.
@@ -715,7 +722,7 @@ final class ProsperoModrinth {
  }
  private void installResolved(Path game,String gameVersion,String loader,ProsperoInstall.Progress progress,BooleanSupplier cancel,java.util.function.Consumer<File> current,ProsperoDependencies.Versions checker,List<Selection> selected,Map<String,String> pins,boolean clearQueue,SodiumChange approved)throws Exception {
   if(clearQueue&&selected.isEmpty())throw new IOException("Select something for the queue first");
-  if(!loader.equals("fabric")&&selected.stream().anyMatch(s->s.kind==Kind.MOD))throw new IOException("Mods require a Fabric instance");
+  if(!loader.equals(catalogLoader)&&selected.stream().anyMatch(s->s.kind==Kind.MOD))throw new IOException("Mods require a matching loader");
   LinkedHashMap<String,File> plan=new LinkedHashMap<>();ArrayList<JsonObject> versions=new ArrayList<>();
   var roots=new ArrayList<>(selected);var rootPins=new HashMap<>(pins);
   progress.update("Resolving selected content and required versions",0,1);resolveAll(roots,rootPins,gameVersion,plan,versions,cancel);

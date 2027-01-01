@@ -1,5 +1,11 @@
 # Mod compatibility
 
+## NeoForge (experimental)
+
+[Create 6.0.10 on Minecraft 1.21.1](NEOFORGE-TEST.md) worked in PS5 singleplayer with NeoForge 21.1.269. Keyboard and mouse are recommended. Some items flicker. Create Aeronautics with Sable 2.0.7 crashes during world loading. NeoForge 26.3 was tested without mods.
+
+## Fabric MCVR
+
 MCVR targets Minecraft Java 26.3 with Fabric and bundled Vivecraft. The following combinations have been reported working by players. Test 25 ran on PS5 Pro at 1024 pixels per eye with a 6 GB Java heap and native 120 Hz selected. Exact mod versions were unavailable in the performance logs.
 
 | Mod or feature | Reported support | Notes |

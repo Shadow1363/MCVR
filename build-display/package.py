@@ -4,15 +4,42 @@ from hashlib import sha256
 from io import BytesIO
 import json,shutil,subprocess
 w=Path('build-display')
-out=Path('PSVR2-test-143')
+out=Path('build-display/candidate121')
 out.mkdir(exist_ok=True)
 title='PPSA73642'
-version='01.000.029'
+version='01.000.041'
 app=w/title
 j=app/'assets/java25'
 candidate=out/(title+'.zip')
 assert not candidate.exists()
 if not app.exists(): shutil.copytree(w/'PPSA99874',app)
+# NeoForge 1.21.1 uses Nashorn. Compile the Java-only module from source
+# so the JAR does not carry the build machine's native ModuleTarget.
+import os,tempfile
+jdk=Path(os.environ['JAVA_HOME'])
+assert 'JAVA_VERSION="25.' in (jdk/'release').read_text()
+legal=app/'licenses/jdk.dynalink'
+legal.mkdir(parents=True,exist_ok=True)
+for notice in (jdk/'legal/jdk.dynalink').iterdir():
+ shutil.copyfile(notice,legal/notice.name)
+dynalink=j/'ports/jdk.dynalink.jar'
+with tempfile.TemporaryDirectory() as tmp:
+ root=Path(tmp)
+ with ZipFile(jdk/'lib/src.zip') as source,ZipFile(legal/'source.zip','w',ZIP_DEFLATED) as bundled:
+  for name in sorted(source.namelist()):
+   if name.startswith('jdk.dynalink/') and name.endswith('.java'):
+    source.extract(name,root)
+    bundled.writestr(name,source.read(name))
+ classes=root/'classes'
+ subprocess.run([jdk/'bin/javac','-d',classes,*sorted(root.rglob('*.java'))],check=True)
+ subprocess.run([jdk/'bin/jar','--create','--file',dynalink,'-C',classes,'.'],check=True)
+ with ZipFile(dynalink) as module:
+  assert b'ModuleTarget' not in module.read('module-info.class')
+  assert 'jdk/dynalink/DynamicLinker.class' in module.namelist()
+shutil.copyfile(w/'neo-plugin/mcvr/NeoBindings.class',j/'ports/NeoBindings.class')
+(j/'ports/neo211').mkdir(exist_ok=True)
+for binding in ('Bootstrap.class','RuntimeAbi.class'):
+ shutil.copyfile(w/'neo-plugin/prosperocraft/lwjgl333'/binding,j/'ports/neo211'/binding)
 compat17=(w/'mcvr-java17-compat.jar').read_bytes()
 with ZipFile(BytesIO(compat17)) as mod17:
  assert not any("WorldIo" in n for n in mod17.namelist())
@@ -27,8 +54,8 @@ assert b'net.fabricmc.loader.impl.launch.knot.KnotClient' in entry17
 (app/'assets/java17/classes/HelloLts.class').write_bytes(entry17)
 for group in ('331','332'):
  shutil.copyfile(w/'worker339'/f'mcvr{group}.bin',app/f'java17-{group}.bin')
-# ProsperoBuild.VERSION gates 339-only Fabric startup. Keep the upstream compatibility version.
-identity=f'app_version=01.000.339\ntitle_id={title}\n'.encode()
+# ProsperoBuild.VERSION gates 341 Fabric startup. Keep the upstream compatibility version.
+identity=f'app_version=01.000.341\ntitle_id={title}\n'.encode()
 (j/'classes/prosperocraft-build.properties').write_bytes(identity)
 assert 'BUILD SUCCESSFUL' in (w/'fabric108.log').read_text()
 assert 'PASS inventory button and 500 sort plans' in (w/'couch120.log').read_text()
@@ -39,11 +66,12 @@ for check in ('PASS spectator bumpers with closed menu','PASS shared forcefield 
  assert check in (w/'couch120.log').read_text()
 assert 'integrity: valid' in (w/'link2.log').read_text()
 
-base=Path('inputs/339/PPSA99874.zip')
+base=Path('inputs/341/PPSA99874.zip')
 def digest(p):return sha256(p.read_bytes()).hexdigest()
-assert digest(base)=='c932312abc07fbb45e5b9e2369f6459dedcdfda4cacc6ae40a386f1fd3a64ec0'
-assert digest(w/'baseline.bin')=='ef3bfd118cc9208e4ba3ba5404e654876c8cf760a0a41f3736eecca0d6fd2790'
+assert digest(base)=='7a5a5848daf1acfe103df62b5db5b0d73762e1ea01ec83836cf5e9e24ddb6ed0'
+assert digest(w/'baseline.bin')=='3ebac520c2a748bd6751fbf650c6ed56933d2f92385eda1f3bb918b92348c2b5'
 assert digest(w/'psvr2.bin')!=digest(w/'baseline.bin')
+assert b'Submitted full-bright quad batch before buffer reuse' in (w/'psvr2.bin').read_bytes()
 assert digest(j/'lib/modules')=='ab25d50269f303a4d2f6718e610f80afd8d512916ce3fee1e654b28cd258305e'
 binary=(w/'psvr2.bin').read_bytes()
 runtime_object=w/'zgc10/embedded-jvm.o'
@@ -52,10 +80,12 @@ assert digest(runtime_object)==(w/'zgc10/verified.sha256').read_text().strip()
 assert '129-embedded-jvm.o' not in (w/'psvr2.rsp').read_text()
 assert b"JAVA17 REPORT" in binary and b"mc120-java17-bootstrap.log" in binary
 assert b'PPSA99874' not in binary and b'Forest\0' not in binary
-for tag in [b'output.firstStereo',b'mirror.disable',b'output.hybridTV',b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T143',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
+for tag in [b'output.firstStereo',b'mirror.disable',b'output.hybridTV',b'PPSA73642',b'/support',b'Share a working mod',b'menu.right.connected',b'init.thread.create',b'tracker.initialize',b'psvr2.log',b'PS VR2 Sense controls',b'WRIST HOTBAR',b'flat.sense',b'video.scanout',b'frame.sense',b'early.request',b'tracker.initialize.enter',b'menu.left.open',b'/psvr2.log',b'PSVR2 T154',b'feedback.thread',b'headset.test',b'trigger.buzz.left',b'trigger.test.left',b'headset.level',b'MCVR',b'vulkan.foveation.extensions',b'output.eye',b'submit.fps.x10',b'PS VR2 support']:
  assert tag in binary,tag
 shutil.copyfile(w/'psvr2.bin',app/'eboot.bin')
 classes={p.name:p.read_bytes() for p in (w/'classes').glob('*.class')}
+assert all(n+'.class' in classes for n in ('ProsperoNeoForge','ProsperoNeoPins','ProsperoDownloads','ProsperoGraphics'))
+assert b'NeoForge' in classes['ProsperoLauncher.class'] and b'neoforge.mods.toml' in classes['ProsperoWeb.class']
 for name,data in classes.items():
  assert data[:8]==bytes.fromhex('cafebabe00000045')
  (j/'classes'/name).write_bytes(data)
@@ -223,8 +253,8 @@ shutil.copytree('Ghost-VR/LICENSES',app/'licenses/MCVR/src/Ghost-VR/LICENSES',di
 shutil.copyfile('ProsperoCraft/NOTICE',app/'licenses/ProsperoCraft-NOTICE.txt')
 for path,name in [('Ghost-VR/LICENSE','Ghost-VR-LICENSE.txt'),('Ghost-VR/THIRD_PARTY_NOTICES.md','Ghost-VR-NOTICES.md'),('VivecraftMod/LICENSE.md','Vivecraft-LICENSE.md')]:
  shutil.copyfile(path,app/'licenses'/name)
-(app/'licenses/PSVR2-TEST.txt').write_text("""MCVR v1.20 Fabric for Java 17. Based on console-tested Test 108. No upstream endorsement.
-ProsperoCraft 01.000.339 modified with a VR startup bridge and optional Fabric mod selection.
+(app/'licenses/PSVR2-TEST.txt').write_text("""MCVR v1.21 NeoForge. Based on console-tested Test 154. No upstream endorsement.
+ProsperoCraft 01.000.341 modified with a VR startup bridge and optional Fabric mod selection.
 MCVR uses PPSA73642 and separate library storage. Reports and mod suggestions are optional.
 PS VR2 output uses Ghost-VR PS5XR and core/gvr_stats.c, modified from revision 676174a94f62cd0e0cc505efd60c35e051ded1d6
 https://theghostonline.dev/theghostonline/Ghost-VR
@@ -323,6 +353,9 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
  changed=[n for n in names if z.read(n)!=original.read(names[n])]
  added=sorted(set(z.namelist())-set(names))
  assert all(n.startswith('PPSA73642/assets/java25/classes/') or n in {'PPSA73642/sce_sys/'+a for a in art} or n in ['PPSA73642/assets/java17/classes/HelloLts.class','PPSA73642/java17-331.bin','PPSA73642/java17-332.bin','PPSA73642/eboot.bin','PPSA73642/sce_sys/param.json','PPSA73642/assets/java25/client-probe.jar'] for n in changed)
+ assert z.read(title+'/assets/java25/ports/NeoBindings.class')==(w/'neo-plugin/mcvr/NeoBindings.class').read_bytes()
+ assert b'/app0/assets/java25/ports/jdk.dynalink.jar' in binary
+ assert z.read(title+'/assets/java25/ports/jdk.dynalink.jar')==dynalink.read_bytes()
  assert z.read('PPSA73642/eboot.bin')==(w/'psvr2.bin').read_bytes()
  with ZipFile(BytesIO(z.read('PPSA73642/assets/java25/client-probe.jar'))) as probe:
   assert not probe.testzip()
@@ -436,7 +469,7 @@ with ZipFile(candidate) as z,ZipFile(base) as original:
   assert b'recordMirror' in vr.read('org/vivecraft/mixin/client_vr/MinecraftVRMixin.class')
   assert b'FrameStats' in provider and b'psBatch' in vr.read('org/vivecraft/client_vr/provider/psvr2/PSVR2$1.class')
   assert b'vkCmdCopyImageToBuffer' in vr.read('org/vivecraft/client_vr/provider/psvr2/StereoBuffers.class')
- record={'build':'MCVR v1.20 Fabric for Java 17','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.339','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/339/client339-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
+ record={'build':'MCVR v1.21 NeoForge','attribute3':installed['attribute3'],'console':'UNTESTED','titleId':metadata['titleId'],'baseVersion':'01.000.341','contentVersion':version,'base_zip_sha256':digest(base),'base_eboot_reproduced':True,'intermediate_symbols_match':digest(w/'baseline.pie')==json.loads(Path('inputs/341/client341-build-validation.json').read_text())['symbols_sha256'],'zip_sha256':digest(candidate),'zip_bytes':candidate.stat().st_size,'eboot_sha256':digest(app/'eboot.bin'),'mod_sha256':digest(mod),'runtime_image_sha256':digest(j/'lib/modules'),'files':len(z.namelist()),'changed':changed,'added':added}
  # Promote root metadata from the tested ZIP separately after hardware approval.
  (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n')
  (out/'SHA256SUMS').write_text(record['zip_sha256']+'  PPSA73642.zip\n')

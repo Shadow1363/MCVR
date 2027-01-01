@@ -13,7 +13,46 @@ public class LauncherTest {
    for(String loader:new String[]{"forge","neoforge"})assert !ProsperoLauncher.launchable(version,loader);
   }
   System.out.println("PASS Java 17 catalog, three Fabric versions and 12 experimental badges");
+  for(String v:java.util.List.of("26.3","1.21.1")){
+   assert ProsperoLauncher.launchable(v,"neoforge")&&ProsperoLauncher.experimental(v,"neoforge");
+   var plan=new ProsperoNeoForge(Path.of("cache"),v);
+   assert plan.p.steps().length==(v.equals("26.3")?1:5);
+   assert plan.p.main().equals(v.equals("26.3")?"net.neoforged.fml.startup.Client":"cpw.mods.bootstraplauncher.BootstrapLauncher");
+   for(var pin:plan.p.files()){
+    ProsperoDownloads.safe(pin[1]);
+    assert pin[2].matches("[a-f0-9]{64}")&&Long.parseLong(pin[3])>0;
+    assert plan.root.resolve(pin[0]).normalize().startsWith(plan.root);
+   }
+  }
+  assert !ProsperoLauncher.launchable("26.2","neoforge")&&!ProsperoLauncher.launchable("1.21.2","neoforge");
+  assert ProsperoModrinth.defaultMods("neoforge").isEmpty();
+  System.out.println("PASS NeoForge version gates and pinned official client plans");
   Path game=Files.createTempDirectory("vr-launch").toRealPath();
+  var neoLibrary=new ProsperoLibrary(Files.createDirectories(game.resolve("neo")));
+  for(String v:java.util.List.of("26.3","1.21.1")){
+   var instance=neoLibrary.add("Neo "+v,v,1,"neoforge");
+   assert instance.loaderLabel().equals("NeoForge")&&!instance.defaultContentPending&&!instance.mcvr();
+  }
+  assert new ProsperoLibrary(game.resolve("neo")).instances().size()==2;
+  Path sample=game.resolve("mod.jar");
+  try(var zip=new java.util.zip.ZipOutputStream(Files.newOutputStream(sample))){
+   zip.putNextEntry(new java.util.zip.ZipEntry("META-INF/neoforge.mods.toml"));
+   zip.write("modLoader=\"javafml\"".getBytes());zip.closeEntry();
+  }
+  ProsperoWeb.inspect(sample,"mods","neoforge");
+  try{ProsperoWeb.inspect(sample,"mods","fabric");throw new AssertionError();}catch(java.io.IOException expected){}
+  var picker=new ProsperoModrinth(new ProsperoDownloads(url->{
+   assert java.net.URLDecoder.decode(url,java.nio.charset.StandardCharsets.UTF_8).contains("neoforge");
+   String item="{\"project_id\":\"test\",\"id\":\"LOADER\",\"loaders\":[\"LOADER\"],\"game_versions\":[\"26.3\"],\"files\":[{\"filename\":\"mod.jar\",\"hashes\":{\"sha1\":\"abc\"},\"url\":\"https://cdn.modrinth.com/test.jar\",\"size\":123}]}";
+   return new java.io.ByteArrayInputStream(("["+item.replace("LOADER","fabric")+","+item.replace("LOADER","neoforge")+"]").getBytes());
+  })).forLoader("neoforge");
+  var releases=picker.releases("test","26.3","neoforge",()->false);
+  assert releases.size()==1&&releases.getFirst().id().equals("neoforge");
+  Files.delete(sample);
+  try(var paths=Files.walk(game.resolve("neo"))){
+   for(var path:paths.sorted(java.util.Comparator.reverseOrder()).toList())Files.delete(path);
+  }
+  System.out.println("PASS NeoForge instance persistence, upload validation and mixed-loader filtering");
   for(String v:java.util.List.of("1.18","1.20.1","1.20.4")){
    ProsperoFabric.prepareJava17Cache(game,v);
    Path cached=game.resolve(".fabric/remappedJars/minecraft-"+v+"-0.20.1/client-intermediary.jar");

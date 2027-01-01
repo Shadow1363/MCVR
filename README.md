@@ -5,7 +5,19 @@
   <p><a href="#hybrid-vr-and-tv">Hybrid</a> · <a href="#four-player-split-screen">TV co-op</a> · <a href="#ps-vr2-gameplay">VR gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v1.20 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.20/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v1.20/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v1.21 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.21/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v1.21/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+
+## Create singleplayer on Minecraft 1.21.1 (experimental)
+
+**Keyboard and mouse recommended.** Create 6.0.10 worked in singleplayer on PS5 with NeoForge 21.1.269. Some items may flicker.
+
+1. Create a separate **Minecraft 1.21.1** instance and select **NeoForge [Experimental]**.
+2. Launch once without mods. If prompted, close MCVR fully, reopen it and press Play again.
+3. Install **Create 6.0.10** for NeoForge 1.21.1 through **Mods → Browse**. Start a fresh singleplayer world.
+
+**Leave Create Aeronautics and Sable disabled.** Sable 2.0.7 failed to load its native physics library on PS5 during world creation. Back up existing worlds before changing mods.
+
+NeoForge on **26.3** also passed a test without mods. Keep using **Fabric MCVR** on 26.3 for VR, split screen and minigames.
 
 ## Start playing
 
@@ -105,7 +117,7 @@ Assign each DualSense to a different PS5 user and choose **Fabric MCVR**. Leave 
 
 **Creative inventory search** · Each couch player now has a separate item grid and tab cache. P2–P4 get an on-screen keyboard on the Search tab. P1 can keep using a physical keyboard. Press L3 to reopen the overlay, move with the left stick or D-pad, type with Cross and apply with R2. Circle cancels.
 
-**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v1.20/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
+**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v1.21/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
 
 **VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
@@ -120,7 +132,7 @@ MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion
 ## First launch
 
 > [!IMPORTANT]
-> MCVR v1.20 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v1.20) for this build.
+> MCVR v1.21 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v1.21) for this build.
 
 You need a PS5 configured for compatible native homebrew and your own Minecraft Java Edition account. VR requires PS VR2 and both Sense controllers. Minecraft game files are not included.
 
@@ -138,7 +150,7 @@ Upload a shader pack ZIP under **Shaders** through the browser manager. Join you
 
 ### Performance
 
-MCVR defaults to an 8 GB Java heap and 60 FPS with 120 Hz reprojection. In v1.20, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
+MCVR defaults to an 8 GB Java heap and 60 FPS with 120 Hz reprojection. In v1.21, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
 
 Enable **FPS overlay** to see rendered, generated and submitted stereo frames per second. [Lossless 2x or 4x](lsfg/README.md) is an opt-in experiment that requires your own compatible Lossless.dll. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
 

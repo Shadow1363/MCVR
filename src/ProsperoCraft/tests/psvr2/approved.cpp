@@ -9,6 +9,11 @@ int main(){
  for(int i=0;i<6;i++)assert(desktop_hit(19,1160,310+i*96,0,1).target==22+i);
  assert(desktop_hit(19,1160,310,0,0).target==26);
  assert(desktop_hit(19,1160,598,1,2).target==25);
+ for(int i=0;i<16;i++){
+  int x=90+220*(i%8),y=370+276*(i/8);
+  assert(content_hit(x,y,16,true,false,true,true,true).target==4+i);
+  assert(content_hit(x,y+205,16,true,false,true,true,true).target==20+i);
+ }
  for(bool local:{true,false})for(bool grid:{true,false})for(bool preset:{true,false}){
   for(auto t:mod_tabs){
    for(int x:{t.x,t.x+t.width-1})assert(content_hit(x,205,4,local,grid,true,preset).target==t.row);
@@ -16,7 +21,7 @@ int main(){
   }
   for(auto t:mod_tools){
    auto hit=content_hit(t.x+20,273,4,local,grid,true,preset);
-   if((t.row==2&&!local)||(t.row==19&&!preset))assert(hit.kind==-1);
+   if((t.row==2&&!local)||(t.row==39&&!preset))assert(hit.kind==-1);
    else assert(hit.kind==3&&hit.target==t.row);
   }
   assert(content_hit(1650,380,4,local,grid,true,preset).target==(grid?7:4));

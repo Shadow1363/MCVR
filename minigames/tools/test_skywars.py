@@ -24,6 +24,19 @@ for w in game['worlds']:
             slots={(i*n//players+offset)%n for i in range(players)}
             assert len(slots)==players
     base=folder/'map'/w['id']
+    lobby=next(p for p in w['points'] if p['kind']=='lobby')
+    radius=next(p['x'] for p in w['points'] if p['kind']=='edge')-lobby['x']
+    top=lobby['y']-10
+    assert all(p['y']+3<top for p in w['points'] if p['kind']=='spawn')
+    limits=(base/'limits.mcfunction').read_text()
+    assert 'tp ' not in limits and 'run kill @s' in limits
+    covered=set()
+    for line in (base/'cages.mcfunction').read_text().splitlines():
+        if not line.endswith(' barrier keep'):continue
+        x,y,z,X,Y,Z=map(int,line.split()[1:7])
+        assert y==Y==top and (X-x+1)*(Z-z+1)<=32768
+        covered.update((a,b) for a in range(x,X+1) for b in range(z,Z+1))
+    assert covered=={(lobby['x']+a,lobby['z']+b) for a in range(-radius,radius+1) for b in range(-radius,radius+1)}
     restore=(base/'rebuild.mcfunction').read_text().splitlines()
     for i,line in enumerate(restore[:-2]):
         assert f'matches {i} run ' in line

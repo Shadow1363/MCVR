@@ -99,12 +99,18 @@ def arena(world):
     emit('pads',*[f'execute if score @s sw_seat matches {i} run tp @s {x+.5} {y+1} {z+.5} facing {cx+.5} {y+1} {cz+.5}' for i,(x,y,z) in enumerate(pads)])
     def cage(x,y,z,block):
         return f'fill {x-1} {y} {z-1} {x+1} {y+3} {z+1} {block}'
-    emit('cages',*[cage(*p,'glass hollow') for p in pads])
+    # A selector tests the whole hitbox, so teleporting feet one block
+    # below it retriggers forever. Let collision handle the ceiling instead.
+    # The round reset already clears this layer along with bridges.
+    top=cy-10
+    width=max(1,32768//(2*r+1))
+    ceiling=[f'fill {x} {top} {z0} {min(x+width-1,x1)} {top} {z1} barrier keep'
+             for x in range(x0,x1+1,width)]
+    emit('cages',*ceiling,*[cage(*p,'glass hollow') for p in pads])
     emit('open',*[cage(*p,'air') for p in pads])
     # Diamond-free reward positions above the island surface, never replace a build.
     emit('bonus',*[f'execute if score @s sw_seat matches {i} positioned {x} {y-1} {z} run function skywars:bonus' for i,(x,y,z) in enumerate(pads)])
-    emit('limits',f'execute as @a[tag=sw_alive] at @s if entity @s[x={x0},y={cy-10},z={z0},dx={2*r},dy=400,dz={2*r}] run tp @s ~ {cy-11} ~',
-        f'execute as @a[tag=sw_alive] at @s unless entity @s[x={x0},y=-16,z={z0},dx={2*r},dy={cy+6},dz={2*r}] run kill @s')
+    emit('limits',f'execute as @a[tag=sw_alive] at @s unless entity @s[x={x0},y=-16,z={z0},dx={2*r},dy={cy+6},dz={2*r}] run kill @s')
     # Clear all buildable space, including bridges. One bounded slab per tick.
     steps=[]
     for x in range(x0,x1+1,16):

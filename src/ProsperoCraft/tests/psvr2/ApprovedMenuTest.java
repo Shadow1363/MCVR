@@ -64,6 +64,31 @@ public class ApprovedMenuTest {
    assert ProsperoHeap.LABELS.get(ProsperoHeap.SIZES.indexOf(6)).contains("tested on PS5")&&ProsperoHeap.LABELS.get(ProsperoHeap.SIZES.indexOf(8)).contains("tested on PS5 Pro");
    System.out.println("PASS icon persistence, invalid image rollback, preview, built-in reset, server removal and memory labels");
    var app=new ProsperoLauncher(null,root,null);
+   var bindings=new ProsperoLauncher(null,root,null);
+   set(bindings,"page",13);set(bindings,"row",1);
+   assert bindings.tick(0)[83].equals("28");
+   assert bindings.tick(0x4000)[83].equals("7");
+   bindings.tick(0x40);bindings.tick(0x4000);
+   assert new ProsperoLibrary(root).settings().inputExtras[0]==1;
+   for(int bind=2;bind<=5;bind++){
+    set(bindings,"row",bind);
+    bindings.tick(0x4000);bindings.tick(0x40);bindings.tick(0x4000);
+    assert new ProsperoLibrary(root).settings().inputExtras[bind-1]==ProsperoInput.CODES.get(1);
+   }
+   set(bindings,"row",0);bindings.tick(0x4000);
+   assert java.util.Arrays.equals(new ProsperoLibrary(root).settings().inputExtras,new int[5]);
+   System.out.println("PASS keyboard, single/double touchpad and reset persistence");
+   var grid=new ProsperoLauncher(null,root,null);
+   var items=java.util.stream.IntStream.range(0,32).mapToObj(i->new ProsperoModrinth.Local("Item "+i,"item"+i+".jar","",ProsperoModrinth.Kind.MOD,false)).toList();
+   set(grid,"detail",vr);set(grid,"page",12);set(grid,"row",4);
+   set(grid,"contentInstalled",true);set(grid,"installedGrid",true);set(grid,"installedIcons",true);
+   set(grid,"allInstalled",items);set(grid,"localContent",items);set(grid,"contentTotal",32);
+   var icons=grid.tick(0);assert icons[93].equals("16")&&icons[47].equals("[I] Item 15");
+   assert grid.tick(0x800)[32].equals("[I] Item 16");
+   assert grid.tick(0x100)[32].equals("[I] Item 0");
+   assert grid.tick(0x200)[32].equals("[I] Item 16");
+   assert grid.tick(0x400)[32].equals("[I] Item 0");
+   System.out.println("PASS 16 icon slots and both pairs of shoulder buttons");
    var memory=new ProsperoLauncher(null,root,null);
    set(memory,"page",10);set(memory,"dropdownKind",13);set(memory,"row",4);
    String[] bottom=memory.tick(0x40);
@@ -74,7 +99,7 @@ public class ApprovedMenuTest {
    assert check[83].equals("12")&&check[84].equals("6")&&check[1].equals("OFF")&&check[87].equals("Not found");
    String[] refreshed=settings.tick(0x4000);
    assert refreshed[87].equals("Not found")&&refreshed[83].equals("12");
-   set(app,"detail",vr);set(app,"page",12);set(app,"row",18);
+   set(app,"detail",vr);set(app,"page",12);set(app,"row",38);
    assert app.tick(0)[95].equals("Apply VR preset");
    app.tick(0x20);app.tick(0x4000);
    var f=waitIdle(app);
@@ -84,13 +109,17 @@ public class ApprovedMenuTest {
    app.tick(0x20);app.tick(0x4000);
    assert waitIdle(app)[103].equals("INSTALLED");
    int click=(1<<28)|(12<<20)|(3<<16)|0x8000;
+   assert app.tick(click|3)[123].equals("GRID");
+   assert app.tick(click|3)[123].equals("ICONS");
+   assert app.tick(0)[32].startsWith("[");
+   assert app.tick(click|3)[123].equals("LIST");
    assert app.tick(click|4)[85].equals("Enable for this instance");
    app.tick(0x4000);waitIdle(app);assert vr.hybrid;
    assert app.tick(click|4)[85].equals("Disable for this instance");
    app.tick(0x4000);waitIdle(app);assert vr.psvr2&&!vr.couch;
-   app.tick(click|16);
+   app.tick(click|36);
    assert waitIdle(app)[103].equals("APPROVED");
-   assert app.tick(click|19)[95].equals("Confirm preset");
+   assert app.tick(click|39)[95].equals("Confirm preset");
    assert app.tick(0x80)[95].equals("Apply VR preset");
    var actions=app.tick(click|4);
    assert actions[11].equals("10")&&actions[82].contains("Sodium")&&actions[85].equals("Add to queue");
@@ -98,14 +127,14 @@ public class ApprovedMenuTest {
    app.tick(click|4);assert app.tick(0x4000)[111].equals("[X] Sodium");
    app.tick(click|4);assert app.tick(0x4000)[111].equals("[ ] Sodium");
    app.tick(click|5);app.tick(0x2000);
-   app.tick(click|17);waitIdle(app);app.tick(click|16);waitIdle(app);
+   app.tick(click|37);waitIdle(app);app.tick(click|36);waitIdle(app);
    app.tick(0x40);assert app.tick(0x40)[15].equals("5");
    Path mods=Files.createDirectories(lib.game(vr).resolve("mods"));
    try(var zip=new java.util.zip.ZipOutputStream(Files.newOutputStream(mods.resolve("local.jar")))){
     zip.putNextEntry(new java.util.zip.ZipEntry("fabric.mod.json"));
     zip.write("{\"id\":\"sample\",\"version\":\"1.2\",\"depends\":{\"minecraft\":\"26.3\"}}".getBytes());
    }
-   app.tick(click|17);var files=waitIdle(app);assert files[111].equals("[I] local.jar"):files[111];
+   app.tick(click|37);var files=waitIdle(app);assert files[111].equals("[I] local.jar"):files[111];
    assert app.tick(click|4)[85].equals("Disable mod");
    app.tick(0x4000);assert waitIdle(app)[111].equals("[D] local.jar");
    app.tick(click|4);app.tick(0x40);app.tick(0x4000);
@@ -124,12 +153,12 @@ public class ApprovedMenuTest {
    var restored=waitIdle(app);assert restored[103].equals("INSTALLED")&&restored[124].equals("Disabled"):restored[11]+" "+restored[103]+" "+restored[124]+" "+restored[2];
    var couch=lib.add("Couch","26.3",32,"fabric",false,true);
    var tv=new ProsperoLauncher(null,root,null);
-   set(tv,"detail",couch);set(tv,"page",12);set(tv,"row",18);
+   set(tv,"detail",couch);set(tv,"page",12);set(tv,"row",38);
    tv.tick(0x20);tv.tick(0x4000);
    var menu=waitIdle(tv);
    assert menu[95].equals("Apply shader preset") && menu[111].equals("[ ] Sodium");
    assert menu[112].equals("[ ] FerriteCore") && menu[113].equals("[ ] Mod Menu");
-   assert tv.tick(click|19)[95].equals("Confirm preset");
+   assert tv.tick(click|39)[95].equals("Confirm preset");
    var client=new ProsperoModrinth(new ProsperoDownloads(url->{
     if(!url.contains("modpack"))throw new java.io.IOException("Expected modpack search");
     return new java.io.ByteArrayInputStream("""
@@ -137,14 +166,14 @@ public class ApprovedMenuTest {
       """.getBytes());
    }));
    set(tv,"modrinth",client);
-   tv.tick(click|17);waitIdle(tv);
-   assert tv.tick(0x20)[15].equals("32");
-   tv.tick(click|32);
+   tv.tick(click|37);waitIdle(tv);
+   assert tv.tick(0x20)[15].equals("40");
+   tv.tick(click|40);
    var packs=waitIdle(tv);
    assert packs[103].equals("PACKS")&&packs[111].equals("[ ] Demo"):packs[2];
    assert tv.tick(click|4)[2].contains("Press X again");
    assert tv.tick(0x2000)[11].equals("12");
-   tv.tick(click|16);assert waitIdle(tv)[103].equals("APPROVED");
+   tv.tick(click|36);assert waitIdle(tv)[103].equals("APPROVED");
    System.out.println("PASS modpack tab, pointer, confirmation and cancel");
    System.out.println("PASS fixed tabs, remembered selection, mod actions, disabled filter, uninstall cancel and presets");
   }finally{

@@ -1,9 +1,9 @@
-"""Relink the verified 339 release twice, first without changes as a control."""
+"""Relink the verified 341 release twice, first without changes as a control."""
 from pathlib import Path
 from zipfile import ZipFile
 import json, hashlib, os, re, subprocess, shutil
 w=Path('build-display')
-kit=w/'kit'
+kit=w/'kit341'
 libs=w/'libs'
 sdk=Path('inputs/ps5-payload-sdk/target/lib')
 tool=w/'ps5-native-tool'
@@ -11,10 +11,10 @@ def sha(p):
  with p.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
 def run(*args):
  subprocess.run(list(map(str,args)),check=True)
-release=json.loads(Path('inputs/339/client339-build-validation.json').read_text())
-source=Path('inputs/339/client339-openal-source-relink.zip')
-assert sha(source)=='b4884c251379bc719df0865bcdb3c705370379e2c033a492f823f86c283d9d74'
-assert sha(Path('inputs/339/PPSA99874.zip'))==release['package_sha256']=='c932312abc07fbb45e5b9e2369f6459dedcdfda4cacc6ae40a386f1fd3a64ec0'
+release=json.loads(Path('inputs/341/client341-build-validation.json').read_text())
+source=Path('inputs/341/client341-openal-source-relink.zip')
+assert sha(source)=='83cba1375c0aa526e35ba2132db812470110832d0cc7686348212975d1183519'
+assert sha(Path('inputs/341/PPSA99874.zip'))==release['package_sha256']=='7a5a5848daf1acfe103df62b5db5b0d73762e1ea01ec83836cf5e9e24ddb6ed0'
 if not (kit/'manifest.json').exists():
  with ZipFile(source) as z:
   for name in z.namelist():
@@ -40,13 +40,16 @@ def build(vr):
   elif x=='-L{LIBRARY_DIR}': args.append('-L'+str(libs))
   elif x.startswith('inputs/'):
    p=kit/x
+   if vr and x=='inputs/131-legacy-buffer-upload.o':
+    args.append(w/'legacy-mapped.o')
+    continue
    if vr and x=='inputs/129-embedded-jvm.o':
     rebuilt=w/'zgc10/embedded-jvm.o'
     assert sha(rebuilt)==(w/'zgc10/verified.sha256').read_text().strip()
     assert sha(rebuilt)!=sha(p)
     args.append(rebuilt)
     continue
-   if re.fullmatch(r'inputs/\d+-main339\.o',x):
+   if re.fullmatch(r'inputs/\d+-main341\.o',x):
     assert (w/'client_classpath.hpp').read_bytes().split(b'"')[1]+b'\0' in p.read_bytes()
     replaced.append(x)
     if vr:

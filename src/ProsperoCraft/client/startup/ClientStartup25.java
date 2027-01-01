@@ -24,6 +24,7 @@ public final class ClientStartup25 {
  public static native boolean launcherMenu();
  private static native boolean libraryProgress(String phase,long done,long total);
  public static native String[] cpuInformation();
+ private static native boolean guardNeoProcesses();
  public static native boolean cleanSystemExit(boolean arm);
  private static boolean normalQuit=false;
  public static boolean normalQuit(){return normalQuit;}
@@ -193,7 +194,7 @@ public final class ClientStartup25 {
      var traces=Thread.getAllStackTraces();
      var threads=new java.util.ArrayList<>(traces.keySet());
      // Always include the invoking Main/render thread before bounded other threads.
-     threads.sort(java.util.Comparator.<Thread>comparingInt(t->t==owner?0:t.getName().startsWith("Worker-Main")?1:2).thenComparingLong(Thread::threadId));
+     threads.sort(java.util.Comparator.<Thread>comparingInt(t->t==owner?0:t.getName().equals("Server thread")||t.getName().equals("Render thread")?1:t.getName().startsWith("Worker-Main")?2:3).thenComparingLong(Thread::threadId));
      Runtime heap=Runtime.getRuntime();StringBuilder text=new StringBuilder(8192);
      text.append("PS5 STARTUP SNAPSHOT ").append(sample).append(" elapsedMs=").append((System.nanoTime()-startedNanos)/1_000_000).append(" heapUsed=").append(heap.totalMemory()-heap.freeMemory()).append(" heapCommitted=").append(heap.totalMemory()).append(" heapMax=").append(heap.maxMemory()).append(" threads=").append(threads.size()).append('\n');
      int count=0;
@@ -484,6 +485,7 @@ public final class ClientStartup25 {
    ProsperoBindings.verify(MemoryUtil.class.getClassLoader());stage("PS5_BINDINGS packaged OpenAL classes share parent owner");
    System.loadLibrary("ps5clientgpu");System.loadLibrary("ps5clientgl");System.loadLibrary("ps5shaderc");System.loadLibrary("ps5sdl");System.loadLibrary("ps5openal");
    org.lwjgl.sdl.SDLHints.SDL_SetHint("PS5_CONTROLLER_BINDINGS",ProsperoLauncher.controllerBindings());
+   org.lwjgl.sdl.SDLHints.SDL_SetHint("PS5_INPUT_EXTRAS",ProsperoLauncher.inputExtras());
    boolean controls=org.lwjgl.sdl.SDLHints.SDL_SetHint("PS5_TEMPORARY_CONTROLS",System.getProperty("ps5.temporaryControls","1"));
    stage("Temporary SDL controls hint="+org.lwjgl.sdl.SDLHints.SDL_GetHint("PS5_TEMPORARY_CONTROLS")+" accepted="+controls+";D-pad/left stick=menu arrows,X=select,Circle=back,Triangle=Tab,Square=Backspace;gamepad subsystem hands off to future mods");
    if(ProsperoLauncher.selectedZink()){
@@ -491,7 +493,7 @@ public final class ClientStartup25 {
     if(!org.lwjgl.sdl.SDLHints.SDL_SetHint("PS5_RENDER_SIZE",size))throw new IllegalStateException("Selected Zink resolution hint refused");
     stage("PS5_ZINK selected render size="+size+" source=launcher-setting");
     System.setProperty("ps5.opengl.provider","zink");
-    if(("01.000.300".equals(ProsperoBuild.VERSION)||"01.000.301".equals(ProsperoBuild.VERSION)||
+    if(ProsperoLauncher.selectedNeo211()||("01.000.300".equals(ProsperoBuild.VERSION)||"01.000.301".equals(ProsperoBuild.VERSION)||
         "01.000.302".equals(ProsperoBuild.VERSION)||"01.000.303".equals(ProsperoBuild.VERSION)||"01.000.304".equals(ProsperoBuild.VERSION)||"01.000.305".equals(ProsperoBuild.VERSION)||"01.000.306".equals(ProsperoBuild.VERSION)||"01.000.307".equals(ProsperoBuild.VERSION)||"01.000.308".equals(ProsperoBuild.VERSION)||"01.000.309".equals(ProsperoBuild.VERSION)||"01.000.310".equals(ProsperoBuild.VERSION)||"01.000.311".equals(ProsperoBuild.VERSION)||"01.000.312".equals(ProsperoBuild.VERSION)||"01.000.313".equals(ProsperoBuild.VERSION)||"01.000.314".equals(ProsperoBuild.VERSION)||"01.000.315".equals(ProsperoBuild.VERSION)||"01.000.316".equals(ProsperoBuild.VERSION)||"01.000.317".equals(ProsperoBuild.VERSION))&&ProsperoLauncher.selectedLegacy121()){
      if(!org.lwjgl.sdl.SDLHints.SDL_SetHint("PS5_LEGACY_GUI_VERTEX_UPLOAD","1"))
       throw new IllegalStateException("Legacy Zink upload hint refused");
@@ -499,7 +501,11 @@ public final class ClientStartup25 {
     }
    }
    else System.clearProperty("ps5.opengl.provider");
-   if(ProsperoLauncher.selected121()){
+   if(ProsperoLauncher.selectedNeo211()){
+    if(!guardNeoProcesses())throw new IllegalStateException("NeoForge PS5 process guard unavailable");
+    stage("NEO211 desktop process guard active");
+    stage("PS5_LWJGL333 deferring native configuration to NeoForge binding module");
+   }else if(ProsperoLauncher.selected121()){
     Class<?> matched=Class.forName("prosperocraft.lwjgl333.Bootstrap",true,ProsperoLauncher.gameLoader());
     matched.getMethod("configure").invoke(null);
     stage("PS5_LWJGL333 matched original3.3.3 bindings and isolated native group configured; Vanilla or Fabric");
@@ -542,22 +548,30 @@ public final class ClientStartup25 {
     try{observer=new StartupObserver(console,48,5000);observer.start();}
     catch(Throwable unavailable){console.println("PS5 startup observer unavailable;continuing original Main: "+unavailable);observer=null;}
    }else console.println("PS5 startup observer disabled for performance run;enable ps5.startupObserver explicitly for stack sampling");
-   ProsperoSession session=new ProsperoSession(reports.resolve("mc-client/logs"),ProsperoLauncher.selectedShutdownAccessors(),ProsperoLauncher.selected121Fabric());
+   ProsperoSession session=new ProsperoSession(reports.resolve("mc-client/logs"),ProsperoLauncher.selectedShutdownAccessors(),ProsperoLauncher.selected121Fabric(),
+    ProsperoLauncher.selectedNeo211()?reports.resolve("java25-exceptions.log"):null);
+   if(ProsperoLauncher.selectedNeo211())console.println(session.sessionMarker());
    ProsperoFailure.record(reports,clientInstance,session.sessionMarker());
+   boolean fmlClient=main.getName().equals("net.neoforged.fml.startup.Client");
    Thread gameThread=Thread.currentThread();
    boolean legacyFrameTiming = ProsperoLauncher.observeLegacy121Frames();
    try(FrameObserver frames=(legacyFrameTiming || ProsperoLauncher.observeFabric263Stalls())
        ?new FrameObserver(gameThread, console, legacyFrameTiming, ProsperoLauncher.selected121Fabric()):null;
        ProsperoExit exit=cleanSystemExit(false)?new ProsperoExit(
-     ()->session.awaitCleanReturn(gameThread.getContextClassLoader(),2000,ClientStartup25::stage),
+     ()->{
+      ClassLoader active=gameThread.getContextClassLoader();
+      if(ProsperoLauncher.selectedNeo211())stage("NEO211 shutdown loader="+(active==null?"null":active.getClass().getName()));
+      session.awaitCleanReturn(active,2000,ClientStartup25::stage);
+     },
      ()->{if(!cleanSystemExit(true))throw new IllegalStateException("Clean exit unavailable");ProsperoFailure.clear(reports);},console,ClientStartup25::stage):null){
     if(exit!=null)stage("PS5_SESSION SYSTEM_EXIT_OBSERVER_REGISTERED");
     if(frames!=null)frames.start();
-    method.invoke(null,(Object)selectedArguments);
+    if(fmlClient)ProsperoNeoForge.runClient(main,selectedArguments,session,ClientStartup25::stage);
+    else method.invoke(null,(Object)selectedArguments);
    }
    catch(InvocationTargetException failure){throw failure.getCause();}
    stage("Original Main returned;this alone does not establish menu or gameplay success");
-   session.awaitCleanReturn(ProsperoLauncher.runningGameLoader(),2000,
+   if(!fmlClient)session.awaitCleanReturn(ProsperoLauncher.runningGameLoader(),2000,
      text->{stage(text);console.println(text);});
    ProsperoFailure.clear(reports);
    normalQuit=true;

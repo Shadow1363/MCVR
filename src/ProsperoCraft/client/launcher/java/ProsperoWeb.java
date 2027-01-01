@@ -170,12 +170,12 @@ final class ProsperoWeb implements AutoCloseable {
      // Managed content must be uninstalled by the existing receipt-aware launcher.
      require(!managed(instance,name),409,"Use the launcher to uninstall Modrinth-managed content");Files.delete(target);changed=true;
     }else{
-     require(instance.loader.equals("fabric")||kind.equals("resources"),409,"This content needs a compatible Fabric mod; use a Fabric instance");require(length>0,400,"Empty upload");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists. Remove it explicitly or rename your upload");
+     require(instance.loader.equals("fabric")||instance.loader.equals("neoforge")||kind.equals("resources"),409,"Use a compatible Fabric or NeoForge instance");require(length>0,400,"Empty upload");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists. Remove it explicitly or rename your upload");
      if(kind.equals("mods"))require(!Files.exists(target.resolveSibling(name+".disabled"),LinkOption.NOFOLLOW_LINKS),409,"A disabled mod uses this filename. Enable or uninstall it in the launcher.");
      Path staging=Files.createTempFile(folder,".prospero-upload-",".part");
      try{
       // Capacity query is unsupported on the console; ENOSPC/quota write errors are authoritative.
-      receive(socket,in,staging,length);inspect(staging,kind);noLink(target);require(!closed,409,"Service stopped; upload cancelled");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists");
+      receive(socket,in,staging,length);inspect(staging,kind,instance.loader);noLink(target);require(!closed,409,"Service stopped; upload cancelled");require(!Files.exists(target,LinkOption.NOFOLLOW_LINKS),409,"Filename already exists");
       // No replacement flag: a racing existing filename is never overwritten.
       Files.move(staging,target);changed=true;
      }finally{Files.deleteIfExists(staging);}
@@ -193,7 +193,7 @@ final class ProsperoWeb implements AutoCloseable {
  static final Map<String,String> DESTINATIONS=Map.of("mods","mods","resources","resourcepacks","shaders","shaderpacks","litematica","schematics","worldedit","config/worldedit/schematics");
  static void noLink(Path path)throws IOException{require(!Files.isSymbolicLink(path),400,"Linked storage is unavailable");}
  Path folder(ProsperoLibrary.Instance instance,String kind,boolean create)throws IOException {
-  if(kind.equals("mods"))require(instance.loader.equals("fabric"),409,"Mods require a Fabric instance");
+  if(kind.equals("mods"))require(instance.loader.equals("fabric")||instance.loader.equals("neoforge"),409,"Mods require a Fabric or NeoForge instance");
   Path target=library.game(instance).resolve(DESTINATIONS.get(kind));Path at=library.gameRoot(instance).toAbsolutePath().normalize();ProsperoDownloads.noLinks(at);
   for(Path part:at.relativize(target.toAbsolutePath().normalize())){at=at.resolve(part);noLink(at);if(create&&!Files.exists(at,LinkOption.NOFOLLOW_LINKS))Files.createDirectory(at);if(Files.exists(at,LinkOption.NOFOLLOW_LINKS))require(Files.isDirectory(at,LinkOption.NOFOLLOW_LINKS),400,"Invalid content directory");}
   if(create&&Files.isDirectory(target,LinkOption.NOFOLLOW_LINKS))try(var leftovers=Files.newDirectoryStream(target,".prospero-upload-*.part")){int count=0;for(Path file:leftovers){require(++count<=2048,409,"Too many interrupted uploads");if(Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))Files.delete(file);}}
@@ -233,7 +233,8 @@ final class ProsperoWeb implements AutoCloseable {
    return count;
   }
  }
- static void inspect(Path file,String kind)throws IOException {
+ static void inspect(Path file,String kind)throws IOException {inspect(file,kind,"fabric");}
+ static void inspect(Path file,String kind,String loader)throws IOException {
   if(kind.equals("litematica")||kind.equals("worldedit")){
    // Bounded gzip/NBT signature check only; no promise of mod/version schema compatibility.
    try(var in=new java.io.PushbackInputStream(Files.newInputStream(file),2)){int a=in.read(),b=in.read();require(a==31&&b==139||a==10,400,"Expected gzip or compound NBT schematic");if(a==31){in.unread(new byte[]{(byte)a,(byte)b});try(var gzip=new java.util.zip.GZIPInputStream(in)){require(gzip.read()==10,400,"Expected compound NBT schematic");}}}return;
@@ -242,7 +243,10 @@ final class ProsperoWeb implements AutoCloseable {
   try(var zip=new ZipFile(file.toFile())){
    require(zip.size()==directoryEntries,400,"Archive directory count mismatch");
    require(!kind.equals("resources")||zip.getEntry("pack.mcmeta")!=null,400,"Resource pack needs pack.mcmeta");
-   require(!kind.equals("mods")||zip.getEntry("fabric.mod.json")!=null,400,"Expected a Fabric mod JAR");
+   if(kind.equals("mods")){
+    if("neoforge".equals(loader))require(zip.getEntry("META-INF/neoforge.mods.toml")!=null,400,"Expected a NeoForge mod JAR");
+    else require(zip.getEntry("fabric.mod.json")!=null,400,"Expected a Fabric mod JAR");
+   }
    boolean shader=false;for(var entries=zip.entries();entries.hasMoreElements();){var e=entries.nextElement();String n=e.getName();require(n.length()<=512&&!n.startsWith("/")&&!n.contains("\\")&&Arrays.stream(n.split("/")).noneMatch(p->p.equals("..")),400,"Unsafe archive paths");shader|=n.startsWith("shaders/");}
    require(!kind.equals("shaders")||shader,400,"Shader pack needs a shaders directory");
   }catch(java.util.zip.ZipException invalid){throw new Refused(400,"Not a readable ZIP/JAR");}
