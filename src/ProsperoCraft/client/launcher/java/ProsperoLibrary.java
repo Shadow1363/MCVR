@@ -7,11 +7,14 @@ import java.util.*;
 public final class ProsperoLibrary {
  static final String[] ICONS={"ProsperoCraft", "Grass", "Nether star", "Ender pearl", "Amethyst", "Planks", "Gold", "Snow / stone", "Bee", "Bee Legacy", "Brick", "Chicken", "Creeper", "Diamond", "Dirt", "Enderman", "Fabricmc", "Fox", "Fox Legacy", "Ftb Logo", "Gear", "Herobrine", "Iron", "Magitech", "Meat", "Compass", "Neoforged", "Quiltmc", "Skeleton", "Squarecreeper", "Steve", "Tnt", "MCVR"};
  static final int MCVR_ICON=ICONS.length-1;
+ static final String HORIZON_VERSION="26.4.1";
+ static boolean horizon(String version,String loader){return "horizon".equals(loader)&&HORIZON_VERSION.equals(version);}
  static final String VR_VERSION="26.3";
  static final int GAME_WIDTH=1920,GAME_HEIGHT=1080,LOCKED_RESOLUTION=2;
  static final int[][] RESOLUTIONS={{1280,720},{1600,900},{1920,1080},{2560,1440},{3840,2160}};
  static String resolutionLabel(int i){return RESOLUTIONS[i][0]+" x "+RESOLUTIONS[i][1];}
  static final class Instance {String id=UUID.randomUUID().toString(),name,version,loader="vanilla";int icon;boolean ready,defaultContentPending,psvr2,couch,hybrid;
+ String horizonAccount="";
  boolean unified;
  int removed;
  int organizer; // 0 enabled (also for existing libraries), 1 disabled, 2 removed
@@ -19,7 +22,8 @@ public final class ProsperoLibrary {
  boolean mcvr(){return unified||couch||psvr2;}
  int mode(){return hybrid?3:couch?1:psvr2?2:0;}
  String modeLabel(){return switch(mode()){case 1->"TV";case 2->"PS VR2";case 3->"Auto (TV or VR + TV)";default->"Fabric only";};}
- String loaderLabel(){return mcvr()?"Fabric MCVR":"fabric".equals(loader)?"Fabric":"neoforge".equals(loader)?"NeoForge":"Vanilla";}
+ boolean horizon(){return ProsperoLibrary.horizon(version,loader);}
+ String loaderLabel(){return horizon()?"Horizon (Rust)":mcvr()?"Fabric MCVR":"fabric".equals(loader)?"Fabric":"neoforge".equals(loader)?"NeoForge":"Vanilla";}
  Instance(String n,String v,int i){name=clean(n);version=v;icon=i;}}
  static final class Favorite {String instance,kind,target,name;Favorite(String i,ProsperoDestinations.Entry e){instance=i;kind=e.kind();target=e.target();name=e.name();}}
  static final class Settings {int[] inputExtras=new int[5];boolean publicLan,playitMigrated;String discordHost="";boolean temporaryMatches;int vrProfilesRevision;String localPlayer="";boolean localProfile=false;int[] controllerKeys=ProsperoInput.DEFAULT.clone();int resolution=LOCKED_RESOLUTION,workers=4,theme=0,background=5,backgroundDefaultsRevision=0;boolean vibration=true,reducedMotion=false,snapshots=false,showIntro=true,showControls=true;}
@@ -80,7 +84,7 @@ public final class ProsperoLibrary {
   if(state==null||state.schema!=1||state.instances==null||state.settings==null||state.instances.size()>256)throw new IOException();if(state.favorites==null)state.favorites=new ArrayList<>();if(state.favorites.size()>1024)throw new IOException();
   for(var f:state.favorites)if(f==null||f.instance==null||!f.instance.matches("[a-f0-9-]{36}")||!ProsperoDestinations.valid(f.kind==null?"":f.kind,f.target)||f.name==null||f.name.length()>80)throw new IOException();
   Set<String> ids=new HashSet<>();
-  for(var i:state.instances){if(i==null||!i.id.matches("[a-f0-9-]{36}")||!ids.add(i.id)||!ProsperoVersions.valid(i.version)||i.icon<0||i.icon>=ICONS.length)throw new IOException();clean(i.name);if(i.loader==null)i.loader="vanilla";if((!Set.of("vanilla","fabric").contains(i.loader)&&!("neoforge".equals(i.loader)&&ProsperoNeoForge.supports(i.version)))||i.hybrid&&!i.couch||i.psvr2&&i.couch||(i.psvr2||i.couch)&&(!"fabric".equals(i.loader)||!VR_VERSION.equals(i.version)))throw new IOException();}
+  for(var i:state.instances){if(i==null||!i.id.matches("[a-f0-9-]{36}")||!ids.add(i.id)||!ProsperoVersions.valid(i.version)||i.icon<0||i.icon>=ICONS.length)throw new IOException();clean(i.name);if(i.loader==null)i.loader="vanilla";if((!i.horizon()&&!Set.of("vanilla","fabric").contains(i.loader)&&!("neoforge".equals(i.loader)&&ProsperoNeoForge.supports(i.version)))||i.hybrid&&!i.couch||i.psvr2&&i.couch||(i.psvr2||i.couch)&&(!"fabric".equals(i.loader)||!VR_VERSION.equals(i.version)))throw new IOException();}
   if(state.serverInstances==null)state.serverInstances=new ArrayList<>();
   if(state.selectedServer==null)state.selectedServer="";
   if(state.serverInstances.size()>64)throw new IOException("Too many server instances");
@@ -188,7 +192,7 @@ public final class ProsperoLibrary {
   if(hybrid&&!couch)throw new IOException("Hybrid mode requires Couch Co-op");
   if(couch&&(psvr2||!"fabric".equals(loader)||!VR_VERSION.equals(version)))throw new IOException("Couch Co-op requires Fabric "+VR_VERSION);
   if(psvr2&&(!"fabric".equals(loader)||!VR_VERSION.equals(version)))throw new IOException("Fabric PSVR2 requires Minecraft "+VR_VERSION);
-  if(!Set.of("vanilla","fabric").contains(loader)&&!("neoforge".equals(loader)&&ProsperoNeoForge.supports(version)))throw new IOException("This loader is coming soon");
+  if(!horizon(version,loader)&&!Set.of("vanilla","fabric").contains(loader)&&!("neoforge".equals(loader)&&ProsperoNeoForge.supports(version)))throw new IOException("This loader is coming soon");
   if(state.instances.size()>=256)throw new IOException("This library is full");if(!ProsperoVersions.valid(version)||icon<0||icon>=ICONS.length)throw new IOException("Invalid instance choice");
   Instance instance=new Instance(name,version,icon);instance.loader=loader;instance.psvr2=psvr2;instance.couch=couch;instance.hybrid=hybrid;instance.defaultContentPending=!ProsperoVersions.java17(version)&&"fabric".equals(loader);Files.createDirectories(game(instance));state.instances.add(instance);try{save();}catch(Exception error){state.instances.remove(instance);throw error;}return instance;
  }

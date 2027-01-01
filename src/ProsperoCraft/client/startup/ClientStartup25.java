@@ -433,6 +433,10 @@ public final class ClientStartup25 {
        showLibraryProgress?ClientStartup25::libraryProgress:ProsperoStorageRoot.SILENT);
    clientInstance=ProsperoLauncher.selectedInstanceId();
    ProsperoFailure.clear(reports);
+   if(ProsperoLauncher.horizonSelected()){
+    stage("Handing off to native Horizon 26.4.1");
+    java17Ticket="horizon-2641";normalQuit=true;return;
+   }
    java17Ticket=ProsperoLauncher.java17Launch(selectedArguments);
    if(java17Ticket!=null){stage("Starting Java 17 "+ProsperoLauncher.gameMain());normalQuit=true;return;}
    stage("Launcher display closed; handing off to original Minecraft Main");

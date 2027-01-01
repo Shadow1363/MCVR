@@ -150,6 +150,7 @@ bool resume_library=false,return_to_library=false;
 static const char* hosting_version=nullptr;
 static char selected_host[48]{};
 static const char* java17_heap=mcvr_heap::standard.maximum;
+static bool selected_horizon=false;
 static char selected_java17[69]{};
 static char host_work_option[256];
 static const char* host_selection(const char* token,const char** instance) {
@@ -774,6 +775,7 @@ void run_test(int i) {
      const char* token=java_env->GetStringUTFChars(value,nullptr);
      const char* instance=nullptr;
      if(host_selection(token,&instance))std::snprintf(selected_host,sizeof(selected_host),"%s",token);
+     selected_horizon=token&&!std::strcmp(token,"horizon-2641");
      if(token&&std::strlen(token)==68&&(!std::strncmp(token,"331-",4)||!std::strncmp(token,"332-",4))
          &&std::strspn(token+4,"0123456789abcdef")==64)std::memcpy(selected_java17,token,69);
      if(token)java_env->ReleaseStringUTFChars(value,token);
@@ -960,7 +962,11 @@ int main(int argc,char** argv) {
   std::fflush(nullptr);
 #ifdef PROSPERO_HOST_BETA
   int rc;
-  if(selected_java17[0]){
+  if(selected_horizon){
+   log_stage("HORIZON launching native 26.4.1");
+   const char* arguments[]={nullptr};
+   rc=sceSystemServiceLoadExec("/app0/horizon.bin",arguments);
+  }else if(selected_java17[0]){
    log_stage(selected_java17[2]=='1'?"JAVA17 launching 331":"JAVA17 launching 332");
    const char* arguments[]={"--prospero-java17",selected_java17,"--mcvr-heap",java17_heap,nullptr};
    rc=sceSystemServiceLoadExec(selected_java17[2]=='1'?"/app0/java17-331.bin":"/app0/java17-332.bin",arguments);

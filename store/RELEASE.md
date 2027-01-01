@@ -1,23 +1,20 @@
-**[Download MCVR v1.21 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.21/PPSA73642.zip)**
+**[Download MCVR v1.22 for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.22/PPSA73642.zip)**
 
-## Create singleplayer on Minecraft 1.21.1 (experimental)
+## Minecraft 26.4 and Horizon (Rust)
 
-**Keyboard and mouse recommended.** Create 6.0.10 worked in singleplayer on PS5 with NeoForge 21.1.269. Some items may flicker.
+For **26.4 or 26.4.1**, create a new **Vanilla** or **Fabric** instance. Both versions are experimental. Keep **Fabric MCVR on 26.3** for PS VR2, split screen and minigames.
 
-1. Create a separate **Minecraft 1.21.1** instance and select **NeoForge [Experimental]**.
-2. Launch once without mods. If prompted, close MCVR fully, reopen it and press Play again.
-3. Install **Create 6.0.10** for NeoForge 1.21.1 through **Mods → Browse**. Start a fresh singleplayer world.
+**Horizon (Rust)** runs the native 26.4.1 client. To reuse your Minecraft session, sign in to MCVR, create a Horizon instance, turn **MCVR login** on and select **Open as** with your player name. Horizon still handles its profile screen and first game download. Horizon entries share worlds by profile, separately from Java instances.
 
-**Leave Create Aeronautics and Sable disabled.** Sable 2.0.7 failed to load its native physics library on PS5 during world creation. Back up existing worlds before changing mods.
+Only enable MCVR login on a trusted console. It can save a temporary Minecraft session in `/data/horizon/accounts` until you reopen MCVR. Your Microsoft refresh token stays in MCVR. Existing Horizon logins are preserved.
 
-NeoForge on **26.3** also passed a test without mods. Keep using **Fabric MCVR** on 26.3 for VR, split screen and minigames.
+**PS VR2 on firmware 14.xx is experimental and may not work.** [Join Discord to help test](https://discord.gg/3QaDcshhmY).
 
-## Also in v1.21
-
-- Updated to [ProsperoCraft 01.000.341](https://github.com/mateo-cogeanu/ProsperoCraft/releases/tag/01.000.341). Installed content now has a 16-icon view, faster paging and more keyboard and touchpad options.
-- Fixed indefinite hovering at the SkyWars height limit on Stonehenge and Vahido. Start a new SkyWars world to get the updated pack.
+[Setup guide](https://github.com/Shadow1363/MCVR/blob/v1.22/docs/HORIZON-TEST.md) · [ProsperoCraft 26.4 changes](https://github.com/mateo-cogeanu/ProsperoCraft/commit/7b6244580d9d933af9afe37f2bec3df16cd23282) · [Prospero Horizon by canersin](https://github.com/canersin/prospero-horizon/releases/tag/v0.1.0-alpha.4)
 
 ## Installation
+
+This is the same package as Test 156. If you already have it installed, no reinstall is needed.
 
 Back up your worlds and install the complete extracted **PPSA73642** folder, including both Java 17 executables. Replace the previous app folder to avoid stale test files. Keep your separate MCVR library. A Minecraft Java Edition account is required.
 

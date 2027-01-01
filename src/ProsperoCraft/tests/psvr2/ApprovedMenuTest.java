@@ -89,6 +89,62 @@ public class ApprovedMenuTest {
    assert grid.tick(0x200)[32].equals("[I] Item 16");
    assert grid.tick(0x400)[32].equals("[I] Item 0");
    System.out.println("PASS 16 icon slots and both pairs of shoulder buttons");
+   for(String version:java.util.List.of("26.4","26.4.1")){
+    assert ProsperoVersions.catalog(version,"release",false);
+    for(String loader:java.util.List.of("vanilla","fabric")){
+     assert ProsperoLauncher.launchable(version,loader)&&ProsperoLauncher.experimental(version,loader);
+    }
+    assert !ProsperoLauncher.launchable(version,"neoforge");
+   }
+   assert !ProsperoLauncher.launchable("26.4","horizon");
+   assert ProsperoLauncher.residentJnaPath("libraries/jna-5.19.1-mojang.jar");
+   var rustRoot=Files.createDirectory(root.resolve("rust"));
+   var rust=new ProsperoLauncher(null,rustRoot,null);
+   set(rust,"versions",java.util.List.of(new ProsperoInstall.Version("26.4","release","",""),new ProsperoInstall.Version("26.4.1","release","","")));
+   set(rust,"page",1);set(rust,"row",1);
+   var options=rust.tick(0x4000);assert options[83].equals("5")&&options[89].contains("Rust");
+   set(rust,"row",4);var draft=rust.tick(0x4000);
+   assert draft[23].equals("26.4.1")&&draft[82].contains("Rust");
+   set(rust,"row",4);var created=rust.tick(0x4000);
+   assert created[6].equals("Open Horizon")&&created[71].equals("HORIZON");
+   assert rust.tick(0x4000)[10].equals("WAIT");
+   var persisted=new ProsperoLibrary(rustRoot).instances().getFirst();
+   assert persisted.horizon()&&!persisted.defaultContentPending&&!persisted.mcvr();
+   for(String name:java.util.List.of("horizon.bin","horizon-facts.zip","horizon-wasm-std.wasm"))Files.writeString(rustRoot.resolve(name),"fixture");
+   ProsperoLauncher.verifyHorizon(rustRoot);
+   System.out.println("PASS 26.4 Java loaders, Horizon selection, persistence and missing-file fallback");
+   String uuid="1234567890abcdef1234567890abcdef";
+   long now=System.currentTimeMillis();
+   var signed=new ProsperoAuth.Session("Example",uuid,"dummy-game-access",now+86400000);
+   set(rust,"session",signed);set(rust,"row",2);
+   assert rust.tick(0x4000)[6].equals("Open as Example");
+   assert new ProsperoLibrary(rustRoot).instances().getFirst().horizonAccount.equals(uuid);
+   assert rust.tick(0x4000)[83].endsWith("Off");
+   Path home=rustRoot.resolve("native"),lease=rustRoot.resolve("lease"),account=home.resolve("accounts/"+uuid+".json");
+   ProsperoHorizon.prepare(home,lease,signed,now);
+   assert Files.readString(home.resolve("horizon-launcher.txt")).equals("last:Example\n");
+   assert Files.readString(home.resolve("splitscreen/profiles/Example/horizon-player.txt")).equals("name:Example\n");
+   var guest=com.google.gson.JsonParser.parseString(Files.readString(account)).getAsJsonObject();
+   assert guest.get("refresh_token").getAsString().isEmpty();
+   assert guest.get("minecraft_token").getAsString().equals("dummy-game-access");
+   assert guest.get("expires_at").getAsLong()==(now+86400000)/1000;
+   assert !Files.readString(lease).contains("dummy-game-access");
+   assert Files.getPosixFilePermissions(account).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+   ProsperoHorizon.cleanup(home,lease);
+   assert Files.notExists(account)&&Files.notExists(lease);
+   try{ProsperoHorizon.prepare(home,lease,signed,now+80000000);throw new AssertionError();}
+   catch(ProsperoHorizon.Refused expected){assert Files.notExists(account);}
+   ProsperoHorizon.prepare(home,lease,signed,now);
+   Files.writeString(account,"native-login");
+   ProsperoHorizon.cleanup(home,lease);
+   ProsperoHorizon.prepare(home,lease,signed,now);
+   assert Files.readString(account).equals("native-login")&&Files.notExists(lease);
+   Files.delete(account);
+   Files.createSymbolicLink(account,rustRoot.resolve("external"));
+   try{ProsperoHorizon.prepare(home,lease,signed,now);throw new AssertionError();}
+   catch(java.io.IOException expected){assert Files.notExists(rustRoot.resolve("external"));}
+   Files.delete(account);
+   System.out.println("PASS Horizon opt-in, preselection, session lifetime, private mode, cleanup and existing login preservation");
    var memory=new ProsperoLauncher(null,root,null);
    set(memory,"page",10);set(memory,"dropdownKind",13);set(memory,"row",4);
    String[] bottom=memory.tick(0x40);

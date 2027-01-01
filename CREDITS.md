@@ -4,6 +4,9 @@ MCVR is an independent fork by Shadow1363. Changes through 2026-12-17 include na
 
 ## Code used in MCVR
 
+- [Prospero Horizon v0.1.0-alpha.4](https://github.com/canersin/prospero-horizon/tree/v0.1.0-alpha.4) by canersin and [Horizon](https://github.com/horizon-rust/horizon) contributors provides the experimental native Rust client for Minecraft 26.4.1. The executable is unmodified and renamed to `horizon.bin`. The linked build ships under GPL-3.0 with its notices in `licenses/horizon`.
+- Java 26.4 and 26.4.1 support incorporates [ProsperoCraft build 343](https://github.com/mateo-cogeanu/ProsperoCraft/commit/7b6244580d9d933af9afe37f2bec3df16cd23282).
+
 - The Java 17 workers use [mateo-cogeanu’s PS5 runtime](https://github.com/mateo-cogeanu/ps5-java25-homebrew/tree/bc5c1e21ce8285e96a4ef160f38726cc50150d06/Development/java25/lts) and [OpenJDK 17](https://github.com/battleblow/jdk17u/tree/7d679b0486460f9f534e5e955dd192993d1ff5ef). MCVR adapts the storage paths, audio startup, thread settings and diagnostics. The release includes runtime sources, patches and the upstream notices.
 
 - [ProsperoCraft](https://github.com/mateo-cogeanu/ProsperoCraft) provides the launcher, installation and game startup. Copyright © 2026 mateo-cogeanu, ProsperoCraft. [GPL-3.0-or-later](src/ProsperoCraft/LICENSE) · [Full upstream notice](src/ProsperoCraft/NOTICE)

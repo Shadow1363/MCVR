@@ -678,9 +678,10 @@ inline void compose_content(Canvas& c) noexcept {
    title(c,789,297+slide,fields[107].data(),32,1020);
    wrap(c,790,351+slide,fields[108].data(),1010,2,24);
   }
-  label(c,768,441+slide,std::strcmp(fields[69].data(),"DEVELOPMENT")==0?"Development test":std::strcmp(fields[69].data(),"PENDING")==0?"Coming soon":"Java Edition",24,0x94b69f);
+  label(c,768,441+slide,!std::strcmp(fields[71].data(),"HORIZON")?"Native Rust client":std::strcmp(fields[69].data(),"DEVELOPMENT")==0?"Development test":std::strcmp(fields[69].data(),"PENDING")==0?"Coming soon":"Java Edition",24,0x94b69f);
+  const bool horizon=std::strcmp(fields[71].data(),"HORIZON")==0;
   const bool couch_accounts=std::strcmp(fields[71].data(),"COUCH")==0;
-  const char* actions[]={fields[6].data(),"Instance settings","Repair download",couch_accounts?"Guest accounts":"Play offline"};
+  const char* actions[]={fields[6].data(),"Instance settings",horizon?fields[83].data():"Repair download",couch_accounts?"Guest accounts":"Play offline"};
   int y=505;for(int i=0;i<4;i++){if(i==3&&!couch_accounts&&std::strcmp(fields[71].data(),"OFFLINE")!=0)continue;action(c,760,y+slide,1080,actions[i],row==i,i==0&&std::strcmp(fields[69].data(),"PENDING")!=0);y+=100;}
   if(y<920)wrap(c,790,y+8+slide,fields[65].data(),1000,1);
  }else if(page==10){
@@ -767,9 +768,10 @@ inline void compose_content(Canvas& c) noexcept {
   auto aside=[&](int y,const char* text,unsigned size,unsigned color){
    label(c,1508-int(Canvas::text_width(text,size))/2,y,text,size,color);
   };
-  aside(698,"Join our Discord",32,0xeaf0e8);
-  aside(750,fields[108].data(),24,0xa9eab6);
-  aside(797,"Mod testing is ongoing.",22,0xa9c6b2);
+  aside(690,"Help test on Discord",28,0xeaf0e8);
+  aside(733,fields[108].data(),24,0xa9eab6);
+  aside(776,"VR on firmware 14.xx",23,0xffd38d);
+  aside(808,"Experimental. May not work.",21,0xffd38d);
   action(c,240,773,330,"Get started",row==1,true);
   if(row==0)selection(c,680,773,430,76);
   c.rounded(680,773,430,76,18,ink(0x142e23));
