@@ -129,7 +129,11 @@ VRTRACKER2_FUNCS(DECLARE_PTR)
 
 /* -- module binding (PS5VR's) ----------------------------------------------- */
 typedef struct { const char *name; uint32_t offset; } export_sig_t;
-typedef struct { uint32_t va; const char *text; } export_anchor_t;
+/* A table's anchor: a C string (its NUL compared too) at va in the library's read-only data, or, with len, that
+ * many bytes there. Bytes are for builds whose strings all sit where another build's do (6.02 and 6.50's
+ * VrTracker2: same strings at the same places, exports 0xb0 apart), so only their other read-only data tells
+ * them apart (gen_export_table.py --unlike). */
+typedef struct { uint32_t va; const char *text; uint32_t len; } export_anchor_t;
 typedef struct {
     int fw;
     const export_sig_t *exports;
@@ -137,6 +141,7 @@ typedef struct {
     const export_anchor_t *anchor;
 } export_table_t;
 #define COUNT(a) (sizeof(a) / sizeof *(a))
+// Ghost-VR v1.4.16, bdd4ad72f401cf66a91cc182a4fba7f9e3a301e9
 #include "vr_exports.h"
 
 typedef struct { const char *name; void **slot; } slot_t;
@@ -245,7 +250,7 @@ static uintptr_t module_base(int h, const char *file, module_info_t *mi)
 static int anchor_matches(const module_info_t *mi, uintptr_t base, const export_anchor_t *anchor)
 {
     const uintptr_t want = base + anchor->va;
-    const size_t len = strlen(anchor->text) + 1;
+    const size_t len = anchor->len ? anchor->len : strlen(anchor->text) + 1;
     for (unsigned i = 0; i < mi->nseg && i < 4; i++) {
         const uintptr_t lo = mi->seg[i].addr, hi = lo + mi->seg[i].size;
         if (want >= lo && want + len <= hi && (mi->seg[i].prot & 1))
@@ -343,6 +348,9 @@ static int resolve_module(int h, const char *file, slot_t *slots, size_t n,
             if (!first_error) first_error = lookup ? lookup : -1;
         }
     }
+    // Report table families separately. A zero can also mean native lookup succeeded.
+    if (slots == kHmd2Slots) pc_vr_note("Hmd2.table", t ? t->fw : 0);
+    if (slots == kVrTracker2Slots) pc_vr_note("VrTracker2.table", t ? t->fw : 0);
     return first_error;
 }
 
@@ -1267,14 +1275,16 @@ static int bind_trigger_effects(void)
         return set_vr_trigger_effects ? 0 : -1;
     bound = 1;
     const int pad = loaded_module("libScePad.sprx");
-    /* By name, or else at its 13.60 or 12.40 offset once a string of that firmware's
+    /* By name, or else at its 14.23, 13.60 or 12.40 offset once a string of that firmware's
      * libScePad is where it should be (its code is execute-only: never read it), or
      * else from gv-tool's exports file on other firmware. 12.40's offset and anchor are
      * milpugeda's (HLA-PSVR2 pull request 5): its read-only data holds only three
-     * strings, and "/dev/ctrlp_sync" at 0x1b630 is unique there. */
+     * strings, and "/dev/ctrlp_sync" at 0x1b630 is unique there. 13.60's and 14.23's string ends in a
+     * newline: without it 13.60's entry never matched and the exports file was used (12-26). */
     static const struct { export_anchor_t anchor; uint32_t offset; } known[] = {
-        {{0x1f650, "scePadCtrlpSyncInit Error : cannot open [%08x]"}, 0xa730}, /* 13.60 */
-        {{0x1b630, "/dev/ctrlp_sync"}, 0x84c0},                                /* 12.40 */
+        {{0x1f720, "scePadCtrlpSyncInit Error : cannot open [%08x]\n", 0}, 0xa7f0}, /* 14.23 */
+        {{0x1f650, "scePadCtrlpSyncInit Error : cannot open [%08x]\n", 0}, 0xa730}, /* 13.60 */
+        {{0x1b630, "/dev/ctrlp_sync", 0}, 0x84c0},                             /* 12.40 */
     };
     const int found = pad >= 0;
     int rc = -1;

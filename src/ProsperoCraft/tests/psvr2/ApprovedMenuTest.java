@@ -98,6 +98,22 @@ public class ApprovedMenuTest {
    }
    assert !ProsperoLauncher.launchable("26.4","horizon");
    assert ProsperoLauncher.residentJnaPath("libraries/jna-5.19.1-mojang.jar");
+   var lookRoot=Files.createDirectory(root.resolve("personalization"));
+   var lookLib=new ProsperoLibrary(lookRoot);
+   var vanilla=lookLib.add("Java","26.4.1",0,"vanilla",false,false,false);
+   var look=new ProsperoLauncher(null,lookRoot,null);
+   set(look,"page",4);set(look,"detail",vanilla);set(look,"top",false);
+   assert look.tick(0x8000)[11].equals("13");
+   assert look.tick(0x2000)[11].equals("4");
+   set(look,"page",2);set(look,"row",7);
+   String oldBackground=look.tick(0x4000)[75];
+   set(look,"row",11);assert look.tick(0x40)[75].equals("13");
+   assert look.tick(0x2000)[75].equals(oldBackground);
+   look.tick(0x4000);set(look,"row",12);look.tick(0x4000);
+   set(look,"row",6);look.tick(0x4000);set(look,"row",7);look.tick(0x4000);
+   var savedLook=new ProsperoLibrary(lookRoot).settings();
+   assert savedLook.theme==7&&savedLook.background==13;
+   System.out.println("PASS Java controller shortcut, wallpaper preview, cancel and theme persistence");
    var rustRoot=Files.createDirectory(root.resolve("rust"));
    var rust=new ProsperoLauncher(null,rustRoot,null);
    set(rust,"versions",java.util.List.of(new ProsperoInstall.Version("26.4","release","",""),new ProsperoInstall.Version("26.4.1","release","","")));
@@ -120,6 +136,58 @@ public class ApprovedMenuTest {
    assert rust.tick(0x4000)[6].equals("Open as Example");
    assert new ProsperoLibrary(rustRoot).instances().getFirst().horizonAccount.equals(uuid);
    assert rust.tick(0x4000)[83].endsWith("Off");
+   String report=System.getProperty("ps5.report.root");
+   System.setProperty("ps5.report.root",rustRoot.toString());
+   try{
+    Files.writeString(rustRoot.resolve("mcvr-content-example.json"),"""
+     [{"category":"mods","id":"test","name":"Native Mod","on":false},
+      {"category":"shaders","id":"a","name":"First","on":true},
+      {"category":"shaders","id":"b","name":"Second","on":false}]
+     """);
+    assert rust.tick(0x4000)[83].endsWith("On");
+    set(rust,"row",1);assert rust.tick(0x4000)[103].equals("HORIZON");
+    set(rust,"row",2);var nativeList=rust.tick(0x4000);
+    assert nativeList[82].equals("Horizon / Mods")&&nativeList[83].equals("2");
+    set(rust,"row",1);rust.tick(0x4000);
+    var shaders=new ProsperoHorizon.Content("shaders","Example");
+    shaders.toggle(1);
+    assert !shaders.active(shaders.entries.get(0))&&shaders.active(shaders.entries.get(1));
+    assert new ProsperoHorizon.Content("mods","Example").labels().get(1).startsWith("On *");
+    assert new ProsperoHorizon.Content("mods","Another").entries.isEmpty();
+    ProsperoHorizon.request("play","Example");
+    assert Files.readString(rustRoot.resolve("mcvr-horizon.request")).equals("play\nExample");
+    try{ProsperoHorizon.request("mods","../Test");throw new AssertionError();}catch(java.io.IOException expected){}
+    try{ProsperoHorizon.request("other","Example");throw new AssertionError();}catch(java.io.IOException expected){}
+    Files.createSymbolicLink(rustRoot.resolve("mcvr-content-link.json"),Path.of("mcvr-content-example.json"));
+    try{new ProsperoHorizon.Content("mods","Link");throw new AssertionError();}catch(java.io.IOException expected){}
+    rust.tick(0x2000);rust.tick(0x2000);set(rust,"row",2);rust.tick(0x4000);
+    Files.writeString(rustRoot.resolve("mcvr-content-example.mods.catalog"),"""
+     [{"id":"hud","name":"New HUD"}]
+     """);
+    var mods=new ProsperoHorizon.Content("mods","Example");
+    assert mods.labels().get(2).startsWith("Install");
+    mods.toggle(1);assert mods.labels().get(2).startsWith("Queued");
+    mods.clear();
+    Files.writeString(rustRoot.resolve("mcvr-content-example.json"),"""
+     [{"category":"worlds","id":"world1","name":"First","on":false},
+      {"category":"settings","id":"scale","name":"Resolution","on":false,"choices":[75,100],"value":100}]
+     """);
+    var gfx=new ProsperoHorizon.Content("settings","Example");
+    assert gfx.labels().get(1).startsWith("100");
+    gfx.toggle(0);assert gfx.labels().get(1).startsWith("75 *");
+    gfx.toggle(0);assert gfx.pending.size()==0;
+    ProsperoHorizon.request("sync","Example","",persisted.id,"worlds");
+    var resume=ProsperoLauncher.class.getDeclaredMethod("resumeHorizon");
+    resume.setAccessible(true);
+    var returned=new ProsperoLauncher(null,rustRoot,null);
+    resume.invoke(returned);
+    var worlds=returned.tick(0);
+    assert worlds[82].equals("Horizon / Worlds")&&worlds[86].contains("First");
+    assert ProsperoHorizon.consume("origin").isEmpty();
+    try{ProsperoHorizon.request("server","Example","bad\nextra",persisted.id,"");throw new AssertionError();}catch(java.io.IOException expected){}
+    System.out.println("PASS native catalog queue, number cycles, safe quick play and return to MCVR settings");
+    System.out.println("PASS Horizon settings, native content toggles, shader exclusivity, profile separation and request validation");
+   }finally{if(report==null)System.clearProperty("ps5.report.root");else System.setProperty("ps5.report.root",report);}
    Path home=rustRoot.resolve("native"),lease=rustRoot.resolve("lease"),account=home.resolve("accounts/"+uuid+".json");
    ProsperoHorizon.prepare(home,lease,signed,now);
    assert Files.readString(home.resolve("horizon-launcher.txt")).equals("last:Example\n");

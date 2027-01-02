@@ -3,14 +3,14 @@ import hashlib,json,zipfile
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 source='Shadow1363/MCVR'
-tag='v1.22'
+tag='v1.23'
 meta=json.loads((root/'sce_sys/param.json').read_text())
 title=meta['titleId']
-folder=root/'PSVR2-test-156'
+folder=root/'PSVR2-test-158'
 archive=folder/(title+'.zip')
 with archive.open('rb') as f:
     digest=hashlib.file_digest(f,'sha256').hexdigest()
-assert (folder/'SHA256SUMS').read_text().strip()==digest+'  '+archive.name
+assert [line for line in (folder/'SHA256SUMS').read_text().splitlines() if line.endswith('  '+archive.name)] == [digest+'  '+archive.name]
 with zipfile.ZipFile(archive) as package:
     assert all(n.startswith(title+'/') for n in package.namelist())
     assert package.getinfo(title+'/eboot.bin').file_size>0

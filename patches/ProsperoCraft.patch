@@ -2069,11 +2069,12 @@ index 0000000..81c03ae
 +}
 diff --git a/client/launcher/java/ProsperoHorizon.java b/client/launcher/java/ProsperoHorizon.java
 new file mode 100644
-index 0000000..b05fd7a
+index 0000000..c40c242
 --- /dev/null
 +++ b/client/launcher/java/ProsperoHorizon.java
-@@ -0,0 +1,107 @@
-+import com.google.gson.JsonObject;
+@@ -0,0 +1,222 @@
++import com.google.gson.*;
++import java.util.*;
 +import java.io.IOException;
 +import java.nio.file.*;
 +import java.nio.file.attribute.PosixFilePermissions;
@@ -2086,6 +2087,120 @@ index 0000000..b05fd7a
 +/** Adapter for Prospero Horizon alpha.4's accounts.rs and profiles.rs.
 + * An opt-in guest session only. Never pass a Microsoft refresh token to another client. */
 +final class ProsperoHorizon {
++ private static void write(Path path,String data)throws IOException{
++  ProsperoStorageRoot.noLinks(path.getParent());
++  Path tmp=Files.createTempFile(path.getParent(),"mcvr-", ".new");
++  try{
++   Files.writeString(tmp,data,WRITE,TRUNCATE_EXISTING,NOFOLLOW_LINKS);
++   Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
++  }finally{Files.deleteIfExists(tmp);}
++ }
++ static void request(String action,String player)throws IOException{request(action,player,"","","");}
++ static void request(String action,String player,String target,String instance,String category)throws IOException{
++  if(!Set.of("mods","packs","shaders","sync","world","server","play").contains(action)||!player.matches("[A-Za-z0-9_]{0,16}")||
++    target.length()>512||target.chars().anyMatch(Character::isISOControl)||!instance.matches("[A-Za-z0-9_-]{0,64}"))throw new IOException("Invalid Horizon request");
++  if(!target.isEmpty()!=Set.of("world","server").contains(action))throw new IOException("Missing destination");
++  Files.deleteIfExists(marker().resolveSibling("mcvr-horizon.result"));
++  write(marker().resolveSibling("mcvr-horizon.origin"),String.join("\n",instance,category,player));
++  write(marker().resolveSibling("mcvr-horizon.request"),action+"\n"+player+(target.isEmpty()?"":"\n"+target));
++ }
++ static String consume(String part)throws IOException{
++  var path=marker().resolveSibling("mcvr-horizon."+part);
++  String text=read(path,"");
++  Files.deleteIfExists(path);
++  return text;
++ }
++ private static String read(Path path,String fallback)throws IOException{
++  if(!Files.exists(path,NOFOLLOW_LINKS))return fallback;
++  ProsperoStorageRoot.noLinks(path);
++  if(!Files.isRegularFile(path,NOFOLLOW_LINKS)||Files.size(path)>2097152)throw new IOException("Invalid Horizon index");
++  return Files.readString(path);
++ }
++ static final class Content{
++  record Entry(String key,String label,boolean on){}
++  record Range(int saved,List<Integer> choices){
++   int current(String key,JsonObject changes){
++    for(int n:choices)if(changes.has(key+"="+n))return n;
++    return saved;
++   }
++   void advance(String key,JsonObject changes){
++    int value=current(key,changes);
++    for(int n:choices)changes.remove(key+"="+n);
++    int next=choices.get((choices.indexOf(value)+1)%choices.size());
++    if(next!=saved)changes.addProperty(key+"="+next,true);
++   }
++  }
++  final Map<String,Range> ranges=new HashMap<>();
++  final String category;
++  final boolean downloads;
++  final List<Entry> entries=new ArrayList<>();
++  final JsonObject pending;
++  final Path file;
++  Content(String category,String player)throws IOException{
++   this.category=category;
++   downloads=Set.of("mods","packs","shaders").contains(category);
++   if(player.isEmpty()){
++    String last=read(HOME.resolve("horizon-launcher.txt"),"").strip();
++    player=last.lines().map(String::strip).filter(s->s.startsWith("last:")).map(s->s.substring(5)).findFirst().orElse("");
++   }
++   if(!player.matches("[A-Za-z0-9_]{0,16}"))throw new IOException("Check your Horizon profile");
++   String base="mcvr-content-"+player.toLowerCase(Locale.ROOT);
++   file=marker().resolveSibling(base+".pending");
++   pending=JsonParser.parseString(read(file,"{}")).getAsJsonObject();
++   for(var value:JsonParser.parseString(read(file.resolveSibling(base+".json"),"[]")).getAsJsonArray()){
++    var item=value.getAsJsonObject();
++    if(category.equals("settings")&&category.equals(item.get("category").getAsString())&&item.has("choices")){
++     List<Integer> values=new ArrayList<>();
++     for(var choice:item.getAsJsonArray("choices"))values.add(choice.getAsInt());
++     if(!values.isEmpty())ranges.put("settings/"+item.get("id").getAsString(),new Range(item.get("value").getAsInt(),values));
++    }
++    if(category.equals(item.get("category").getAsString()))
++     entries.add(new Entry(category+"/"+item.get("id").getAsString(),item.get("name").getAsString().replaceAll("\\p{Cntrl}"," "),item.get("on").getAsBoolean()));
++   }
++   if(downloads)for(var value:JsonParser.parseString(read(file.resolveSibling(base+"."+category+".catalog"),"[]")).getAsJsonArray()){
++    var item=value.getAsJsonObject();
++    entries.add(new Entry("get/"+category+"/"+item.get("id").getAsString(),item.get("name").getAsString().replaceAll("\\p{Cntrl}"," "),false));
++   }
++  }
++  boolean active(Entry e){return pending.has(e.key)?pending.get(e.key).getAsBoolean():e.on;}
++  boolean quick(){return category.equals("worlds")||category.equals("servers");}
++  String title(){return "Horizon / "+switch(category){
++   case "mods"->"Mods";case "packs"->"Resource packs";case "worlds"->"Worlds";case "servers"->"Servers";
++   case "skins"->"Skins";case "settings"->"Controls and graphics";default->"Shaders";};}
++  List<String> labels(){
++   List<String> out=new ArrayList<>();
++   out.add(downloads?"Refresh catalog and return":"Refresh profile and return");
++   for(var e:entries){
++    String status=quick()?(category.equals("worlds")?"Play":"Join"):e.key.startsWith("get/")?(active(e)?"Queued":"Install"):
++      (active(e)?"On":"Off")+(pending.has(e.key)?" *":"");
++    Range range=ranges.get(e.key);
++    if(range!=null){
++     int value=range.current(e.key,pending);
++     status=value+(value==range.saved?"":" *");
++    }
++    out.add(status+"  /  "+e.label);
++   }
++   if(pending.size()>0){out.add("Apply changes and return");out.add("Clear all pending changes");}
++   return out;
++  }
++  void clear()throws IOException{Files.deleteIfExists(file);pending.keySet().clear();}
++  void set(Entry e,boolean on){if(e.on==on)pending.remove(e.key);else pending.addProperty(e.key,on);}
++  void toggle(int index)throws IOException{
++   Entry e=entries.get(index);
++   boolean on=!active(e);
++   var before=pending.deepCopy();
++   if(ranges.containsKey(e.key))ranges.get(e.key).advance(e.key,pending);
++   else{
++    if(category.equals("skins"))on=true;
++    if(on&&(category.equals("shaders")||category.equals("skins")))for(var other:entries)set(other,false);
++    set(e,on);
++   }
++   try{
++    if(pending.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>262144)throw new IOException("Apply changes first");
++    write(file,pending.toString());
++   }catch(IOException fail){pending.keySet().clear();before.entrySet().forEach(v->pending.add(v.getKey(),v.getValue()));throw fail;}
++  }
++ }
 + static final Path HOME=Path.of("/data/horizon");
 + static Path marker(){return Path.of(System.getProperty("ps5.report.root","/download0"),"mcvr-horizon-lease");}
 + static final class Refused extends IOException {Refused(String message){super(message);}}
@@ -2232,10 +2347,10 @@ index af559a5..42414f4 100644
    if(bytes.size()>131044)throw new IOException("Java 17 launch options too large");
    byte[] key=new byte[32],iv=new byte[12];
 diff --git a/client/launcher/java/ProsperoLauncher.java b/client/launcher/java/ProsperoLauncher.java
-index 0353c6a..2f7504d 100644
+index 0353c6a..03b666f 100644
 --- a/client/launcher/java/ProsperoLauncher.java
 +++ b/client/launcher/java/ProsperoLauncher.java
-@@ -4,10 +4,308 @@ import java.util.*;
+@@ -4,32 +4,351 @@ import java.util.*;
  /** Controller model. Native UI is independent; downloads and authentication use workers. */
  public final class ProsperoLauncher {
   static final int FIELD_COUNT=135;
@@ -2546,7 +2661,9 @@ index 0353c6a..2f7504d 100644
   private int feedbackSerial;private String feedbackCue="";
   private void feedback(String cue){feedbackCue=cue;feedbackSerial=feedbackSerial==Integer.MAX_VALUE?1:feedbackSerial+1;cached=null;}
   static final String[] THEMES=ProsperoTheme.NAMES;
-@@ -16,20 +314,41 @@ public final class ProsperoLauncher {
+- static final String[] BACKGROUNDS={"Gradient","Aurora","Grid","Stars","Waves","Bokeh","Phosphor","Paper","Dots","Vista"};
++ static final String[] BACKGROUNDS={"Gradient","Aurora","Grid","Stars","Waves","Bokeh","Phosphor","Paper","Dots","Vista","Night sky","Sunset","Polar lights"};
+  interface Menu {boolean show();}
   interface Microphone {void prepare()throws java.io.IOException;}
   private final Microphone microphone;
   private static ProsperoLauncher current;
@@ -2594,7 +2711,7 @@ index 0353c6a..2f7504d 100644
   private int guideReturn=0,guideTab=0,guideSection=0;private boolean guideTop=false;private ProsperoOfflineAccount offlineAccount;private boolean offlineLaunch;private String localLaunchName="";
   private String fabricLoaderVersion="";private String avatar="";private final ProsperoAccountStore accounts;
   private ProsperoAuth.Session session;private Thread worker;private long completed,total,lastProgress;private String[] cached;
-@@ -60,31 +379,45 @@ public final class ProsperoLauncher {
+@@ -60,31 +379,46 @@ public final class ProsperoLauncher {
    fabric=new ProsperoFabric(cacheRoot);
    installer=source==null?new ProsperoInstall(cacheRoot):new ProsperoInstall(cacheRoot,source);if(library.settings().showIntro&&!Boolean.getBoolean("ps5.launcher.resume")){page=7;row=1;}if(ProsperoChannel.tempGameTest()&&!localProfileSelected()&&accounts.exists())restoreAccount();}
   static String[] run(Menu menu,ProsperoStorageRoot.Progress progress)throws Exception {
@@ -2613,6 +2730,7 @@ index 0353c6a..2f7504d 100644
    var auth=new ProsperoAuth();
    current=new ProsperoLauncher(auth,storage);
    current.migrationClosed=true;
++  if(Boolean.getBoolean("ps5.launcher.resume"))current.resumeHorizon();
 +  if(cleanupFailed)current.message="Could not remove the temporary Horizon session. Check storage and restart MCVR.";
 +  current.heap=new ProsperoHeap(Path.of(System.getProperty("ps5.report.root","/download0")),
 +      System.getProperty("mcvr.heap","8"),Runtime.getRuntime().maxMemory());
@@ -2654,7 +2772,7 @@ index 0353c6a..2f7504d 100644
   static String selectedInstanceId(){return current.detail.id;}
   private ProsperoFailure.Report lastFailure;
   private static final int STORAGE_PAGE=18;
-@@ -110,7 +443,7 @@ public final class ProsperoLauncher {
+@@ -110,7 +444,7 @@ public final class ProsperoLauncher {
    if((b&0x2000)!=0){
     if(busy){cancel();message="Storage scan stopped.";}
     if(confirmingCleanup){confirmingCleanup=false;row=0;}
@@ -2663,18 +2781,19 @@ index 0353c6a..2f7504d 100644
     return;
    }
    if(busy)return;
-@@ -133,170 +466,61 @@ public final class ProsperoLauncher {
+@@ -133,170 +467,61 @@ public final class ProsperoLauncher {
     case 1->{if(confirm){dropdown(4,settings.workers-1);return;}settings.workers=Math.clamp(settings.workers+direction,1,6);}
     case 2->settings.reducedMotion=!settings.reducedMotion;
     case 3->{settings.snapshots=!settings.snapshots;versions=List.of();}
 -   case 4->settings.serverBeta=!settings.serverBeta;
 -   case 5->settings.showIntro=!settings.showIntro;
-+   case 4->settings.showIntro=!settings.showIntro;
-    case SETTINGS_CONTROLS->{if(confirm){page=13;row=0;listFirst=0;}return;}
+-   case SETTINGS_CONTROLS->{if(confirm){page=13;row=0;listFirst=0;}return;}
 -   case 7->{if(confirm)dropdown(8,settings.theme);return;}
 -   case 8->{if(confirm)dropdown(5,settings.background-1);return;}
 -   case 9->settings.vibration=!settings.vibration;
 -   case 10->{if(confirm&&!busy){page=STORAGE_PAGE;storageScan(false);}return;}
++   case 4->settings.showIntro=!settings.showIntro;
++   case SETTINGS_CONTROLS->{if(confirm){controlsFromInstance=false;page=13;row=0;listFirst=0;}return;}
 +   case 6->{if(confirm)dropdown(8,settings.theme);return;}
 +   case 7->{if(confirm)dropdown(5,settings.background-1);return;}
 +   case 8->settings.vibration=!settings.vibration;
@@ -2737,12 +2856,12 @@ index 0353c6a..2f7504d 100644
 +     System.setProperty("mcvr.discord.host",current.session.name);
     }
 -   return;
-   }
+-  }
 -  if(serverConsent){
 -   if((buttons&0x2000)!=0)serverConsent=false;
 -   else if((buttons&0x4000)!=0){serverConsent=false;prepareServer(true);}
 -   return;
--  }
+   }
 -  if((buttons&0x2000)!=0){selectTab(0);return;}
 -  var profiles=library.serverInstances();
 -  if((buttons&0x20)!=0){
@@ -2881,7 +3000,7 @@ index 0353c6a..2f7504d 100644
       Path.of("/app0/assets/java25/ports/prosperocraft-controlify-keyboard.jar"));}
   static String selectedRenderSize(){int[]size=ProsperoLibrary.RESOLUTIONS[current.library.settings().resolution];return size[0]+"x"+size[1];}
   static Path selectedWork(){return current.library.game(current.detail);}
-@@ -318,7 +542,7 @@ public final class ProsperoLauncher {
+@@ -318,7 +543,7 @@ public final class ProsperoLauncher {
     settings.controllerKeys=ProsperoInput.DEFAULT.clone();settings.inputExtras=new int[5];
     try{library.save();}catch(Exception failed){settings.controllerKeys=keys;settings.inputExtras=extra;throw failed;}
     message="Default controller bindings restored.";
@@ -2890,7 +3009,7 @@ index 0353c6a..2f7504d 100644
    else{
     bindingIndex=row<6?row-1:row+2;
     int key=(row<6?settings.inputExtras:settings.controllerKeys)[bindingIndex];
-@@ -347,9 +571,15 @@ public final class ProsperoLauncher {
+@@ -347,9 +572,15 @@ public final class ProsperoLauncher {
   static boolean selected121Controlify()throws Exception{
    return selected121Fabric()&&current.modrinth.hasControlify(selectedWork());
   }
@@ -2909,7 +3028,7 @@ index 0353c6a..2f7504d 100644
   static boolean observeLegacy121Frames(){
    if (!"01.000.296".equals(ProsperoBuild.VERSION) && !"01.000.297".equals(ProsperoBuild.VERSION) &&
        !"01.000.298".equals(ProsperoBuild.VERSION) && !"01.000.299".equals(ProsperoBuild.VERSION) &&
-@@ -373,19 +603,273 @@ public final class ProsperoLauncher {
+@@ -373,19 +604,273 @@ public final class ProsperoLauncher {
   static boolean observeFabric263Stalls(){
    return !observeLegacy121Frames() && quietGameplayCompilerLog() && !"01.000.282".equals(ProsperoBuild.VERSION);
   }
@@ -3188,7 +3307,7 @@ index 0353c6a..2f7504d 100644
   private void catalog(){message="Getting available Minecraft versions";runTask("CATALOG",attempt->{var result=installer.catalog(library.settings().snapshots,()->cancelled(attempt));synchronized(this){if(!cancelled(attempt)){versions=result;versionChoice=0;if(draftName.isEmpty()&&!versions.isEmpty())draftName=defaultName(versions.get(0).id());message="Choose a version, name and icon.";cached=null;}}});}
   private ProsperoAuth.View accountView(int attempt){return new ProsperoAuth.View(){public void stage(String text){synchronized(ProsperoLauncher.this){if(!cancelled(attempt)){message=text;cached=null;}}}public void code(String value,String address){synchronized(ProsperoLauncher.this){if(!cancelled(attempt)){code=value;uri=address;cached=null;}}}};}
   private void acceptAccount(ProsperoAuth.Session result,int attempt)throws Exception {acceptAccount(result,attempt,true);}
-@@ -410,15 +894,46 @@ public final class ProsperoLauncher {
+@@ -410,15 +895,78 @@ public final class ProsperoLauncher {
     message="Microsoft account selected.";return;
    }
    if(session==null){signIn();return;}
@@ -3207,15 +3326,45 @@ index 0353c6a..2f7504d 100644
 +  String before=detail.horizonAccount;
 +  detail.horizonAccount=horizonLinked()?"":session.id;
 +  try{library.save();}catch(Exception failed){detail.horizonAccount=before;throw failed;}
-+  message=horizonLinked()?"MCVR login enabled for "+session.name+".":"Use Horizon's own sign-in.";
++  message=horizonLinked()?"MCVR login enabled for "+session.name+".":"Use an existing Horizon profile.";
 + }
-+ private void install(boolean play){if(detail==null||busy)return;
-+  if(detail.horizon()){
++ private static final int HORIZON_CONTENT=157;
++ private ProsperoHorizon.Content rustContent;
++ private boolean controlsFromInstance;
++ private void resumeHorizon(){
++  try{
++   var origin=ProsperoHorizon.consume("origin").split("\n",-1);
++   String result=ProsperoHorizon.consume("result");
++   if(origin.length!=3)return;
++   for(var instance:library.instances())if(instance.horizon()&&instance.id.equals(origin[0])){
++    detail=instance;selected=library.instances().indexOf(instance);page=4;top=false;row=0;cached=null;
++    int from=switch(origin[1]){case "mods"->2;case "shaders"->3;case "packs"->4;case "servers"->7;case "skins"->8;case "worlds"->9;case "settings"->10;default->-1;};
++    if(from>=0){
++     page=from==10?4:5;row=from==10?3:from;
++     rustContent=new ProsperoHorizon.Content(origin[1],origin[2]);
++     dropdown(HORIZON_CONTENT,0);
++    }
++    if(!result.isEmpty())message=result;
++    return;
++   }
++  }catch(Exception ex){message="Could not restore the Horizon screen. Open Instance settings.";}
++ }
++ private void horizonMenu(String category)throws Exception{
++  if(horizonLinked()&&(session==null||localProfileSelected()||!session.id.equalsIgnoreCase(detail.horizonAccount))){
++   message="Select the linked Microsoft account first.";return;
++  }
++  rustContent=new ProsperoHorizon.Content(category,horizonLinked()?session.name:"");
++  dropdown(HORIZON_CONTENT,0);
++  message="Refresh to load the list. Changes apply on Play or Apply.";
++ }
++ private void openHorizon(String action){openHorizon(action,"","");}
++ private void openHorizon(String action,String target,String category){
++   if(detail==null||!detail.horizon()||busy||webMutating)return;
 +   try{
 +    verifyHorizon(Path.of("/app0"));
 +    library.ready(detail,true);
 +    message="Horizon is ready.";
-+    if(play){
++    if(action!=null){
 +     if(horizonLinked()){
 +      if(session==null||localProfileSelected()||!session.id.equalsIgnoreCase(detail.horizonAccount)){
 +       message="Select the linked Microsoft account or switch MCVR login off.";return;
@@ -3224,11 +3373,13 @@ index 0353c6a..2f7504d 100644
 +      catch(ProsperoHorizon.Refused denied){message=denied.getMessage();return;}
 +      catch(Exception unavailable){message="Cannot share login securely. Check /data access or switch MCVR login off.";return;}
 +     }
++     ProsperoHorizon.request(action,horizonLinked()?session.name:"",target,detail.id,category);
 +     launch=true;
 +    }
 +   }catch(Exception ex){message=ex.getMessage();feedback("error");}
-+   return;
-+  }
++ }
++ private void install(boolean play){if(detail==null||busy)return;
++  if(detail.horizon()){openHorizon(play?"play":null);return;}
 +  var instance=detail;message="Preparing "+instance.version;completed=0;total=1;runTask("DOWNLOAD",attempt->{
    ProsperoInstall.Version version=versions.stream().filter(v->v.id().equals(instance.version)).findFirst().orElse(null);
    if(version==null)version=installer.catalog(true,()->cancelled(attempt)).stream().filter(v->v.id().equals(instance.version)).findFirst().orElseThrow(()->new java.io.IOException("This version is not in the publisher catalog"));
@@ -3237,7 +3388,7 @@ index 0353c6a..2f7504d 100644
    if("fabric".equals(instance.loader))fabric.install(instance.version,(text,done,size)->{synchronized(this){if(!cancelled(attempt)){message=text;cached=null;}}},()->cancelled(attempt));
    installDefaultContent(instance,attempt);
    if(play)repairDependencies(instance,attempt,false);
-@@ -426,6 +941,12 @@ public final class ProsperoLauncher {
+@@ -426,6 +974,12 @@ public final class ProsperoLauncher {
   });}
   private ProsperoInstall.Progress refreshProgress(int attempt){return (text,done,size)->{synchronized(this){if(!cancelled(attempt)){task="REFRESH";message=text;completed=done;total=size;cached=null;}}};}
   private void ensureFabricCache(ProsperoLibrary.Instance instance,int attempt,boolean offline)throws Exception {
@@ -3250,7 +3401,7 @@ index 0353c6a..2f7504d 100644
    if(!"fabric".equals(instance.loader))return;
    try{fabric.verify(fabric.read(instance.version));}catch(java.io.IOException|RuntimeException invalid){
     ProsperoInstall.active(()->cancelled(attempt));if(offline)throw new java.io.IOException("Fabric cache needs repair. Connect online and select Repair download.");
-@@ -445,11 +966,16 @@ public final class ProsperoLauncher {
+@@ -445,11 +999,16 @@ public final class ProsperoLauncher {
    });
   }
   private void installDefaultContent(ProsperoLibrary.Instance instance,int attempt)throws Exception {
@@ -3270,7 +3421,7 @@ index 0353c6a..2f7504d 100644
    }
    ProsperoInstall.active(()->cancelled(attempt));library.defaultContentInstalled(instance);
   }
-@@ -468,54 +994,79 @@ public final class ProsperoLauncher {
+@@ -468,54 +1027,79 @@ public final class ProsperoLauncher {
    if(!launchable(instance.version,instance.loader)||!java17&&!("SDL".equals(installed.window)||(ProsperoGraphics.glfw(instance.version)&&"GLFW".equals(installed.window)))){message="Coming soon for this version. Downloads are kept.";return;}
  
    if("fabric".equals(instance.loader)){var work=library.game(instance);ProsperoDependencies.prepareJavaCompatibility(modrinth.local(work,ProsperoModrinth.Kind.MOD).stream().filter(file->!file.disabled()).map(file->work.resolve("mods").resolve(file.filename())).toList(),work,instance.version);}
@@ -3367,7 +3518,7 @@ index 0353c6a..2f7504d 100644
   private void playOffline(){
    if(detail==null||busy)return;
    if(!ProsperoChannel.offline()){message="This is the Demo branch.";return;}
-@@ -533,9 +1084,8 @@ public final class ProsperoLauncher {
+@@ -533,9 +1117,8 @@ public final class ProsperoLauncher {
    throw new IllegalArgumentException("Invalid keyboard direction");
   }
   private void beginName(int back){keyboardReturn=back;page=6;keyboard=back==12?(contentInstalled?installedQuery:contentQuery):back==5?detail.name:draftName;originalText=keyboard;key=0;}
@@ -3378,7 +3529,7 @@ index 0353c6a..2f7504d 100644
   }
   private void keyboard(int buttons)throws Exception {
    if((buttons&0x80)!=0)key=keyboardMove(key,-1);if((buttons&0x20)!=0)key=keyboardMove(key,1);
-@@ -549,156 +1099,27 @@ public final class ProsperoLauncher {
+@@ -549,156 +1132,27 @@ public final class ProsperoLauncher {
  
    if((buttons&0x4000)!=0&&keyboard.length()<keyboardLimit())keyboard+=chars.charAt(key);
    if((buttons&0x1000)!=0&&!keyboard.isEmpty())keyboard=keyboard.substring(0,keyboard.length()-1);
@@ -3546,7 +3697,7 @@ index 0353c6a..2f7504d 100644
   synchronized String[] tick(int buttons){
    int desktopTag=buttons>>>28;
    boolean action=desktopTag==0?(buttons&0xf008)!=0:
-@@ -709,7 +1130,6 @@ public final class ProsperoLauncher {
+@@ -709,7 +1163,6 @@ public final class ProsperoLauncher {
     migrationAfter=System.nanoTime()+600_000_000L;
    }
    String[] before=state();int serial=feedbackSerial;String[] after=tickModel(buttons);
@@ -3554,7 +3705,7 @@ index 0353c6a..2f7504d 100644
    if(buttons==0)queueMigration();
    if(buttons!=0&&serial==feedbackSerial){
     boolean changed=false;for(int at:new int[]{2,8,9,10,11,12,13,15,19,22,24,26,27,28,29,30,31,64,68,75,79})changed|=!before[at].equals(after[at]);
-@@ -721,7 +1141,7 @@ public final class ProsperoLauncher {
+@@ -721,7 +1174,7 @@ public final class ProsperoLauncher {
    return !migrationClosed&&!busy&&!webMutating&&web==null&&!launch&&!launchPrepared&&epoch==migrationEpoch;
   }
   private void queueMigration(){
@@ -3563,7 +3714,7 @@ index 0353c6a..2f7504d 100644
        System.nanoTime()<migrationAfter||!migrationAllowed(migrationEpoch))return;
    var instances=library.instances();
    var chosen=detail!=null&&library.usesLegacy(detail)&&!migrationFailed.contains(detail.id)?detail:
-@@ -786,19 +1206,25 @@ public final class ProsperoLauncher {
+@@ -786,19 +1239,25 @@ public final class ProsperoLauncher {
     }
    }
   }
@@ -3598,7 +3749,7 @@ index 0353c6a..2f7504d 100644
   }
   private void createInstance(){page=1;tab=0;top=false;row=0;if(versions.isEmpty()&&!busy)catalog();}
   private int cardCount(){return library.instances().size()+1;}
-@@ -812,19 +1238,104 @@ public final class ProsperoLauncher {
+@@ -812,19 +1271,117 @@ public final class ProsperoLauncher {
   private void cardPage(int direction){int next=selected/8*8+direction*8;if(next>=0&&next<cardCount()){selected=Math.min(cardCount()-1,next+selected%8);top=false;}}
   private int listFirst=0,listReturnFirst=0;
   private int visibleListFirst(int size){int visible=page==13?7:8;listFirst=Math.max(0,Math.min(Math.min(listFirst,row),Math.max(0,size-visible)));if(row>=listFirst+visible)listFirst=row-visible+1;return listFirst;}
@@ -3610,6 +3761,7 @@ index 0353c6a..2f7504d 100644
 +  case TILE_LIST->java.util.stream.Stream.concat(java.util.stream.Stream.of("Back"),tileIds.stream()).toList();
 +  case TILE_DELETE->List.of("Cancel","Delete "+deleteTitle+" only (keep worlds)");
 +  case TILE_COPY->List.of("Cancel","Copy library and accounts to shared storage on restart","Original stays as backup. Requires space for a full copy.");
++  case HORIZON_CONTENT->rustContent.labels();
 +  case SHARING->shareOptions();
 +  case MOD_DETAILS->modLabels;
 +  case MOD_VERSION_PICKER->releaseLabels;
@@ -3673,6 +3825,18 @@ index 0353c6a..2f7504d 100644
 +   return;
 +  }
 +  if(dropdownKind==HOME_TILE){int selected=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;homeChoice(ProsperoTile.CREATION_ENABLED||selected==0?selected:selected==1?6:4);return;}
++  if(dropdownKind==HORIZON_CONTENT){
++   int count=rustContent.entries.size();
++   if(row==0||row==count+1){
++    openHorizon(row==0&&rustContent.downloads?rustContent.category:"sync","",rustContent.category);
++   }else if(row==count+2){
++    rustContent.clear();row=0;listFirst=0;message="Queued changes cleared.";
++   }else if(rustContent.quick()){
++    String id=rustContent.entries.get(row-1).key().substring(rustContent.category.length()+1);
++    openHorizon(rustContent.category.equals("worlds")?"world":"server",id,"");
++   }else{rustContent.toggle(row-1);message="* Applies on Play or Apply.";}
++   cached=null;return;
++  }
 +  if(dropdownKind==SHARING){int selected=row;page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;chooseSharing(selected);return;}
 +  if(dropdownKind==MOD_DETAILS){chooseModAction();return;}
 +  if(dropdownKind==MOD_VERSION_PICKER){
@@ -3701,7 +3865,7 @@ index 0353c6a..2f7504d 100644
 -  (row==1?"Fabric":row==2?"NeoForge":"Forge")+" is coming soon for this version");draftLoader=row;if(!customName&&!versions.isEmpty())draftName=defaultName(versions.get(versionChoice).id());}}page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}
 - private boolean canUseMods(){return detail!=null&&"fabric".equals(detail.loader);}
 + }case 6->{selectLoader(row);if(!customName&&!versions.isEmpty())draftName=defaultName(versions.get(versionChoice).id());}}page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}
-+ private boolean canUseMods(){return detail!=null&&Set.of("fabric","neoforge").contains(detail.loader);}
++ private boolean canUseMods(){return detail!=null&&(detail.horizon()||Set.of("fabric","neoforge").contains(detail.loader));}
   private void openContent(ProsperoModrinth.Kind kind)throws Exception {
    if(kind==ProsperoModrinth.Kind.MOD&&!canUseMods())return;
 -  contentKind=kind;shadowScale=kind==ProsperoModrinth.Kind.SHADER?ProsperoShaderSettings.scale(library.game(detail)):100;installedQuery="";installedFilter=0;installedStart=browseStart=0;contentInstalled=false;activeContentIcon="";contentQuery="";contentOffset=0;contentTotal=0;hitStart=0;contentHits=List.of();contentQueue=modrinth.queue(library.game(detail));page=12;row=0;top=false;browse();}
@@ -3711,7 +3875,7 @@ index 0353c6a..2f7504d 100644
   private int hitStart;
   private Thread thumbnails;
   private void stopThumbnails(){
-@@ -853,17 +1364,17 @@ public final class ProsperoLauncher {
+@@ -853,17 +1410,17 @@ public final class ProsperoLauncher {
   private void browse(int offset,int focus){
    if(busy)return;
    stopThumbnails();
@@ -3735,7 +3899,7 @@ index 0353c6a..2f7504d 100644
       icons.put(local.project(),modrinth.cachedIcon(game,local.project()));
     }
     synchronized(this){
-@@ -877,7 +1388,7 @@ public final class ProsperoLauncher {
+@@ -877,7 +1434,7 @@ public final class ProsperoLauncher {
      contentTotal=contentHits.size()<ProsperoModrinth.SEARCH_LIMIT?end:Math.max(end,result.total());
      if(contentHits.isEmpty()){contentTotal=0;hitStart=0;}
      contentOffset=Math.max(hitStart,Math.min(offset,lastOffset()));
@@ -3744,7 +3908,7 @@ index 0353c6a..2f7504d 100644
      if(contentIcons.size()>96)contentIcons.clear();
      message=contentHits.isEmpty()?"No compatible results. Try another search.":"";
      if(!contentHits.isEmpty())loadThumbnails(game,contentHits,contentOffset-start);
-@@ -901,14 +1412,370 @@ public final class ProsperoLauncher {
+@@ -901,14 +1458,370 @@ public final class ProsperoLauncher {
    contentOffset=offset;row=focus;
   }
   private static final int SHADOW_BUTTON=16,INSTALLED_BUTTON=17;
@@ -4117,7 +4281,7 @@ index 0353c6a..2f7504d 100644
     return;
    }
    if(row<4||row>=16){
-@@ -937,6 +1804,10 @@ public final class ProsperoLauncher {
+@@ -937,6 +1850,10 @@ public final class ProsperoLauncher {
    if((b&0x20)!=0&&slot%cols<cols-1&&slot+1<contentRows()){row++;return;}
    if((b&0x4000)==0)return;
    var hit=visibleHit(slot);
@@ -4128,7 +4292,7 @@ index 0353c6a..2f7504d 100644
    var matches=localContent.stream().filter(i->i.project().equals(hit.id())).toList();
    if(matches.size()==1){
     stopThumbnails();pendingUninstall=matches.getFirst();uninstallReturnRow=row;page=14;row=0;return;
-@@ -982,7 +1853,7 @@ public final class ProsperoLauncher {
+@@ -982,7 +1899,7 @@ public final class ProsperoLauncher {
     }
     return true;
    }
@@ -4137,7 +4301,7 @@ index 0353c6a..2f7504d 100644
     boolean mods=contentKind==ProsperoModrinth.Kind.MOD;
     if((b&0x80)!=0)row=!mods&&row==2?0:Math.max(0,row-1);
     if((b&0x20)!=0)row=!mods&&row==0?2:Math.min(3,row+1);
-@@ -1021,22 +1892,18 @@ public final class ProsperoLauncher {
+@@ -1021,22 +1938,18 @@ public final class ProsperoLauncher {
   }
   private int contentRows(){return contentInstalled?Math.min(capacity(),Math.max(0,localContent.size()-contentOffset)):Math.min(capacity(),Math.max(0,hitStart+contentHits.size()-contentOffset));}
   private void contentInput(int buttons)throws Exception {
@@ -4170,7 +4334,7 @@ index 0353c6a..2f7504d 100644
   }
   private ProsperoModrinth.SodiumChange pendingSodium;
   private int sodiumReturnRow;
-@@ -1045,7 +1912,7 @@ public final class ProsperoLauncher {
+@@ -1045,7 +1958,7 @@ public final class ProsperoLauncher {
    stopThumbnails();
      var instance=detail;message="Preparing download queue";completed=0;total=1;runTask("CONTENT",attempt->{
     try(var checker="fabric".equals(instance.loader)?fabric.dependencies(instance.version):null){
@@ -4179,7 +4343,7 @@ index 0353c6a..2f7504d 100644
     }catch(ProsperoModrinth.ConfirmSodium prompt){
      synchronized(this){
       if(!cancelled(attempt)&&detail==instance&&page==12){
-@@ -1055,7 +1922,7 @@ public final class ProsperoLauncher {
+@@ -1055,7 +1968,7 @@ public final class ProsperoLauncher {
      }
      return;
     }finally{
@@ -4188,7 +4352,7 @@ index 0353c6a..2f7504d 100644
     }
     synchronized(this){if(!cancelled(attempt)){message="Downloads and required dependencies complete.";feedback("success");cached=null;}}
    });
-@@ -1071,23 +1938,33 @@ public final class ProsperoLauncher {
+@@ -1071,23 +1984,33 @@ public final class ProsperoLauncher {
     int expected=(command>>>20)&255,kind=(command>>>16)&15,target=command&0x7fff;
     if(expected!=page||page==5&&kind==3&&target==2&&!canUseMods())return state();
     boolean click=(command&0x8000)!=0;
@@ -4233,7 +4397,7 @@ index 0353c6a..2f7504d 100644
    }else if(tag==2){int key=command&255;
     if(key==1)return tickModel(page==6?0x8000:0x4000);
     if(key==2&&page==6){if(!keyboard.isEmpty())keyboard=keyboard.substring(0,keyboard.offsetByCodePoints(keyboard.length(),-1));}
-@@ -1096,26 +1973,33 @@ public final class ProsperoLauncher {
+@@ -1096,26 +2019,33 @@ public final class ProsperoLauncher {
    cached=null;return state();
   }
   private String[] tickModel(int buttons){
@@ -4279,7 +4443,7 @@ index 0353c6a..2f7504d 100644
      else if(!webMutating&&web!=null){var status=web.status();if(!status.addresses().isEmpty()&&(buttons&0xa0)!=0)webAddress=Math.floorMod(webAddress+((buttons&0x20)!=0?1:-1),status.addresses().size());}
      if(buttons!=0)cached=null;return state();
     }
-@@ -1125,7 +2009,7 @@ public final class ProsperoLauncher {
+@@ -1125,12 +2055,12 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
      else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
       if((buttons&0x4000)!=0){if(row==0){page=12;row=uninstallReturnRow;pendingUninstall=null;}
@@ -4288,16 +4452,27 @@ index 0353c6a..2f7504d 100644
       }
      }if(buttons!=0)cached=null;return state();
     }
-@@ -1139,7 +2023,7 @@ public final class ProsperoLauncher {
+    if(page==13){
+-    if((buttons&0x2000)!=0){page=2;row=SETTINGS_CONTROLS;}
++    if((buttons&0x2000)!=0){page=controlsFromInstance?4:2;row=controlsFromInstance?0:SETTINGS_CONTROLS;controlsFromInstance=false;}
+     else{
+      if((buttons&0x90)!=0)row=Math.max(0,row-1);
+      if((buttons&0x60)!=0)row=Math.min(ProsperoInput.ROWS-1,row+1);
+@@ -1139,7 +2069,12 @@ public final class ProsperoLauncher {
      if(buttons!=0)cached=null;return state();
     }
     if(page==12){contentInput(buttons|((buttons&0xc00)>>2));if(buttons!=0)cached=null;return state();}
 -   if(page==10){int count=choices().size();if(dropdownKind==1||dropdownKind==2){if((buttons&0x80)!=0&&row%8>0)row--;if((buttons&0x20)!=0&&row%8<7&&row+1<count)row++;if((buttons&0x10)!=0)row=Math.max(row%8,row-8);if((buttons&0x40)!=0&&row+8<count)row+=8;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(count-1,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(count-1,row+1);}if((buttons&0x2000)!=0){page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}else if((buttons&0x4000)!=0&&count>0)choose();if(buttons!=0)cached=null;return state();}
-+   if(page==10){int count=choices().size();if((dropdownKind==MOD_DETAILS||dropdownKind==MOD_REQUIREMENTS)&&(buttons&0x2000)!=0)message="";if(dropdownKind==MOD_VERSION_PICKER){if((buttons&0x2000)!=0)message="";if((buttons&0x300)!=0)row=Math.clamp(row+((buttons&0x200)!=0?8:-8),0,count-1);}if(dropdownKind==1||dropdownKind==2){if((buttons&0x80)!=0&&row%8>0)row--;if((buttons&0x20)!=0&&row%8<7&&row+1<count)row++;if((buttons&0x10)!=0)row=Math.max(row%8,row-8);if((buttons&0x40)!=0&&row+8<count)row+=8;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(count-1,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(count-1,row+1);}if((buttons&0x2000)!=0){page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}else if((buttons&0x4000)!=0&&count>0)choose();if(buttons!=0)cached=null;return state();}
++   if(page==10){int count=choices().size();
++    if(dropdownKind==HORIZON_CONTENT&&(buttons&0x1000)!=0&&rustContent.pending.size()>0){
++     openHorizon("sync","",rustContent.category);cached=null;return state();
++    }
++    if(dropdownKind==HORIZON_CONTENT&&(buttons&0x300)!=0)row=Math.clamp(row+((buttons&0x200)!=0?8:-8),0,count-1);
++    if((dropdownKind==MOD_DETAILS||dropdownKind==MOD_REQUIREMENTS)&&(buttons&0x2000)!=0)message="";if(dropdownKind==MOD_VERSION_PICKER){if((buttons&0x2000)!=0)message="";if((buttons&0x300)!=0)row=Math.clamp(row+((buttons&0x200)!=0?8:-8),0,count-1);}if(dropdownKind==1||dropdownKind==2){if((buttons&0x80)!=0&&row%8>0)row--;if((buttons&0x20)!=0&&row%8<7&&row+1<count)row++;if((buttons&0x10)!=0)row=Math.max(row%8,row-8);if((buttons&0x40)!=0&&row+8<count)row+=8;}else{if((buttons&0x10)!=0)row=Math.max(0,row-1);if((buttons&0x40)!=0)row=Math.min(count-1,row+1);if((buttons&0x80)!=0)row=Math.max(0,row-1);if((buttons&0x20)!=0)row=Math.min(count-1,row+1);}if((buttons&0x2000)!=0){page=dropdownReturn;row=dropdownRow;listFirst=listReturnFirst;}else if((buttons&0x4000)!=0&&count>0)choose();if(buttons!=0)cached=null;return state();}
     if(page==9&&pendingSodium!=null){
      if(busy)return state();
      if((buttons&0x90)!=0)row=0;
-@@ -1157,52 +2041,64 @@ public final class ProsperoLauncher {
+@@ -1157,52 +2092,72 @@ public final class ProsperoLauncher {
      if((buttons&0x2000)!=0){page=5;row=6;}
      else if((buttons&0x4008)!=0&&busy){message="Wait for the current task before deleting an instance.";feedback("error");}
      else{if((buttons&0x90)!=0)row=0;if((buttons&0x60)!=0)row=1;
@@ -4329,6 +4504,9 @@ index 0353c6a..2f7504d 100644
 +   if(page==4&&detail!=null&&!detail.horizon()&&!busy&&!webMutating&&migrationWorker==null&&(buttons&0x1000)!=0){
 +    pruneSeats();dropdown(HOME_TILE,0);cached=null;return state();
 +   }
++   if(page==4&&!top&&detail!=null&&!detail.mcvr()&&!detail.horizon()&&!busy&&(buttons&0x8000)!=0){
++    controlsFromInstance=true;page=13;row=0;listFirst=0;cached=null;return state();
++   }
 +   if(page==4&&detail!=null&&detail.mcvr()&&(buttons&0x8000)!=0){
 +    if(!busy&&!webMutating&&migrationWorker==null){
 +     if(!detail.hybrid){
@@ -4354,7 +4532,7 @@ index 0353c6a..2f7504d 100644
 +    if((buttons&0x40)!=0)row=switch(row){case 0->1;case 1->canUseMods()?2:3;case 2->4;case 3->canUseMods()?7:4;case 4->9;case 7->8;case 8->6;case 9->5;default->row;};
     }else if((buttons&0x10)!=0){if(row==0)top=true;else row--;}
 -   if(page!=5&&(buttons&0x40)!=0)row=Math.min(page==1?4:page==2?SETTINGS_ROWS-1:page==3?(ProsperoChannel.tempGameTest()?2:0):page==4?(ProsperoChannel.offline()&&offlineAccount!=null?3:2):page==5?6:2,row+1);
-+   if(page!=5&&(buttons&0x40)!=0)row=Math.min(page==1?4:page==2?SETTINGS_ROWS-1:page==3?sharingRow():page==4?detail!=null&&detail.horizon()?2:((detail!=null&&detail.couch)||(ProsperoChannel.offline()&&offlineAccount!=null)?3:2):page==5?6:2,row+1);
++   if(page!=5&&(buttons&0x40)!=0)row=Math.min(page==1?4:page==2?SETTINGS_ROWS-1:page==3?sharingRow():page==4?detail!=null&&detail.horizon()?3:((detail!=null&&detail.couch)||(ProsperoChannel.offline()&&offlineAccount!=null)?3:2):page==5?6:2,row+1);
     int direction=(buttons&0x80)!=0?-1:(buttons&0x20)!=0?1:0;
 -   if(!top&&page==1&&direction!=0&&!busy){if(row==0&&!versions.isEmpty()){versionChoice=Math.floorMod(versionChoice+direction,versions.size());selectVanilla17();if(!customName)draftName=defaultName(versions.get(versionChoice).id());}if(row==3)draftIcon=Math.floorMod(draftIcon+direction,ProsperoLibrary.ICONS.length);}
 +   if(!top&&page==1&&direction!=0&&!busy){if(row==0&&draftLoader<FABRIC_MCVR&&!versions.isEmpty()){versionChoice=Math.floorMod(versionChoice+direction,versions.size());selectVanilla17();if(!customName)draftName=defaultName(versions.get(versionChoice).id());}if(row==3)draftIcon=Math.floorMod(draftIcon+direction,ProsperoLibrary.ICONS.length);}
@@ -4368,8 +4546,13 @@ index 0353c6a..2f7504d 100644
 -    else if(!top&&page==4){if(row==0){play();cached=null;return state();}else if(row==1){page=5;row=0;}else if(row==2&&!busy){dropdown(9,0);cached=null;return state();}else if(row==3)playOffline();}
 -    else if(page==5){if(row==8){openWeb();return state();}if(row==7){duplicateInstance();cached=null;return state();}if(row>=2&&row<=4&&!busy){openContent(ProsperoModrinth.Kind.values()[row-2]);cached=null;return state();}if(row==0)beginName(5);if(row==1){dropdown(2,detail.icon);cached=null;return state();}if(row==5){page=4;row=0;}if(row==6){if(busy){message="Wait for the current task before deleting an instance.";feedback("error");}else{page=9;row=0;}}}
 +    else if(page==3&&!busy){if(row==sharingRow()){previousLinks=library.previousLinks();dropdown(SHARING,0);}else if(row==0)microsoftAccount();else if(ProsperoChannel.tempGameTest()){if(row==1)chooseLocalProfile();else if(row==2)editLocalProfile();}}
-+    else if(!top&&page==4){if(row==0){play();cached=null;return state();}else if(row==1){page=5;row=0;}else if(row==2&&!busy){if(detail.horizon())toggleHorizonAccount();else dropdown(9,0);cached=null;return state();}else if(row==3&&!busy){if(detail.couch)guestAccounts();else playOffline();}}
-+    else if(page==5){if(row==9){worldTask(null,null);cached=null;return state();}if(row==8){openWeb();return state();}if(row==7){duplicateInstance();cached=null;return state();}if(row>=2&&row<=4&&!busy){openContent(ProsperoModrinth.Kind.values()[row-2]);cached=null;return state();}if(row==0)beginName(5);if(row==1){dropdown(2,detail.icon);cached=null;return state();}if(row==5){page=4;row=0;}if(row==6){if(busy){message="Wait for the current task before deleting an instance.";feedback("error");}else{page=9;row=0;}}}
++    else if(!top&&page==4){if(row==0){play();cached=null;return state();}else if(row==1){page=5;row=0;}else if(row==2&&!busy){if(detail.horizon())toggleHorizonAccount();else dropdown(9,0);cached=null;return state();}else if(row==3&&!busy){if(detail.horizon())horizonMenu("settings");else if(detail.couch)guestAccounts();else playOffline();}}
++    else if(page==5){
++     if(detail.horizon()&&(row>=2&&row<=4||row>=7&&row<=9)){
++      horizonMenu(switch(row){case 2->"mods";case 3->"shaders";case 4->"packs";case 7->"servers";case 8->"skins";default->"worlds";});
++      cached=null;return state();
++     }
++     if(row==9){worldTask(null,null);cached=null;return state();}if(row==8){openWeb();return state();}if(row==7){duplicateInstance();cached=null;return state();}if(row>=2&&row<=4&&!busy){openContent(ProsperoModrinth.Kind.values()[row-2]);cached=null;return state();}if(row==0)beginName(5);if(row==1){dropdown(2,detail.icon);cached=null;return state();}if(row==5){page=4;row=0;}if(row==6){if(busy){message="Wait for the current task before deleting an instance.";feedback("error");}else{page=9;row=0;}}}
     }
     if(buttons!=0)cached=null;
    }catch(Exception error){
@@ -4381,7 +4564,7 @@ index 0353c6a..2f7504d 100644
     feedback("error");
    }
    return state();
-@@ -1224,12 +2120,13 @@ public final class ProsperoLauncher {
+@@ -1224,12 +2179,13 @@ public final class ProsperoLauncher {
    return String.format(Locale.ROOT,"  ·  %.1f MB/s  ·  %s",bytesPerSecond/1048576.0,left);
   }
   private String[] state(){
@@ -4389,20 +4572,23 @@ index 0353c6a..2f7504d 100644
 +  if(page==15&&System.currentTimeMillis()-webStateAt>500){cached=null;webStateAt=System.currentTimeMillis();}
    if(cached!=null)return cached;String[] f=new String[FIELD_COUNT];Arrays.fill(f,"");
 -  f[0]="Instances";f[1]=serverTabVisible()?"ON":"OFF";f[2]=message;f[3]=code;f[4]=uri;f[5]=localProfileSelected()?"Offline profile":session==null?"Not signed in":session.name;f[6]=detail!=null&&!launchable(detail.version,detail.loader)?"COMING SOON":ProsperoChannel.tempGameTest()&&!localProfileSelected()&&(session==null||!session.valid(System.currentTimeMillis()))?"PLAY - Sign in":detail!=null&&detail.ready?(ProsperoChannel.tempGameTest()?"PLAY":"PLAY DEMO"):"DOWNLOAD & PLAY";if(detail!=null&&experimental(detail.version,detail.loader)&&ProsperoVersions.java17(detail.version)&&f[6].equals("PLAY"))f[6]="EXPERIMENTAL - PLAY";else if(detail!=null&&ProsperoVersions.release121(detail.version)&&developmentTest(detail.version,detail.loader)&&f[6].equals("PLAY"))f[6]=experimental(detail.version,detail.loader)?"EXPERIMENTAL - PLAY":"DEV TEST - PLAY";f[7]=page==0?"L1 / R1 Tabs     L2 / R2 Pages     D-PAD Navigate     X Select":page==10&&(dropdownKind==1||dropdownKind==2)?"D-PAD Choose icon     X Use icon     CIRCLE Cancel":page==10&&dropdownKind==8?"D-PAD / Hover Preview     X Save     CIRCLE Cancel":page==10||page==13?"D-PAD Scroll     X Confirm     CIRCLE Back":page==8?"L2 / R2 Pages     LEFT / RIGHT Pages     CIRCLE Back":page==11||page==7?"LEFT / RIGHT Choose     X Confirm":page==9||page==14?(row==1?"Hold X  Confirm     CIRCLE  Cancel":"X  Select     CIRCLE  Cancel"):busy?"CIRCLE Cancel":"L1 / R1 Pages     X Select     CIRCLE Back     OPTIONS Controls";f[8]=busy?task:localProfileSelected()?"OFFLINE PROFILE":session==null?"MICROSOFT ACCOUNT":"CONNECTED";f[9]=""+selected;f[10]=launch?"LAUNCH":"WAIT";f[11]=""+page;f[12]=""+tab;f[13]=""+library.instances().size();f[14]=""+(selected/8*8);f[15]=""+(top?-1:row);f[16]=detail==null?"":detail.name;f[17]=detail==null?"":detail.version+("fabric".equals(detail.loader)?" / Fabric":" / Vanilla");f[18]=""+(detail==null?1:detail.icon);f[19]=detail==null?"":detail.ready?"READY":"NOT DOWNLOADED";f[20]=""+(total==0?0:Math.min(1000,completed*1000/total));f[21]=busy&&"REFRESH".equals(task)?completed+" / "+total+" checks":total>1?String.format(java.util.Locale.ROOT,"%.0f / %.0f MB",completed/1048576.0,total/1048576.0)+transferRate():"";f[22]=draftName;f[23]=versions.isEmpty()?"Select to refresh versions":versions.get(versionChoice).id()+java17Badge(versions.get(versionChoice).id());f[24]=""+draftIcon;f[25]=ProsperoLibrary.resolutionLabel(library.settings().resolution);f[26]=""+library.settings().workers;f[27]=library.settings().snapshots?"ON":"OFF";f[28]=top?"TOP":"CONTENT";f[29]=keyboard;f[30]=library.settings().reducedMotion?"ON":"OFF";f[31]=""+key;
-+  f[0]="Instances";f[1]="OFF";f[2]=message;f[3]=code;f[4]=uri;f[5]=localProfileSelected()?"Offline profile":session==null?"Not signed in":session.name;f[6]=detail!=null&&!launchable(detail.version,detail.loader)?"Coming soon":ProsperoChannel.tempGameTest()&&!localProfileSelected()&&(session==null||!session.valid(System.currentTimeMillis()))?"Sign in to play":detail!=null&&detail.ready?(ProsperoChannel.tempGameTest()?"Play":"Play demo"):"Download & play";if(detail!=null&&ProsperoVersions.release121(detail.version)&&developmentTest(detail.version,detail.loader)&&f[6].equals("Play"))f[6]=experimental(detail.version,detail.loader)?"Play experimental build":"Play development build";f[7]=page==0?"L1 / R1 Tabs     L2 / R2 Pages     D-PAD Navigate     X Select":page==10&&(dropdownKind==1||dropdownKind==2)?"D-PAD Choose icon     X Use icon     CIRCLE Cancel":page==10&&dropdownKind==8?"D-PAD / Hover Preview     X Save     CIRCLE Cancel":page==10||page==13?"D-PAD Scroll     X Confirm     CIRCLE Back":page==8?"L2 / R2 Pages     LEFT / RIGHT Pages     CIRCLE Back":page==11||page==7?"LEFT / RIGHT Choose     X Confirm":page==9||page==14?(row==1?"Hold X  Confirm     CIRCLE  Cancel":"X  Select     CIRCLE  Cancel"):busy?"CIRCLE Cancel":"L1 / R1 Pages     X Select     CIRCLE Back     OPTIONS Controls";f[8]=busy?task:localProfileSelected()?"OFFLINE PROFILE":session==null?"MICROSOFT ACCOUNT":"CONNECTED";f[9]=""+selected;f[10]=launch?"LAUNCH":"WAIT";f[11]=""+page;f[12]=""+tab;f[13]=""+library.instances().size();f[14]=""+(selected/8*8);f[15]=""+(top?-1:row);f[16]=detail==null?"":detail.name;f[17]=detail==null?"":detail.version+" / "+detail.loaderLabel();f[18]=""+(detail==null?1:detail.icon);f[19]=detail==null?"":detail.ready?"READY":"NOT DOWNLOADED";f[20]=""+(total==0?0:Math.min(1000,completed*1000/total));f[21]=busy&&"REFRESH".equals(task)?completed+" / "+total+" checks":total>1?String.format(java.util.Locale.ROOT,"%.0f / %.0f MB",completed/1048576.0,total/1048576.0)+transferRate():"";f[22]=draftName;f[23]=versions.isEmpty()?"Select to refresh versions":versions.get(versionChoice).id();f[24]=""+draftIcon;f[25]=ProsperoLibrary.resolutionLabel(library.settings().resolution);f[26]=""+library.settings().workers;f[27]=library.settings().snapshots?"ON":"OFF";f[28]=top?"TOP":"CONTENT";f[29]=keyboard;f[30]=library.settings().reducedMotion?"ON":"OFF";f[31]=""+key;
++  f[0]="Instances";f[1]="OFF";f[2]=message;f[3]=code;f[4]=uri;f[5]=localProfileSelected()?"Offline profile":session==null?"Not signed in":session.name;f[6]=detail!=null&&!launchable(detail.version,detail.loader)?"Coming soon":ProsperoChannel.tempGameTest()&&!localProfileSelected()&&(session==null||!session.valid(System.currentTimeMillis()))?"Sign in to play":detail!=null&&detail.ready?(ProsperoChannel.tempGameTest()?"Play":"Play demo"):"Download & play";if(detail!=null&&ProsperoVersions.release121(detail.version)&&developmentTest(detail.version,detail.loader)&&f[6].equals("Play"))f[6]=experimental(detail.version,detail.loader)?"Play experimental build":"Play development build";f[7]=page==0?"L1 / R1 Tabs     L2 / R2 Pages     D-PAD Navigate     X Select":page==10&&(dropdownKind==1||dropdownKind==2)?"D-PAD Choose icon     X Use icon     CIRCLE Cancel":page==10&&(dropdownKind==8||dropdownKind==5)?"D-PAD / Hover Preview     X Save     CIRCLE Cancel":page==10||page==13?"D-PAD Scroll     X Confirm     CIRCLE Back":page==8?"L2 / R2 Pages     LEFT / RIGHT Pages     CIRCLE Back":page==11||page==7?"LEFT / RIGHT Choose     X Confirm":page==9||page==14?(row==1?"Hold X  Confirm     CIRCLE  Cancel":"X  Select     CIRCLE  Cancel"):busy?"CIRCLE Cancel":"L1 / R1 Pages     X Select     CIRCLE Back     OPTIONS Controls";f[8]=busy?task:localProfileSelected()?"OFFLINE PROFILE":session==null?"MICROSOFT ACCOUNT":"CONNECTED";f[9]=""+selected;f[10]=launch?"LAUNCH":"WAIT";f[11]=""+page;f[12]=""+tab;f[13]=""+library.instances().size();f[14]=""+(selected/8*8);f[15]=""+(top?-1:row);f[16]=detail==null?"":detail.name;f[17]=detail==null?"":detail.version+" / "+detail.loaderLabel();f[18]=""+(detail==null?1:detail.icon);f[19]=detail==null?"":detail.ready?"READY":"NOT DOWNLOADED";f[20]=""+(total==0?0:Math.min(1000,completed*1000/total));f[21]=busy&&"REFRESH".equals(task)?completed+" / "+total+" checks":total>1?String.format(java.util.Locale.ROOT,"%.0f / %.0f MB",completed/1048576.0,total/1048576.0)+transferRate():"";f[22]=draftName;f[23]=versions.isEmpty()?"Select to refresh versions":versions.get(versionChoice).id();f[24]=""+draftIcon;f[25]=ProsperoLibrary.resolutionLabel(library.settings().resolution);f[26]=""+library.settings().workers;f[27]=library.settings().snapshots?"ON":"OFF";f[28]=top?"TOP":"CONTENT";f[29]=keyboard;f[30]=library.settings().reducedMotion?"ON":"OFF";f[31]=""+key;
    var all=library.instances();int start=selected/8*8;
 -  f[13]=""+(all.size()+1);for(int i=0;i<8&&start+i<=all.size();i++){int at=32+i*4;if(start+i==all.size()){f[at]="";f[at+2]="-1";f[at+3]="ADD";}else{var instance=all.get(start+i);f[at]=instance.name;f[at+1]=instance.version+("fabric".equals(instance.loader)?" / Fabric":"");f[at+2]=""+instance.icon;f[at+3]=!launchable(instance.version,instance.loader)?"COMING SOON":experimental(instance.version,instance.loader)?"EXPERIMENTAL":ProsperoVersions.release121(instance.version)&&developmentTest(instance.version,instance.loader)?"DEV TEST":"";}}
 -  if(page==10){List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case 4->"Parallel downloads";case 6->"Choose loader";case 13->"Open the in-game keyboard";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";case 11->"New server version";case SERVER_SETTING_PICKER->SERVER_SETTING_ROWS[dropdownRow].label;default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
 +  f[13]=""+(all.size()+1);for(int i=0;i<8&&start+i<=all.size();i++){int at=32+i*4;if(start+i==all.size()){f[at]="";f[at+2]="-1";f[at+3]="ADD";}else{var instance=all.get(start+i);if(page==0)f[i<7?96+i:125]=library.artwork(instance);f[at]=instance.name;f[at+1]=instance.version+(!"vanilla".equals(instance.loader)?" / "+instance.loaderLabel():"");f[at+2]=""+instance.icon;f[at+3]=!launchable(instance.version,instance.loader)?"Coming soon":experimental(instance.version,instance.loader)?"Experimental":ProsperoVersions.release121(instance.version)&&developmentTest(instance.version,instance.loader)?"Dev test":"";}}
 +  if((page==4||page==5)&&detail!=null)f[96]=library.artwork(detail);
-+  if(page==10){if(dropdownKind==MOD_REQUIREMENTS)f[7]="D-PAD  Read     CIRCLE  Back to mods";if(dropdownKind==MOD_DETAILS)f[7]="X  Select action     CIRCLE  Back";if(dropdownKind==MOD_VERSION_PICKER)f[7]="X  Queue selection     L2 / R2  Jump     CIRCLE  Cancel";List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case MOD_REQUIREMENTS->requirementsTitle;case WORLD_RESTORE->"Restore a new copy";case HOME_TILE->"PS5 Home / "+detail.name;case TILE_LIST->"Delete shortcut / "+detail.name;case TILE_DELETE->"Delete shortcut?";case TILE_COPY->"Standalone apps need shared storage";case SHARING->"playit.gg / Public LAN";case MOD_DETAILS->modHeading;case MOD_VERSION_PICKER->versionTitle+" / Fabric "+detail.version;case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
++  if(page==10){if(dropdownKind==HORIZON_CONTENT)f[7]="X  Change     L1 / R1  Page     TRIANGLE  Apply     CIRCLE  Back";if(dropdownKind==MOD_REQUIREMENTS)f[7]="D-PAD  Read     CIRCLE  Back to mods";if(dropdownKind==MOD_DETAILS)f[7]="X  Select action     CIRCLE  Back";if(dropdownKind==MOD_VERSION_PICKER)f[7]="X  Queue selection     L2 / R2  Jump     CIRCLE  Cancel";List<String> options=choices();f[109]=options.stream().max(Comparator.comparingInt(String::length)).orElse("");int first=dropdownKind==1||dropdownKind==2?0:visibleListFirst(options.size());f[107]=first>0?options.get(first-1):"";f[108]=first+8<options.size()?options.get(first+8):"";f[82]=switch(dropdownKind){case MOD_REQUIREMENTS->requirementsTitle;case WORLD_RESTORE->"Restore a new copy";case HOME_TILE->"PS5 Home / "+detail.name;case TILE_LIST->"Delete shortcut / "+detail.name;case TILE_DELETE->"Delete shortcut?";case TILE_COPY->"Standalone apps need shared storage";case HORIZON_CONTENT->rustContent.title();case SHARING->"playit.gg / Public LAN";case MOD_DETAILS->modHeading;case MOD_VERSION_PICKER->versionTitle+" / Fabric "+detail.version;case GUEST_PICKER->"Guest accounts";case GUEST_REMOVE->pendingGuest.label()+"?";case 0->"Choose version";case 1,2->"Choose instance icon";case 3->"Game resolution";case MEMORY_PICKER->"Java memory (restart required)";case 4->"Parallel downloads";case 6->"Choose loader";case 7->"Choose key or mouse button";case 8->"Color theme";case 9->"Repair download";default->"Animated background";};f[83]=""+options.size();f[84]=""+first;for(int i=0;i<8&&first+i<options.size();i++)f[85+i]=options.get(first+i);f[93]=""+dropdownKind;}
    if(page==9&&pendingSodium!=null){
     f[103]="SODIUM";
     String from=pendingSodium.from().split("[+]",2)[0];
-@@ -1246,9 +2143,24 @@ public final class ProsperoLauncher {
+@@ -1246,9 +2202,24 @@ public final class ProsperoLauncher {
     f[70]="Built-in SDL controls. Touchpad clicks apply in gameplay. Controlify manages its own bindings.";
    }
    if(page==8||page==11)f[109]=ProsperoInput.KEYBOARD.get(library.settings().inputExtras[0]);
+-  if(page==5)f[103]=canUseMods()?"FABRIC":"VANILLA";
+-  if(page==1)f[82]=draftLoader==1?fabricLabel():"Vanilla";
+-  if(page==12){f[82]=contentKind.title;f[83]=""+contentTotal;f[84]=""+contentOffset;f[91]=""+contentQueue.size();f[92]=contentQuery.isEmpty()?"Search Modrinth...":contentQuery;f[93]=""+contentRows();f[103]=contentInstalled?"INSTALLED":"BROWSE";f[102]=activeContentIcon;for(int n=0;n<contentRows();n++){
 +
 +  if(page==19&&worldPane!=WorldPane.SAVES)panelState(f);
 +  else if(page==19){
@@ -4418,15 +4604,13 @@ index 0353c6a..2f7504d 100644
 +    f[87]=(worldSelected+1)+" of "+worlds.size()+" worlds";
 +   }
 +  }
-   if(page==5)f[103]=canUseMods()?"FABRIC":"VANILLA";
--  if(page==1)f[82]=draftLoader==1?fabricLabel():"Vanilla";
--  if(page==12){f[82]=contentKind.title;f[83]=""+contentTotal;f[84]=""+contentOffset;f[91]=""+contentQueue.size();f[92]=contentQuery.isEmpty()?"Search Modrinth...":contentQuery;f[93]=""+contentRows();f[103]=contentInstalled?"INSTALLED":"BROWSE";f[102]=activeContentIcon;for(int n=0;n<contentRows();n++){
++  if(page==5)f[103]=detail!=null&&detail.horizon()?"HORIZON":canUseMods()?"FABRIC":"VANILLA";
 +  if(page==1)f[82]=draftLoaderLabel();
 +  if(page==12){f[82]=contentKind.title;f[83]=""+contentTotal;f[84]=""+contentOffset;f[91]=""+contentQueue.size();f[92]=contentQuery.isEmpty()?"Search Modrinth...":contentQuery;f[93]=""+contentRows();f[103]=packBrowse?"PACKS":contentInstalled?"INSTALLED":approvedView?"APPROVED":"BROWSE";f[102]=activeContentIcon;for(int n=0;n<contentRows();n++){
     if(contentInstalled){
      var item=localContent.get(contentOffset+n);
      f[iconsOnly()?32+n:111+n]=(item.disabled()?"[D] ":"[I] ")+item.title();
-@@ -1259,32 +2171,49 @@ public final class ProsperoLauncher {
+@@ -1259,32 +2230,49 @@ public final class ProsperoLauncher {
      var hit=visibleHit(n);
      boolean queued=contentQueue.stream().anyMatch(q->q.project().equals(hit.id())&&q.kind()==contentKind);
      boolean installed=localContent.stream().anyMatch(i->i.project().equals(hit.id()));
@@ -4484,7 +4668,7 @@ index 0353c6a..2f7504d 100644
    if(page==4&&detail!=null&&lastFailure!=null&&detail.id.equals(lastFailure.instance())){
     f[107]=lastFailure.reason().title;f[108]=lastFailure.reason().action;
    }
-@@ -1303,56 +2232,48 @@ public final class ProsperoLauncher {
+@@ -1303,56 +2291,49 @@ public final class ProsperoLauncher {
     f[7]="L1 / R1  Tabs     X  Select     CIRCLE  Back     OPTIONS  Controls";
     settingsFirst=Math.min(settingsFirst,row);
     if(row>=settingsFirst+SETTINGS_VISIBLE)settingsFirst=row-SETTINGS_VISIBLE+1;
@@ -4507,7 +4691,7 @@ index 0353c6a..2f7504d 100644
 -    else if(setting.textLimit==0&&setting.options.isEmpty()){f[42+i]=Boolean.parseBoolean(value)?"On":"Off";f[52+i]="TOGGLE";}
 -    else f[42+i]=setting.options.isEmpty()?value:serverOptionLabel(value);
 -   }
--  }
+   }
 -  if(page==16){
 -   var profile=library.selectedServer();
 -   var release=ProsperoDedicatedServer.RELEASES.stream().filter(r->r.version().equals(profile.version())).findFirst().orElseThrow();
@@ -4537,8 +4721,9 @@ index 0353c6a..2f7504d 100644
 -   else if(hosted!=null)f[88]="";
 -   f[89]=hosted==null?"":String.join(", ",hosted.players());if(f[89].length()>200)f[89]=f[89].substring(0,197)+"...";
 -   if(serverPreparing)f[21]=String.format(Locale.ROOT,"%.0f / %.0f MB",completed/1048576.0,total/1048576.0)+transferRate();
-   }
-   f[104]=""+(page==10&&dropdownKind==8?row:library.settings().theme);f[75]=""+library.settings().background;f[76]=BACKGROUNDS[library.settings().background-1];
+-  }
+-  f[104]=""+(page==10&&dropdownKind==8?row:library.settings().theme);f[75]=""+library.settings().background;f[76]=BACKGROUNDS[library.settings().background-1];
++  f[104]=""+(page==10&&dropdownKind==8?row:library.settings().theme);f[75]=""+(page==10&&dropdownKind==5?row+1:library.settings().background);f[76]=BACKGROUNDS[library.settings().background-1];
    f[73]=ProsperoChannel.label();f[74]=page==8?""+guideSection:"";
 +  if(page==8)f[95]=""+GUIDE_COUNT;
 +  if(page==11&&SENSE_GUIDE&&detail!=null&&detail.psvr2){
@@ -4565,20 +4750,21 @@ index 0353c6a..2f7504d 100644
 +  }
 +  if(!guestLogin.isEmpty()){f[71]="GUEST";f[5]=guestLogin;f[80]="";f[8]="GUEST SIGN-IN";}
 +  f[69]=detail!=null&&launchable(detail.version,detail.loader)?"SUPPORTED":"PENDING";if(page!=12&&page!=13&&page!=14)f[70]=versions.isEmpty()?"":snapshot(versions.get(versionChoice).id())?versions.get(versionChoice).id()+" / supported snapshot. Use a separate world.":draftSupported(versions.get(versionChoice).id())?(ProsperoChannel.tempGameTest()?versions.get(versionChoice).id()+" use a Microsoft account or an offline profile.":versions.get(versionChoice).id()+" demo can launch on this build."):"Download available. Play support coming soon.";if(page==1&&draftJava17())f[70]=(ProsperoFabric.java17Supported(versions.get(versionChoice).id())?"Vanilla or experimental Fabric":"Vanilla only")+" / Back up worlds first.";if(page==1&&draftLoader==3)f[70]="Experimental NeoForge / First setup can take several minutes";if(page==1&&draftLoader==FABRIC_MCVR)f[70]="26.3 / TV, PS VR2 or VR + TV / Switch with Square before launch";f[68]=library.settings().showIntro?"ON":"OFF";f[67]="Data and downloads: "+library.root;f[66]=lowercase?"LOWER":"UPPER";f[64]=busy?"BUSY":"IDLE";f[65]=detail!=null&&ProsperoGraphics.zink(detail.version,detail.loader)?detail.version+" full game / native GLFW/Zink gameplay":detail!=null&&!launchable(detail.version,detail.loader)?"Download available. Play support coming soon.":detail!=null&&snapshot(detail.version)?detail.version+" / native SDL gameplay":((detail==null?"26.3":detail.version)+(ProsperoChannel.tempGameTest()?" full game / native ":" demo / native ")+(detail!=null&&"26.2".equals(detail.version)?"GLFW/SDL gameplay":"SDL gameplay"));if(page==4&&!busy&&detail!=null&&detail.id.equals(migratingId))f[2]=migrationStatus;if(page==1&&draftLoader==HORIZON)f[70]="Rust client 26.4.1 / Separate sign-in and shared Horizon worlds.";
++  if(page==4&&detail!=null&&!detail.mcvr()&&!detail.horizon())f[7]="X  Select     SQUARE  Controller settings     CIRCLE  Back";
 +  if(page==4&&detail!=null&&detail.horizon()){
 +   f[6]="Open Horizon";f[7]="X  Select     CIRCLE  Back";f[71]="HORIZON";
 +   f[17]="26.4.1 / Horizon (Rust)";f[107]="Prospero Horizon / Experimental";
 +   boolean match=horizonLinked()&&session!=null&&!localProfileSelected()&&session.id.equalsIgnoreCase(detail.horizonAccount);
 +   if(match)f[6]="Open as "+session.name;
 +   f[83]=horizonLinked()?"MCVR login / On":"MCVR login / Off";
-+   f[108]=horizonLinked()?"Horizon uses your linked profile. The temporary Minecraft session is removed next time MCVR opens.":"Enable MCVR login to share a Minecraft session in /data/horizon until MCVR reopens. Only use on a trusted PS5.";
-+   f[65]="Horizon 26.4.1 shares worlds by profile. Java mods and VR unavailable.";
++   f[108]=horizonLinked()?"Configure your profile here. Quit Game returns to MCVR. Downloads apply on Play or Apply.":"Enable MCVR login to share a Minecraft session in /data/horizon until MCVR reopens. Only use on a trusted PS5.";
++   f[65]="Worlds and native mods are shared by Horizon profile. Use MCVR login for online play.";
 +  }
 +  return cached=f;
   }
   synchronized String[] arguments(Path ignoredWork,Path ignoredAssets)throws Exception {
    if(!launch||detail==null||receipt==null)throw new IllegalStateException("No installed instance selected");
-@@ -1365,7 +2286,7 @@ public final class ProsperoLauncher {
+@@ -1365,7 +2346,7 @@ public final class ProsperoLauncher {
    boolean full=ProsperoChannel.tempGameTest()&&!offlineLaunch&&!local;
    if(full&&(session==null||!session.valid(System.currentTimeMillis())))throw new java.io.IOException("Your session expired. Sign in again before launching.");
    String player=local?localLaunchName:full?session.name:offlineLaunch?offlineAccount.name:"PS5Demo",id=local?UUID.nameUUIDFromBytes(("OfflinePlayer:"+localLaunchName).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString():full?session.id:offlineLaunch?offlineAccount.id:UUID.nameUUIDFromBytes("OfflinePlayer:PS5Demo".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
@@ -4588,7 +4774,7 @@ index 0353c6a..2f7504d 100644
   @Override public String toString(){return "ProsperoCraft launcher [credentials redacted]";}
  }
 diff --git a/client/launcher/java/ProsperoLibrary.java b/client/launcher/java/ProsperoLibrary.java
-index a0b73d5..022f155 100644
+index a0b73d5..e2f7768 100644
 --- a/client/launcher/java/ProsperoLibrary.java
 +++ b/client/launcher/java/ProsperoLibrary.java
 @@ -5,13 +5,28 @@ import java.util.*;
@@ -4661,6 +4847,17 @@ index a0b73d5..022f155 100644
    if(state.serverInstances==null)state.serverInstances=new ArrayList<>();
    if(state.selectedServer==null)state.selectedServer="";
    if(state.serverInstances.size()>64)throw new IOException("Too many server instances");
+@@ -70,8 +105,8 @@ public final class ProsperoLibrary {
+   if(extra!=null&&extra.length==3)state.settings.inputExtras=extra=Arrays.copyOf(extra,5);
+   if(extra==null||extra.length!=5||extra[0]<0||extra[0]>=ProsperoInput.KEYBOARD.size()
+      ||Arrays.stream(extra,1,5).anyMatch(code->!ProsperoInput.CODES.contains(code)))state.settings.inputExtras=new int[5];
+-  if(state.settings.theme<0||state.settings.theme>5)state.settings.theme=0;
+-  if(state.settings.background<1||state.settings.background>10)state.settings.background=5;
++  if(state.settings.theme<0||state.settings.theme>=ProsperoTheme.NAMES.length)state.settings.theme=0;
++  if(state.settings.background<1||state.settings.background>13)state.settings.background=5;
+   if(state.settings.resolution<0||state.settings.resolution>=RESOLUTIONS.length||state.settings.workers<1||state.settings.workers>6)throw new IOException();
+  }
+  static String localPlayerName(String name)throws IOException {
 @@ -86,6 +121,13 @@ public final class ProsperoLibrary {
    try{save();}catch(Exception failure){state.settings.localPlayer=previous;state.settings.localProfile=wasSelected;throw failure;}
   }
@@ -6295,7 +6492,7 @@ index 16e36fa..a77eedf 100644
     Files.createDirectories(preferred);privateMode(preferred,true);Files.writeString(preferred.resolve(READY),"fresh-v1\n",StandardOpenOption.CREATE_NEW);
     return new Selection(preferred,"");
 diff --git a/client/launcher/java/ProsperoTheme.java b/client/launcher/java/ProsperoTheme.java
-index 097f9cc..c37cd02 100644
+index 097f9cc..1cdd185 100644
 --- a/client/launcher/java/ProsperoTheme.java
 +++ b/client/launcher/java/ProsperoTheme.java
 @@ -1,12 +1,15 @@
@@ -6304,11 +6501,12 @@ index 097f9cc..c37cd02 100644
  final class ProsperoTheme {
 - static final int[][] HUES={{0,255,100},{0,150,255},{160,90,255},{255,80,160},{255,170,40},{150,150,150}};
 - static final String[] NAMES={"Forest","Ocean","Amethyst","Rose","Amber","Graphite"};
-+ static final int[][] HUES={{0,94,255},{0,150,255},{160,90,255},{255,80,160},{255,170,40},{150,150,150}};
-+ static final String[] NAMES={"MCVR","Ocean","Amethyst","Rose","Amber","Graphite"};
++ static final int[][] HUES={{0,94,255},{0,150,255},{160,90,255},{255,80,160},{255,170,40},{150,150,150},{20,232,173},{255,107,80}};
++ static final String[] NAMES={"MCVR","Ocean","Amethyst","Rose","Amber","Graphite","Mint","Coral"};
   static String color(int selected,int value){
    int r=value>>16&255,g=value>>8&255,b=value&255;
-   if(selected>0&&selected<6&&g>r&&g>b){int low=Math.min(r,b),span=g-low;int[] h=HUES[selected];value=(low+span*h[0]/255)<<16|(low+span*h[1]/255)<<8|(low+span*h[2]/255);}
+-  if(selected>0&&selected<6&&g>r&&g>b){int low=Math.min(r,b),span=g-low;int[] h=HUES[selected];value=(low+span*h[0]/255)<<16|(low+span*h[1]/255)<<8|(low+span*h[2]/255);}
++  if(selected>0&&selected<HUES.length&&g>r&&g>b){int low=Math.min(r,b),span=g-low;int[] h=HUES[selected];value=(low+span*h[0]/255)<<16|(low+span*h[1]/255)<<8|(low+span*h[2]/255);}
    return String.format(Locale.ROOT,"#%06x",value);
   }
 - static Map<String,String> web(int selected){return Map.of("bg",color(selected,0x10221c),"panel",color(selected,0x183c2a),"accent",color(selected,0xa9eab6),"text",color(selected,0xeaf0e8));}
@@ -8122,7 +8320,7 @@ index 0000000..340e24c
 +}
 +}
 diff --git a/client/launcher/native_menu.hpp b/client/launcher/native_menu.hpp
-index 0e1ac01..204c8bd 100644
+index 0e1ac01..7b96edb 100644
 --- a/client/launcher/native_menu.hpp
 +++ b/client/launcher/native_menu.hpp
 @@ -9,6 +9,10 @@
@@ -8264,7 +8462,7 @@ index 0e1ac01..204c8bd 100644
  inline void compose_content(Canvas& c) noexcept {
   const int page=number(11),row=number(15),selected=number(9),tab=number(12),slide=0;
   const bool top=std::strcmp(fields[28].data(),"TOP")==0;const bool signed_in=fields[81][0]&&std::strcmp(fields[5].data(),"Not signed in")!=0;(void)tab;(void)selected;(void)top;
-@@ -311,56 +361,73 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -311,56 +361,74 @@ inline void compose_content(Canvas& c) noexcept {
     c.library(fields,slide);
  
  #else
@@ -8272,15 +8470,16 @@ index 0e1ac01..204c8bd 100644
 +   for(int i=0;i<8&&start+i<count;i++){int x=70+(i%4)*450,y=342+(i/4)*272+slide,at=32+i*4;bool active=!top&&selected==start+i;if(active)selection(c,x,y,420,242);c.rounded(x,y,420,242,22,ink(active?0x1f3a2b:0x13291f));if(std::strcmp(fields[at+3].data(),"ADD")==0){c.rounded(x+184,y+118,52,6,3,ink(0xb6f2be));c.rounded(x+207,y+95,6,52,3,ink(0xb6f2be));}else{if(fields[i<7?96+i:125][0])content_icon(c,x+27,y+26,88,fields[i<7?96+i:125].data());else block(c,x+27,y+26,88,number(at+2));title(c,x+26,y+137,fields[at].data(),30,365);label(c,x+27,y+187,fields[at+1].data(),24,0x92b6a0);label(c,x+235,y+187,fields[at+3].data(),24,0xa7d4ae);}}
  #endif
   }else if(page==1||page==5){
++  const bool rust=page==5?!std::strcmp(fields[103].data(),"HORIZON"):!std::strncmp(fields[82].data(),"Horizon",7);
    label(c,70,185+slide,page==1?"Create instance":"Instance settings",64);
 -  c.rounded(70,338+slide,620,548,28,ink(0x10221c));block(c,275,402+slide,204,page==1?number(24):number(18));title(c,105,690+slide,page==1?fields[22].data():fields[16].data(),42,540);label(c,108,761+slide,"JAVA EDITION / INSTANCE",24,0x8db69a);
 -  if(page==1){row_control(c,320+slide,"VERSION",fields[23].data(),row==0);row_control(c,430+slide,"LOADER",fields[82].data(),row==1,true);row_control(c,540+slide,"NAME",fields[22].data(),row==2);row_control(c,650+slide,"ICON","Choose instance icon",row==3);action(c,760,774+slide,1080,"CREATE & DOWNLOAD",row==4,true);wrap(c,790,884+slide,fields[70].data(),1000,1);}
 -  else{row_control(c,310+slide,"INSTANCE NAME",fields[16].data(),row==0);row_control(c,420+slide,"INSTANCE ICON","Choose instance icon",row==1);if(!std::strcmp(fields[103].data(),"VANILLA"))action(c,760,535+slide,1080,"SHADERS",row==3);
 -  else{action(c,760,535+slide,520,"MODS",row==2);action(c,1320,535+slide,520,"SHADERS",row==3);}action(c,760,630+slide,520,"RESOURCE PACKS",row==4);action(c,1320,630+slide,520,"DUPLICATE INSTANCE",row==7);action(c,760,820+slide,520,"DONE",row==5,true);action(c,1320,820+slide,520,"DELETE INSTANCE",row==6);action(c,760,725+slide,1080,"BROWSER UPLOADS",row==8);}
-+  c.rounded(70,338+slide,620,548,28,ink(0x10221c));if(page==5&&fields[96][0])content_icon(c,275,402+slide,204,fields[96].data());else block(c,275,402+slide,204,page==1?number(24):number(18));title(c,105,690+slide,page==1?fields[22].data():fields[16].data(),42,540);label(c,108,761+slide,"Java Edition / instance",24,0x8db69a);
++  c.rounded(70,338+slide,620,548,28,ink(0x10221c));if(page==5&&fields[96][0])content_icon(c,275,402+slide,204,fields[96].data());else block(c,275,402+slide,204,page==1?number(24):number(18));title(c,105,690+slide,page==1?fields[22].data():fields[16].data(),42,540);label(c,108,761+slide,rust?"Horizon / Rust":"Java Edition / instance",24,0x8db69a);
 +  if(page==1){row_control(c,320+slide,"Version",fields[23].data(),row==0);row_control(c,430+slide,"Loader",fields[82].data(),row==1,true);row_control(c,540+slide,"Name",fields[22].data(),row==2);row_control(c,650+slide,"Icon","Choose instance icon",row==3);action(c,760,774+slide,1080,"Create & download",row==4,true);wrap(c,790,884+slide,fields[70].data(),1000,1);}
 +  else{row_control(c,310+slide,"Instance name",fields[16].data(),row==0);row_control(c,420+slide,"Instance icon",fields[96][0]?"Custom image  /  Choose built-in icon":"Choose instance icon",row==1);if(!std::strcmp(fields[103].data(),"VANILLA"))action(c,760,535+slide,1080,"Shaders",row==3);
-+  else{action(c,760,535+slide,520,"Mods",row==2);action(c,1320,535+slide,520,"Shaders",row==3);}action(c,760,630+slide,520,"Resource packs",row==4);action(c,1320,630+slide,520,"Duplicate instance",row==7);action(c,760,820+slide,520,"Done",row==5,true);action(c,1320,820+slide,520,"Delete instance",row==6);mod_button(c,{21,760,520},725+slide,"Worlds",row==9,false);action(c,1320,725+slide,520,"Browser / reports",row==8);}
++  else{action(c,760,535+slide,520,"Mods",row==2);action(c,1320,535+slide,520,"Shaders",row==3);}action(c,760,630+slide,520,"Resource packs",row==4);action(c,1320,630+slide,520,rust?"Servers":"Duplicate instance",row==7);action(c,760,820+slide,520,"Done",row==5,true);action(c,1320,820+slide,520,"Delete instance",row==6);mod_button(c,{21,760,520},725+slide,"Worlds",row==9,false);action(c,1320,725+slide,520,rust?"Skins":"Browser / reports",row==8);}
   }else if(page==15){
 -  label(c,70,185,"Browser management",54);title(c,75,265,fields[16].data(),30,1700);
 +  label(c,70,185,"MCVR browser & reports",54);title(c,75,265,fields[16].data(),30,1700);
@@ -8356,7 +8555,7 @@ index 0e1ac01..204c8bd 100644
    float position=float(first);
  #ifdef PROSPERO_TOOLKIT
    if(!prospero_ui::outgoing){
-@@ -409,24 +476,79 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -409,24 +477,79 @@ inline void compose_content(Canvas& c) noexcept {
  #endif
      content_icon(c,x+14,y+(grid?16:9),grid?80:42,(*src)[k<6?96+k:125+k-6].data());
      title(c,x+(grid?110:76),y+(grid?24:17),name+4,24,grid?294:1230);
@@ -8441,7 +8640,7 @@ index 0e1ac01..204c8bd 100644
   }else if(page==18){
    const bool confirm=!std::strcmp(fields[82].data(),"CONFIRM");
    const bool ready=confirm||!std::strcmp(fields[82].data(),"READY");
-@@ -434,7 +556,7 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -434,7 +557,7 @@ inline void compose_content(Canvas& c) noexcept {
    char total[96];std::snprintf(total,sizeof total,"%s in your library",fields[83].data());
    label(c,1816-int(Canvas::text_width(total,30)),208,total,30,0xb6f2be);
    const char* names[]={"Minecraft installations","Worlds","Mods","Shaders & resource packs",
@@ -8450,7 +8649,7 @@ index 0e1ac01..204c8bd 100644
    for(int i=0;i<8;i++){
     const int x=104+i/4*900,y=288+i%4*92;
     label(c,x,y,names[i],29);
-@@ -457,20 +579,20 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -457,20 +580,20 @@ inline void compose_content(Canvas& c) noexcept {
   }else if(page==2){
    label(c,settings_x,170+slide,"Settings",68);
    title(c,settings_x,251+slide,fields[67].data(),25,settings_width,0x9cb9a7);
@@ -8475,7 +8674,7 @@ index 0e1ac01..204c8bd 100644
    };
    constexpr int count=sizeof(rows)/sizeof(rows[0]);
    const int first=std::clamp(number(84),0,count-settings_rows_visible);
-@@ -495,12 +617,16 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -495,12 +618,16 @@ inline void compose_content(Canvas& c) noexcept {
  #else
     c.rounded(settings_x,y+slide,settings_width,settings_row_height,18,ink(active?0x1e3c30:0x142b24));
  #endif
@@ -8495,7 +8694,7 @@ index 0e1ac01..204c8bd 100644
  #ifdef PROSPERO_TOOLKIT
     if(toggle)c.toggle(setting.toggle,right-110,y+26+slide,std::strcmp(setting.value,"ON")==0);
     else c.chevron(right-44,y+46+slide,1);
-@@ -516,152 +642,48 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -516,152 +643,48 @@ inline void compose_content(Canvas& c) noexcept {
    c.rounded(track_x,settings_top+slide+offset*(settings_height-thumb)/((count-settings_rows_visible)*settings_pitch),6,thumb,3,ink(0x91bb9d));
    control_label(c,settings_x,939+slide,"D-PAD / Right stick / Mouse wheel   Scroll",23,0x9cb9a7);
   }else if(page==3){
@@ -8550,8 +8749,8 @@ index 0e1ac01..204c8bd 100644
 +  label(c,768,441+slide,!std::strcmp(fields[71].data(),"HORIZON")?"Native Rust client":std::strcmp(fields[69].data(),"DEVELOPMENT")==0?"Development test":std::strcmp(fields[69].data(),"PENDING")==0?"Coming soon":"Java Edition",24,0x94b69f);
 +  const bool horizon=std::strcmp(fields[71].data(),"HORIZON")==0;
 +  const bool couch_accounts=std::strcmp(fields[71].data(),"COUCH")==0;
-+  const char* actions[]={fields[6].data(),"Instance settings",horizon?fields[83].data():"Repair download",couch_accounts?"Guest accounts":"Play offline"};
-+  int y=505;for(int i=0;i<4;i++){if(i==3&&!couch_accounts&&std::strcmp(fields[71].data(),"OFFLINE")!=0)continue;action(c,760,y+slide,1080,actions[i],row==i,i==0&&std::strcmp(fields[69].data(),"PENDING")!=0);y+=100;}
++  const char* actions[]={fields[6].data(),"Instance settings",horizon?fields[83].data():"Repair download",horizon?"Controls and graphics":couch_accounts?"Guest accounts":"Play offline"};
++  int y=505;for(int i=0;i<4;i++){if(i==3&&!horizon&&!couch_accounts&&std::strcmp(fields[71].data(),"OFFLINE")!=0)continue;action(c,760,y+slide,1080,actions[i],row==i,i==0&&std::strcmp(fields[69].data(),"PENDING")!=0);y+=100;}
    if(y<920)wrap(c,790,y+8+slide,fields[65].data(),1000,1);
 - }else if(page==16){
 -  constexpr int panel_end=settings_x+settings_width, panel_height=server_bottom-server_top;
@@ -8675,7 +8874,7 @@ index 0e1ac01..204c8bd 100644
   }else if(page==10){
    if(number(93)==1||number(93)==2)icon_selector(c);else scrolling_list(c,true);
   }else if(page==9){
-@@ -671,26 +693,33 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -671,26 +694,33 @@ inline void compose_content(Canvas& c) noexcept {
  #else
    label(c,70,185+slide,sodium?"Downgrade Sodium?":"Delete this instance?",64);c.rounded(70,330+slide,1770,548,28,ink(0x10221c));
    title(c,116,390+slide,fields[16].data(),48,1600);wrap(c,118,490+slide,sodium?fields[85].data():"Permanently delete this instance, including every world and its settings? This cannot be undone. Shared downloads are kept.",1560,3);
@@ -8715,7 +8914,7 @@ index 0e1ac01..204c8bd 100644
     if(row==0)selection(c,470,850,610,76);c.rounded(470,850,610,76,18,ink(0x142e23));
  #ifdef PROSPERO_TOOLKIT
     c.toggle(3,490,868,std::strcmp(fields[94].data(),"OFF")==0,row==0,true);
-@@ -698,14 +727,52 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -698,14 +728,52 @@ inline void compose_content(Canvas& c) noexcept {
     label(c,490,871,std::strcmp(fields[94].data(),"OFF")==0?"[X]":"[ ]",30);
  #endif
     label(c,555,872,"Don't show again",30);
@@ -8775,7 +8974,7 @@ index 0e1ac01..204c8bd 100644
    if(row==0)selection(c,680,773,430,76);
    c.rounded(680,773,430,76,18,ink(0x142e23));
  #ifdef PROSPERO_TOOLKIT
-@@ -727,7 +794,7 @@ inline void compose_content(Canvas& c) noexcept {
+@@ -727,7 +795,7 @@ inline void compose_content(Canvas& c) noexcept {
    bool physical=std::strcmp(fields[105].data(),"PHYSICAL")==0;
    if(physical)wrap(c,103,470,"Type on your keyboard. Enter confirms; Esc cancels. Use the controller to show its keyboard again.",1560,3);
    if(!physical)for(int i=0;i<40;i++){int x=80+(i%10)*176,y=465+(i/10)*91;if(i==chosen)selection(c,x,y,152,73);c.rounded(x,y,152,73,16,ink(i==chosen?0x356647:0x172e24));char letter[2]={chars[i],0};label(c,x+61,y+21,letter,30);}
@@ -8784,7 +8983,7 @@ index 0e1ac01..204c8bd 100644
   }
  }
  inline Glide library_bar{};
-@@ -741,7 +808,7 @@ inline void compose_library_progress(Canvas& c) noexcept {
+@@ -741,7 +809,7 @@ inline void compose_library_progress(Canvas& c) noexcept {
   const bool determinate=std::strcmp(fields[21].data(),"MEASURED")==0;
   const int percent=std::clamp(number(20),0,1000);
   c.rounded(430,337,1060,352,32,ink(0x10251d));
@@ -8793,7 +8992,16 @@ index 0e1ac01..204c8bd 100644
   title(c,490,449,fields[2].data(),46,940);
   if(fields[7][0])label(c,490,507,"Your library only needs to move once.",24,0xaac8b2);
   constexpr int x=490,y=550,width=940,height=18;
-@@ -812,28 +879,35 @@ inline void compose(Canvas& c) noexcept {
+@@ -791,7 +859,7 @@ inline void overlays(Canvas& c) noexcept {
+  }
+ }
+ inline void compose(Canvas& c) noexcept {
+- animating=false;last_draw_time=now_ms();prospero_palette::selected=std::clamp(number(104),0,5);
++ animating=false;last_draw_time=now_ms();prospero_palette::selected=std::clamp(number(104),0,int(std::size(prospero_theme::names))-1);
+ #ifdef PROSPERO_TOOLKIT
+  c.context(fields,pressed_at);
+ #endif
+@@ -812,28 +880,35 @@ inline void compose(Canvas& c) noexcept {
   const int page=number(11),tab=number(12);const bool top=std::strcmp(fields[28].data(),"TOP")==0;
   float elapsed=float(now_ms()-transition_start)/180.0f;if(elapsed<0)elapsed=0;if(elapsed>1)elapsed=1;
   const int slide=0;layout_slide=0;(void)slide;(void)elapsed;
@@ -8841,7 +9049,16 @@ index 0e1ac01..204c8bd 100644
   if(!tabs_ready){tab_x.snap(float(tx[active_tab]+24));tab_w.snap(float(tw[active_tab]-48));tabs_ready=true;}
   tab_x.to(float(tx[active_tab]+24),now_ms(),reduced);tab_w.to(float(tw[active_tab]-48),now_ms(),reduced);
   c.rounded(int(tab_x.value(now_ms())),124,unsigned(tab_w.value(now_ms())),6,3,ink(0xd0ff9a));
-@@ -934,9 +1008,10 @@ inline void pointer_input(int x,int y,bool click)noexcept{
+@@ -850,7 +925,7 @@ inline void compose(Canvas& c) noexcept {
+   swap_selector(selector_base);prospero_ui::outgoing=true;compose_content(c);prospero_ui::outgoing=false;swap_selector(selector_base);
+   list.pop_clip();compose_content(c);list.push_clip({0,155,1920,850});
+  }else if(page==10||page==13){
+-  bool theme_preview=page==10&&number(93)==8;float reveal=selector_reveal.value(now_ms());if(selector_reveal.moving(now_ms()))animating=true;
++  bool theme_preview=page==10&&(number(93)==8||number(93)==5);float reveal=selector_reveal.value(now_ms());if(selector_reveal.moving(now_ms()))animating=true;
+   swap_selector(selector_base);prospero_ui::outgoing=true;compose_content(c);prospero_ui::outgoing=false;swap_selector(selector_base);
+   if(selector_depth==2){list.pop_clip();list.rounded_rect({0,0,1920,1080},0,prospero_ui::themed(0x000000,0.55f));list.push_clip({0,155,1920,850});swap_selector(selector_parent);prospero_ui::outgoing=true;compose_content(c);prospero_ui::outgoing=false;swap_selector(selector_parent);}
+   list.pop_clip();if(!theme_preview)list.rounded_rect({0,0,1920,1080},0,prospero_ui::themed(0x000000,0.55f*reveal));list.push_clip({0,155,1920,850});
+@@ -934,9 +1009,10 @@ inline void pointer_input(int x,int y,bool click)noexcept{
  #ifdef PROSPERO_TOOLKIT
    if(page==2)settings_offset=int(settings_scroll.value(now_ms()));
  #endif
@@ -8850,12 +9067,12 @@ index 0e1ac01..204c8bd 100644
 -      server_status=="SELECT"||server_status=="EULA"||server_status=="RUNNING"||server_status=="STOPPED"||server_status=="FAILED",!std::strcmp(fields[103].data(),"VANILLA"),
 +  std::string_view world_mode=page==19?fields[82].data():"";
 +  int world_layout=world_mode=="GAMES"?1:world_mode=="BROWSE"?2:world_mode=="INSTALLED"?3:0;
-+  auto hit=desktop_hit(page,x,y,page==0?number(14):page==19?world_layout:number(84),page==0?number(13):(page==12||page==19)?number(93):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,false,
++  auto hit=desktop_hit(page,x,y,page==0?number(14):page==19?world_layout:number(84),page==0?number(13):(page==12||page==19)?number(93):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0||std::strcmp(fields[71].data(),"HORIZON")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,false,
 +      false,!std::strcmp(fields[103].data(),"VANILLA"),
        !std::strcmp(fields[123].data(),"GRID"),fields[124][0],!std::strcmp(fields[123].data(),"ICONS"));
  #ifdef PROSPERO_TOOLKIT
    if(page==12&&y>=155&&content_scroll.moving(now_ms()))hit={};
-@@ -959,7 +1034,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
+@@ -959,7 +1035,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
  inline bool update() noexcept {
   // The second update follows the initial submit/WaitVblank in run_ui_until.
   if(++updates>=2)visible.store(true,std::memory_order_release);
@@ -8864,7 +9081,7 @@ index 0e1ac01..204c8bd 100644
   const auto current_time=now_ms();bool connection_changed=false;
   const int input_page=number(11);
   const bool page_triggers=input_page==0||input_page==8||input_page==12;
-@@ -979,6 +1054,15 @@ inline bool update() noexcept {
+@@ -979,6 +1055,15 @@ inline bool update() noexcept {
    if(scrolling)scroll_pressed|=settings_stick.sample(0,128,batch[i].ry,pad_connected,current_time);
   }
   unsigned repeated=navigation.repeat(current_time);if(std::strcmp(fields[105].data(),"PHYSICAL")!=0)pressed|=repeated;
@@ -8880,7 +9097,7 @@ index 0e1ac01..204c8bd 100644
   if(scrolling&&!(pressed&0xf0))pressed|=scroll_pressed|settings_stick.repeat(current_time);
  #ifdef PROSPERO_CHUNK_WORKER_TRIAL
   if(chunk_trial_choice.load(std::memory_order_relaxed)==0){
-@@ -990,7 +1074,7 @@ inline bool update() noexcept {
+@@ -990,7 +1075,7 @@ inline bool update() noexcept {
  #endif
   {
    const int hold_row_now=number(15);const char* target=hold_label(input_page,hold_row_now,fields);
@@ -8889,7 +9106,7 @@ index 0e1ac01..204c8bd 100644
    if(target&&(pressed&0x4000)){desktop.cursor=false;pressed&=~0x4000u;hold_start=current_time?current_time:1;hold_page=input_page;hold_row=hold_row_now;}
    else if(hold_start&&current_time-hold_start>=hold_ms){pressed|=0x4000;hold_start=0;}
   }
-@@ -1041,6 +1125,9 @@ inline bool update() noexcept {
+@@ -1041,6 +1126,9 @@ inline bool update() noexcept {
     else if(serial!=toast_serial){
      toast_serial=serial;const bool error=std::strcmp(fields[78].data(),"error")==0;
      const char* text=number(11)==16&&fields[87][0]?fields[87].data():fields[2].data();
@@ -8899,7 +9116,16 @@ index 0e1ac01..204c8bd 100644
      if((error||std::strcmp(fields[78].data(),"success")==0)&&text[0]){std::snprintf(toast_text,sizeof(toast_text),"%s",text);toast_error=error;toast_start=current_time;toast_until=current_time+(error?7000:3500);}
     }
    }
-@@ -1073,7 +1160,7 @@ inline bool update() noexcept {
+@@ -1048,7 +1136,7 @@ inline bool update() noexcept {
+  }
+  if(!pad_connected||connection_changed)pad_light_theme=-1;
+  if(pad_connected&&online.load(std::memory_order_acquire)&&!exit_requested.load()){
+-  const int theme=std::clamp(number(104),0,5);
++  const int theme=std::clamp(number(104),0,int(std::size(prospero_theme::names))-1);
+   if(theme!=pad_light_theme){
+    const auto rgb=prospero_palette::controller_rgb[theme];
+    const std::uint8_t color[]={std::uint8_t(rgb>>16),std::uint8_t(rgb>>8),std::uint8_t(rgb),0};
+@@ -1073,7 +1161,7 @@ inline bool update() noexcept {
  inline bool stop() noexcept{bool value=exit_requested.load(std::memory_order_acquire);if(value)haptics.control(false,now_ms());return value;}
  inline void* ui_main(void*) noexcept {
   pad_connected=false;pad_generation=0;pad_light_theme=-1;pad_light_owned=false;
@@ -8908,7 +9134,7 @@ index 0e1ac01..204c8bd 100644
  #ifdef PROSPERO_TOOLKIT
   extern void initialize_toolkit_graphics();initialize_toolkit_graphics();
   #ifndef PROSPERO_TOOLKIT_FONT_DIR
-@@ -1088,8 +1175,11 @@ inline void* ui_main(void*) noexcept {
+@@ -1088,8 +1176,11 @@ inline void* ui_main(void*) noexcept {
   const bool gpu_closed=true;
  #endif
   desktop.close();haptics.close();
@@ -8921,7 +9147,7 @@ index 0e1ac01..204c8bd 100644
   std::fprintf(stderr,"PS5_UI handoff display_closed=%d gpu_closed=%d\n",int(closed),int(gpu_closed));
   display_ok.store(closed&&gpu_closed,std::memory_order_release);display_done.store(true,std::memory_order_release);return nullptr;
  }
-@@ -1099,13 +1189,18 @@ inline bool start_frontend() noexcept {
+@@ -1099,13 +1190,18 @@ inline bool start_frontend() noexcept {
   hold_start=0;toast_serial=-1;toast_until=0;toast_text[0]=0;selector_depth=0;selector_reveal.snap(1);page_turn={};card_open={};opening_slot=0;card_reverse=false;list_scroll={};tab_x={};tab_w={};tabs_ready=false;library_bar.snap(0);page_direction=1;page_direction_at=0;trigger_held=0;list_page=-1;updates=0;navigation.clear();pressed_at=0;focus={};transition_start=now_ms();animating=false;event_read=event_write=0;fields={};published={};
   const char* boot[]={"Instances","","Starting the Java runtime...","","","Not signed in","","","PREPARING","0","WAIT","0"};
   for(int i=0;i<12;++i)std::snprintf(fields[i].data(),512,"%s",boot[i]);
@@ -8943,7 +9169,7 @@ index 0e1ac01..204c8bd 100644
   while(!visible.load(std::memory_order_acquire)&&!display_done.load(std::memory_order_acquire))(void)sceKernelUsleep(1000);
   return visible.load(std::memory_order_acquire)&&!display_done.load(std::memory_order_acquire)
  #ifdef PROSPERO_TOOLKIT
-@@ -1116,7 +1211,7 @@ inline bool start_frontend() noexcept {
+@@ -1116,7 +1212,7 @@ inline bool start_frontend() noexcept {
  inline void show_failure() noexcept {
   Fields text{};
   // Do not touch UI-owned fields: supply a complete independent failure state.
@@ -8953,10 +9179,10 @@ index 0e1ac01..204c8bd 100644
  }
  #ifdef PROSPERO_LIBRARY_PROGRESS
 diff --git a/client/launcher/palette.hpp b/client/launcher/palette.hpp
-index 04886f2..ce3782b 100644
+index 04886f2..13a4be0 100644
 --- a/client/launcher/palette.hpp
 +++ b/client/launcher/palette.hpp
-@@ -8,7 +8,7 @@ inline constexpr std::uint32_t accent=0x81e6af;
+@@ -8,21 +8,30 @@ inline constexpr std::uint32_t accent=0x81e6af;
  // The DualSense light bar washes out the launcher's pastel accents.
  // Keep distinct hues for the pad and use a dim neutral for Graphite.
  inline constexpr std::uint32_t controller_rgb[]={
@@ -8965,12 +9191,18 @@ index 04886f2..ce3782b 100644
   0x002adc, // Ocean
   0xc0a4e6, // Amethyst
   0xeb0e41, // Rose
-@@ -20,9 +20,16 @@ static_assert(sizeof(controller_rgb)/sizeof(controller_rgb[0])==
+  0xf05500, // Amber
+  0x2a2a2a, // Graphite
++ 0x00bd83, // Mint
++ 0xff3821, // Coral
+ };
+ static_assert(sizeof(controller_rgb)/sizeof(controller_rgb[0])==
+               sizeof(prospero_theme::hues)/sizeof(prospero_theme::hues[0]));
  // Recolor the launcher's green design tokens, preserving luminance structure.
  // Images, warning reds, and positive Done buttons retain their own colors.
  inline std::uint32_t rgb(std::uint32_t value){
 - if(selected<=0||selected>5)return value;
-+ if(selected<0||selected>5)return value;
++ if(selected<0||selected>=int(sizeof(controller_rgb)/sizeof(controller_rgb[0])))return value;
   int r=(value>>16)&255,g=(value>>8)&255,b=value&255;
   if(g<=r||g<=b)return value;
 + if(selected==0){
@@ -9015,10 +9247,10 @@ index 95584e0..33c447d 100644
  }
  inline bool shared_access()noexcept{
 diff --git a/client/launcher/theme-tokens.json b/client/launcher/theme-tokens.json
-index 6b6b5b3..508f6bd 100644
+index 6b6b5b3..5e0060a 100644
 --- a/client/launcher/theme-tokens.json
 +++ b/client/launcher/theme-tokens.json
-@@ -1,5 +1,48 @@
+@@ -1,5 +1,60 @@
  {
 -  "names": ["Forest", "Ocean", "Amethyst", "Rose", "Amber", "Graphite"],
 -  "hues": [[0,255,100],[0,150,255],[160,90,255],[255,80,160],[255,170,40],[150,150,150]],
@@ -9029,7 +9261,9 @@ index 6b6b5b3..508f6bd 100644
 +    "Amethyst",
 +    "Rose",
 +    "Amber",
-+    "Graphite"
++    "Graphite",
++    "Mint",
++    "Coral"
 +  ],
 +  "hues": [
 +    [
@@ -9061,6 +9295,16 @@ index 6b6b5b3..508f6bd 100644
 +      150,
 +      150,
 +      150
++    ],
++    [
++      20,
++      232,
++      173
++    ],
++    [
++      255,
++      107,
++      80
 +    ]
 +  ],
 +  "web": {
@@ -9071,17 +9315,17 @@ index 6b6b5b3..508f6bd 100644
 +  }
  }
 diff --git a/client/launcher/theme_tokens.hpp b/client/launcher/theme_tokens.hpp
-index fc54621..265c8a1 100644
+index fc54621..14c62c8 100644
 --- a/client/launcher/theme_tokens.hpp
 +++ b/client/launcher/theme_tokens.hpp
 @@ -1,3 +1,4 @@
  // Generated by tools/generate_theme_tokens.py; do not edit.
  #pragma once
 -namespace prospero_theme {inline constexpr int hues[6][3]={{0,255,100},{0,150,255},{160,90,255},{255,80,160},{255,170,40},{150,150,150}};}
-+namespace prospero_theme {inline constexpr const char* names[]={"MCVR","Ocean","Amethyst","Rose","Amber","Graphite"};
-+inline constexpr int hues[6][3]={{0,94,255},{0,150,255},{160,90,255},{255,80,160},{255,170,40},{150,150,150}};}
++namespace prospero_theme {inline constexpr const char* names[]={"MCVR","Ocean","Amethyst","Rose","Amber","Graphite","Mint","Coral"};
++inline constexpr int hues[][3]={{0,94,255},{0,150,255},{160,90,255},{255,80,160},{255,170,40},{150,150,150},{20,232,173},{255,107,80}};}
 diff --git a/client/launcher/toolkit_canvas.hpp b/client/launcher/toolkit_canvas.hpp
-index 43e6cd1..d2dc897 100644
+index 43e6cd1..8aac9e4 100644
 --- a/client/launcher/toolkit_canvas.hpp
 +++ b/client/launcher/toolkit_canvas.hpp
 @@ -20,7 +20,23 @@ inline float dt=1.0f/60;
@@ -9109,7 +9353,7 @@ index 43e6cd1..d2dc897 100644
  inline hui::gfx::Color themed(std::uint32_t rgb,float alpha=1){return hui::gfx::Color::rgb(prospero_palette::rgb(rgb),alpha);}
  inline hui::gfx::Color color(std::uint32_t c){return {float(c&255)/255,float((c>>8)&255)/255,float((c>>16)&255)/255,float((c>>24)&255)/255};}
  inline hui::ui::Theme theme(){auto t=hui::ui::default_theme();t.style=hui::ui::SurfaceStyle::glass;t.page=themed(0x081a13);t.surface=themed(0x08251d,0.78f);t.primary=themed(0xb6f2be);t.on_primary=themed(0x102c1b);t.secondary=themed(0x142b24);t.on_secondary=t.text=themed(0xeaf0e8);t.focus=themed(0xa9eab6);t.accent=themed(prospero_palette::accent);t.radius=20;t.radius_card=28;t.shadow_blur=30;t.focus_width=2;t.omega=18;t.damping=0.86f;t.outline=themed(0xb3efd4,0.2f);return t;}
-@@ -33,8 +49,12 @@ struct Canvas {
+@@ -33,10 +49,20 @@ struct Canvas {
    e.age+=dt;e.clock+=reduced?0.0f:dt;e.entrance.update(dt);e.press.update(dt,10);
    if(press_time&&press_time!=e.last_press){e.last_press=press_time;e.press_page=page;e.press_row=num(15);if(!reduced)e.press.trigger();}
    int icon=page==1?num(24):num(18);if(page==0){int slot=selected-num(14);icon=slot>=0&&slot<8?num(34+slot*4):0;}
@@ -9120,10 +9364,19 @@ index 43e6cd1..d2dc897 100644
 +   targets[0]=themed(0x02050e);targets[1]=themed(0x030d24);
 +   targets[2]=themed(0x082c84);targets[3]=themed(0x136aff);
 +  }
++  int mode=num(75);
++  if(mode>=11&&mode<=13){
++   static constexpr unsigned colors[][4]={{0x020318,0x0e1240,0x48378b,0xb9eaff},{0x180d32,0x702451,0xff7847,0xffce73},{0x02181d,0x09324b,0x00c89f,0x9c7cff}};
++   for(int i=0;i<4;++i)targets[i]=themed(colors[mode-11][i]);
++   mode=mode==11?4:mode==12?10:2;
++  }
    for(int i=0;i<4;i++){if(!e.ready||reduced)e.palette[i].snap(targets[i]);else e.palette[i].target(targets[i]);e.palette[i].update(dt,3.8f);surface->backdrop.colors[i]=e.palette[i].value();}
-   int mode=num(75);if(mode<1||mode>10)mode=5;if(mode!=e.backdrop){surface->previous_backdrop=surface->backdrop;e.backdrop=mode;e.mode_age=0;}e.mode_age+=dt;surface->background_mix=reduced?1:hui::tween::smoothstep(e.mode_age/0.55f);surface->previous_backdrop.time=reduced?0:e.clock*0.32f;surface->backdrop.mode=static_cast<hui::gfx::BackdropMode>(mode);surface->backdrop.params[0]=0.35f;surface->backdrop.params[1]=0.5f;surface->backdrop.params[2]=0.35f;surface->backdrop.time=reduced?0:e.clock*0.32f;surface->glass=true;e.ready=true;
+-  int mode=num(75);if(mode<1||mode>10)mode=5;if(mode!=e.backdrop){surface->previous_backdrop=surface->backdrop;e.backdrop=mode;e.mode_age=0;}e.mode_age+=dt;surface->background_mix=reduced?1:hui::tween::smoothstep(e.mode_age/0.55f);surface->previous_backdrop.time=reduced?0:e.clock*0.32f;surface->backdrop.mode=static_cast<hui::gfx::BackdropMode>(mode);surface->backdrop.params[0]=0.35f;surface->backdrop.params[1]=0.5f;surface->backdrop.params[2]=0.35f;surface->backdrop.time=reduced?0:e.clock*0.32f;surface->glass=true;e.ready=true;
++  if(mode<1||mode>10)mode=5;if(mode!=e.backdrop){surface->previous_backdrop=surface->backdrop;e.backdrop=mode;e.mode_age=0;}e.mode_age+=dt;surface->background_mix=reduced?1:hui::tween::smoothstep(e.mode_age/0.55f);surface->previous_backdrop.time=reduced?0:e.clock*0.32f;surface->backdrop.mode=static_cast<hui::gfx::BackdropMode>(mode);surface->backdrop.params[0]=0.35f;surface->backdrop.params[1]=0.5f;surface->backdrop.params[2]=0.35f;surface->backdrop.time=reduced?0:e.clock*0.32f;surface->glass=true;e.ready=true;
    e.selection=selected;e.model_row=num(15);
-@@ -70,14 +90,20 @@ struct Canvas {
+  }
+ 
+@@ -70,14 +96,20 @@ struct Canvas {
    auto num=[&](int i){return std::atoi(fields[i].data());};auto& e=*effects;auto& grid=outgoing?e.previous_grid:e.grid;auto& items_key=outgoing?e.previous_items_key:e.items_key;
    int count=std::min(8,std::max(0,num(13)-num(14)));std::string key=fields[14].data();
    for(int i=0;i<count*4;i++)key+=std::string("|")+fields[32+i].data();
@@ -9146,7 +9399,7 @@ index 43e6cd1..d2dc897 100644
     else{canvas.list.shadow({x,y+9,size,size},20,18,themed(0,0.4f));canvas.list.gradient_rect({x,y,size,size},20,tint,hui::gfx::mix(tint,themed(0x193f2c),0.45f));
      for(int row=0;row<3;row++)for(int col=0;col<4;col++)canvas.list.rounded_rect({x+9+col*21,y+38+row*17,12,12},2,themed((row+col)%3==0?0xcaf4c1:0x183a2c,0.65f));}
    };
-@@ -88,8 +114,8 @@ struct Canvas {
+@@ -88,8 +120,8 @@ struct Canvas {
     if(sodium_body){
      content.title="Downgrade Sodium for Vitrail?";
      content.body=sodium_body;
@@ -9157,7 +9410,7 @@ index 43e6cd1..d2dc897 100644
    dialog.set_focus(row);dialog.update(reduced?1:dt);hui::ui::Canvas c{surface->list,surface->fonts,surface->renderer.glass_texture(),e.clock};dialog.draw(c);
    // The dialog is linked from the baseline toolkit. Use the same panel and
    // two equal button widths as pointer hit testing, without changing its ABI.
-@@ -125,11 +151,11 @@ struct Canvas {
+@@ -125,11 +157,11 @@ struct Canvas {
    surface->list.bordered_rect(rect,20,positive?fill.with_alpha(0.96f):themed(0,0),1.2f,themed(0xb3efd4,0.13f+focus*0.14f));
    motion=motion||std::abs(state.focus.value-state.focus.target)>0.001f||press>0.001f;
   }
@@ -9174,7 +9427,7 @@ index 43e6cd1..d2dc897 100644
    label(x+w-48,y+int((h-size)/2),">",unsigned(size),0xa9eab6);
   }
  
-@@ -138,9 +164,9 @@ inline bool open(const char* fonts){
+@@ -138,9 +170,9 @@ inline bool open(const char* fonts){
   if(surface)return healthy;
   surface=new Surface;effects=new Effects;buttons=new std::array<MenuControlMotion,32>;healthy=surface->init(fonts);
   if(healthy){std::array<std::uint32_t,72*72> pixels{};for(unsigned i=0;i<pixels.size();i++)pixels[i]=prospero_menu::logo_pixels[i];surface->logo=surface->renderer.create_texture(72,72,reinterpret_cast<const std::uint8_t*>(pixels.data()));healthy=surface->logo!=0;}
@@ -10054,7 +10307,7 @@ index 0000000..f476117
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..9c55d4b
+index 0000000..d4a1037
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,97 @@
@@ -10088,7 +10341,7 @@ index 0000000..9c55d4b
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T156 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T158 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -10104,7 +10357,7 @@ index 0000000..9c55d4b
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T156 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T158 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -11184,10 +11437,10 @@ index 0000000..a1c8415
 +4. Verify Sense poses, handedness, controls and seated DualSense fallback, pause and resume, tracking loss, VR off/on and clean exit. Measure missed frames and memory before raising resolution.
 diff --git a/tests/psvr2/ApprovedMenuTest.java b/tests/psvr2/ApprovedMenuTest.java
 new file mode 100644
-index 0000000..7f62395
+index 0000000..a278206
 --- /dev/null
 +++ b/tests/psvr2/ApprovedMenuTest.java
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,307 @@
 +import java.nio.file.*;
 +import java.util.Comparator;
 +
@@ -11288,6 +11541,22 @@ index 0000000..7f62395
 +   }
 +   assert !ProsperoLauncher.launchable("26.4","horizon");
 +   assert ProsperoLauncher.residentJnaPath("libraries/jna-5.19.1-mojang.jar");
++   var lookRoot=Files.createDirectory(root.resolve("personalization"));
++   var lookLib=new ProsperoLibrary(lookRoot);
++   var vanilla=lookLib.add("Java","26.4.1",0,"vanilla",false,false,false);
++   var look=new ProsperoLauncher(null,lookRoot,null);
++   set(look,"page",4);set(look,"detail",vanilla);set(look,"top",false);
++   assert look.tick(0x8000)[11].equals("13");
++   assert look.tick(0x2000)[11].equals("4");
++   set(look,"page",2);set(look,"row",7);
++   String oldBackground=look.tick(0x4000)[75];
++   set(look,"row",11);assert look.tick(0x40)[75].equals("13");
++   assert look.tick(0x2000)[75].equals(oldBackground);
++   look.tick(0x4000);set(look,"row",12);look.tick(0x4000);
++   set(look,"row",6);look.tick(0x4000);set(look,"row",7);look.tick(0x4000);
++   var savedLook=new ProsperoLibrary(lookRoot).settings();
++   assert savedLook.theme==7&&savedLook.background==13;
++   System.out.println("PASS Java controller shortcut, wallpaper preview, cancel and theme persistence");
 +   var rustRoot=Files.createDirectory(root.resolve("rust"));
 +   var rust=new ProsperoLauncher(null,rustRoot,null);
 +   set(rust,"versions",java.util.List.of(new ProsperoInstall.Version("26.4","release","",""),new ProsperoInstall.Version("26.4.1","release","","")));
@@ -11310,6 +11579,58 @@ index 0000000..7f62395
 +   assert rust.tick(0x4000)[6].equals("Open as Example");
 +   assert new ProsperoLibrary(rustRoot).instances().getFirst().horizonAccount.equals(uuid);
 +   assert rust.tick(0x4000)[83].endsWith("Off");
++   String report=System.getProperty("ps5.report.root");
++   System.setProperty("ps5.report.root",rustRoot.toString());
++   try{
++    Files.writeString(rustRoot.resolve("mcvr-content-example.json"),"""
++     [{"category":"mods","id":"test","name":"Native Mod","on":false},
++      {"category":"shaders","id":"a","name":"First","on":true},
++      {"category":"shaders","id":"b","name":"Second","on":false}]
++     """);
++    assert rust.tick(0x4000)[83].endsWith("On");
++    set(rust,"row",1);assert rust.tick(0x4000)[103].equals("HORIZON");
++    set(rust,"row",2);var nativeList=rust.tick(0x4000);
++    assert nativeList[82].equals("Horizon / Mods")&&nativeList[83].equals("2");
++    set(rust,"row",1);rust.tick(0x4000);
++    var shaders=new ProsperoHorizon.Content("shaders","Example");
++    shaders.toggle(1);
++    assert !shaders.active(shaders.entries.get(0))&&shaders.active(shaders.entries.get(1));
++    assert new ProsperoHorizon.Content("mods","Example").labels().get(1).startsWith("On *");
++    assert new ProsperoHorizon.Content("mods","Another").entries.isEmpty();
++    ProsperoHorizon.request("play","Example");
++    assert Files.readString(rustRoot.resolve("mcvr-horizon.request")).equals("play\nExample");
++    try{ProsperoHorizon.request("mods","../Test");throw new AssertionError();}catch(java.io.IOException expected){}
++    try{ProsperoHorizon.request("other","Example");throw new AssertionError();}catch(java.io.IOException expected){}
++    Files.createSymbolicLink(rustRoot.resolve("mcvr-content-link.json"),Path.of("mcvr-content-example.json"));
++    try{new ProsperoHorizon.Content("mods","Link");throw new AssertionError();}catch(java.io.IOException expected){}
++    rust.tick(0x2000);rust.tick(0x2000);set(rust,"row",2);rust.tick(0x4000);
++    Files.writeString(rustRoot.resolve("mcvr-content-example.mods.catalog"),"""
++     [{"id":"hud","name":"New HUD"}]
++     """);
++    var mods=new ProsperoHorizon.Content("mods","Example");
++    assert mods.labels().get(2).startsWith("Install");
++    mods.toggle(1);assert mods.labels().get(2).startsWith("Queued");
++    mods.clear();
++    Files.writeString(rustRoot.resolve("mcvr-content-example.json"),"""
++     [{"category":"worlds","id":"world1","name":"First","on":false},
++      {"category":"settings","id":"scale","name":"Resolution","on":false,"choices":[75,100],"value":100}]
++     """);
++    var gfx=new ProsperoHorizon.Content("settings","Example");
++    assert gfx.labels().get(1).startsWith("100");
++    gfx.toggle(0);assert gfx.labels().get(1).startsWith("75 *");
++    gfx.toggle(0);assert gfx.pending.size()==0;
++    ProsperoHorizon.request("sync","Example","",persisted.id,"worlds");
++    var resume=ProsperoLauncher.class.getDeclaredMethod("resumeHorizon");
++    resume.setAccessible(true);
++    var returned=new ProsperoLauncher(null,rustRoot,null);
++    resume.invoke(returned);
++    var worlds=returned.tick(0);
++    assert worlds[82].equals("Horizon / Worlds")&&worlds[86].contains("First");
++    assert ProsperoHorizon.consume("origin").isEmpty();
++    try{ProsperoHorizon.request("server","Example","bad\nextra",persisted.id,"");throw new AssertionError();}catch(java.io.IOException expected){}
++    System.out.println("PASS native catalog queue, number cycles, safe quick play and return to MCVR settings");
++    System.out.println("PASS Horizon settings, native content toggles, shader exclusivity, profile separation and request validation");
++   }finally{if(report==null)System.clearProperty("ps5.report.root");else System.setProperty("ps5.report.root",report);}
 +   Path home=rustRoot.resolve("native"),lease=rustRoot.resolve("lease"),account=home.resolve("accounts/"+uuid+".json");
 +   ProsperoHorizon.prepare(home,lease,signed,now);
 +   assert Files.readString(home.resolve("horizon-launcher.txt")).equals("last:Example\n");
@@ -13275,7 +13596,7 @@ index 0000000..27fd827
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..01ebe7e
+index 0000000..c4e61a7
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,79 @@
@@ -13333,9 +13654,9 @@ index 0000000..01ebe7e
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T156 S00 early.begin' "$tmp/psvr2.log")" = 5
++test "$(grep -c 'T158 S00 early.begin' "$tmp/psvr2.log")" = 5
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T156 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T158 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 2000' "$tmp/psvr2.log"
 +grep -q 'output.eye.height 2040' "$tmp/psvr2.log"
 +grep -q 'output.row.pixels 4096' "$tmp/psvr2.log"
@@ -13344,7 +13665,7 @@ index 0000000..01ebe7e
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T156 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T158 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"
@@ -13359,19 +13680,25 @@ index 0000000..01ebe7e
 +grep -q 'frame.acquires 100 ' "$tmp/psvr2.log"
 +grep -q 'frame.present.us 302 ' "$tmp/psvr2.log"
 diff --git a/tools/generate_theme_tokens.py b/tools/generate_theme_tokens.py
-index e358636..f24fa11 100644
+index e358636..55b9fc6 100644
 --- a/tools/generate_theme_tokens.py
 +++ b/tools/generate_theme_tokens.py
-@@ -7,6 +7,7 @@ def outputs():
+@@ -6,7 +6,8 @@ ROOT=Path(__file__).resolve().parents[1]
+ def outputs():
      t=json.loads((ROOT/'client/launcher/theme-tokens.json').read_text())
      hues=','.join('{'+','.join(map(str,h))+'}' for h in t['hues'])
-     native='// Generated by tools/generate_theme_tokens.py; do not edit.\n#pragma once\nnamespace prospero_theme {inline constexpr int hues[6][3]={'+hues+'};}\n'
+-    native='// Generated by tools/generate_theme_tokens.py; do not edit.\n#pragma once\nnamespace prospero_theme {inline constexpr int hues[6][3]={'+hues+'};}\n'
++    native='// Generated by tools/generate_theme_tokens.py; do not edit.\n#pragma once\nnamespace prospero_theme {inline constexpr int hues[][3]={'+hues+'};}\n'
 +    native=native.replace('namespace prospero_theme {', 'namespace prospero_theme {inline constexpr const char* names[]={' + ','.join(json.dumps(n) for n in t['names']) + '};\n')
      java='''// Generated by tools/generate_theme_tokens.py; do not edit.
  import java.util.*;
  final class ProsperoTheme {
-@@ -17,7 +18,10 @@ final class ProsperoTheme {
-   if(selected>0&&selected<6&&g>r&&g>b){int low=Math.min(r,b),span=g-low;int[] h=HUES[selected];value=(low+span*h[0]/255)<<16|(low+span*h[1]/255)<<8|(low+span*h[2]/255);}
+@@ -14,10 +15,13 @@ final class ProsperoTheme {
+  static final String[] NAMES=NAMES_VALUE;
+  static String color(int selected,int value){
+   int r=value>>16&255,g=value>>8&255,b=value&255;
+-  if(selected>0&&selected<6&&g>r&&g>b){int low=Math.min(r,b),span=g-low;int[] h=HUES[selected];value=(low+span*h[0]/255)<<16|(low+span*h[1]/255)<<8|(low+span*h[2]/255);}
++  if(selected>0&&selected<HUES.length&&g>r&&g>b){int low=Math.min(r,b),span=g-low;int[] h=HUES[selected];value=(low+span*h[0]/255)<<16|(low+span*h[1]/255)<<8|(low+span*h[2]/255);}
    return String.format(Locale.ROOT,"#%06x",value);
   }
 - static Map<String,String> web(int selected){return Map.of(WEB_VALUE);}

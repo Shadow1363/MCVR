@@ -364,11 +364,12 @@ inline void compose_content(Canvas& c) noexcept {
    for(int i=0;i<8&&start+i<count;i++){int x=70+(i%4)*450,y=342+(i/4)*272+slide,at=32+i*4;bool active=!top&&selected==start+i;if(active)selection(c,x,y,420,242);c.rounded(x,y,420,242,22,ink(active?0x1f3a2b:0x13291f));if(std::strcmp(fields[at+3].data(),"ADD")==0){c.rounded(x+184,y+118,52,6,3,ink(0xb6f2be));c.rounded(x+207,y+95,6,52,3,ink(0xb6f2be));}else{if(fields[i<7?96+i:125][0])content_icon(c,x+27,y+26,88,fields[i<7?96+i:125].data());else block(c,x+27,y+26,88,number(at+2));title(c,x+26,y+137,fields[at].data(),30,365);label(c,x+27,y+187,fields[at+1].data(),24,0x92b6a0);label(c,x+235,y+187,fields[at+3].data(),24,0xa7d4ae);}}
 #endif
  }else if(page==1||page==5){
+  const bool rust=page==5?!std::strcmp(fields[103].data(),"HORIZON"):!std::strncmp(fields[82].data(),"Horizon",7);
   label(c,70,185+slide,page==1?"Create instance":"Instance settings",64);
-  c.rounded(70,338+slide,620,548,28,ink(0x10221c));if(page==5&&fields[96][0])content_icon(c,275,402+slide,204,fields[96].data());else block(c,275,402+slide,204,page==1?number(24):number(18));title(c,105,690+slide,page==1?fields[22].data():fields[16].data(),42,540);label(c,108,761+slide,"Java Edition / instance",24,0x8db69a);
+  c.rounded(70,338+slide,620,548,28,ink(0x10221c));if(page==5&&fields[96][0])content_icon(c,275,402+slide,204,fields[96].data());else block(c,275,402+slide,204,page==1?number(24):number(18));title(c,105,690+slide,page==1?fields[22].data():fields[16].data(),42,540);label(c,108,761+slide,rust?"Horizon / Rust":"Java Edition / instance",24,0x8db69a);
   if(page==1){row_control(c,320+slide,"Version",fields[23].data(),row==0);row_control(c,430+slide,"Loader",fields[82].data(),row==1,true);row_control(c,540+slide,"Name",fields[22].data(),row==2);row_control(c,650+slide,"Icon","Choose instance icon",row==3);action(c,760,774+slide,1080,"Create & download",row==4,true);wrap(c,790,884+slide,fields[70].data(),1000,1);}
   else{row_control(c,310+slide,"Instance name",fields[16].data(),row==0);row_control(c,420+slide,"Instance icon",fields[96][0]?"Custom image  /  Choose built-in icon":"Choose instance icon",row==1);if(!std::strcmp(fields[103].data(),"VANILLA"))action(c,760,535+slide,1080,"Shaders",row==3);
-  else{action(c,760,535+slide,520,"Mods",row==2);action(c,1320,535+slide,520,"Shaders",row==3);}action(c,760,630+slide,520,"Resource packs",row==4);action(c,1320,630+slide,520,"Duplicate instance",row==7);action(c,760,820+slide,520,"Done",row==5,true);action(c,1320,820+slide,520,"Delete instance",row==6);mod_button(c,{21,760,520},725+slide,"Worlds",row==9,false);action(c,1320,725+slide,520,"Browser / reports",row==8);}
+  else{action(c,760,535+slide,520,"Mods",row==2);action(c,1320,535+slide,520,"Shaders",row==3);}action(c,760,630+slide,520,"Resource packs",row==4);action(c,1320,630+slide,520,rust?"Servers":"Duplicate instance",row==7);action(c,760,820+slide,520,"Done",row==5,true);action(c,1320,820+slide,520,"Delete instance",row==6);mod_button(c,{21,760,520},725+slide,"Worlds",row==9,false);action(c,1320,725+slide,520,rust?"Skins":"Browser / reports",row==8);}
  }else if(page==15){
   label(c,70,185,"MCVR browser & reports",54);title(c,75,265,fields[16].data(),30,1700);
   label(c,75,345,fields[107].data(),30,0xa9eab6);
@@ -681,8 +682,8 @@ inline void compose_content(Canvas& c) noexcept {
   label(c,768,441+slide,!std::strcmp(fields[71].data(),"HORIZON")?"Native Rust client":std::strcmp(fields[69].data(),"DEVELOPMENT")==0?"Development test":std::strcmp(fields[69].data(),"PENDING")==0?"Coming soon":"Java Edition",24,0x94b69f);
   const bool horizon=std::strcmp(fields[71].data(),"HORIZON")==0;
   const bool couch_accounts=std::strcmp(fields[71].data(),"COUCH")==0;
-  const char* actions[]={fields[6].data(),"Instance settings",horizon?fields[83].data():"Repair download",couch_accounts?"Guest accounts":"Play offline"};
-  int y=505;for(int i=0;i<4;i++){if(i==3&&!couch_accounts&&std::strcmp(fields[71].data(),"OFFLINE")!=0)continue;action(c,760,y+slide,1080,actions[i],row==i,i==0&&std::strcmp(fields[69].data(),"PENDING")!=0);y+=100;}
+  const char* actions[]={fields[6].data(),"Instance settings",horizon?fields[83].data():"Repair download",horizon?"Controls and graphics":couch_accounts?"Guest accounts":"Play offline"};
+  int y=505;for(int i=0;i<4;i++){if(i==3&&!horizon&&!couch_accounts&&std::strcmp(fields[71].data(),"OFFLINE")!=0)continue;action(c,760,y+slide,1080,actions[i],row==i,i==0&&std::strcmp(fields[69].data(),"PENDING")!=0);y+=100;}
   if(y<920)wrap(c,790,y+8+slide,fields[65].data(),1000,1);
  }else if(page==10){
   if(number(93)==1||number(93)==2)icon_selector(c);else scrolling_list(c,true);
@@ -858,7 +859,7 @@ inline void overlays(Canvas& c) noexcept {
  }
 }
 inline void compose(Canvas& c) noexcept {
- animating=false;last_draw_time=now_ms();prospero_palette::selected=std::clamp(number(104),0,5);
+ animating=false;last_draw_time=now_ms();prospero_palette::selected=std::clamp(number(104),0,int(std::size(prospero_theme::names))-1);
 #ifdef PROSPERO_TOOLKIT
  c.context(fields,pressed_at);
 #endif
@@ -924,7 +925,7 @@ inline void compose(Canvas& c) noexcept {
   swap_selector(selector_base);prospero_ui::outgoing=true;compose_content(c);prospero_ui::outgoing=false;swap_selector(selector_base);
   list.pop_clip();compose_content(c);list.push_clip({0,155,1920,850});
  }else if(page==10||page==13){
-  bool theme_preview=page==10&&number(93)==8;float reveal=selector_reveal.value(now_ms());if(selector_reveal.moving(now_ms()))animating=true;
+  bool theme_preview=page==10&&(number(93)==8||number(93)==5);float reveal=selector_reveal.value(now_ms());if(selector_reveal.moving(now_ms()))animating=true;
   swap_selector(selector_base);prospero_ui::outgoing=true;compose_content(c);prospero_ui::outgoing=false;swap_selector(selector_base);
   if(selector_depth==2){list.pop_clip();list.rounded_rect({0,0,1920,1080},0,prospero_ui::themed(0x000000,0.55f));list.push_clip({0,155,1920,850});swap_selector(selector_parent);prospero_ui::outgoing=true;compose_content(c);prospero_ui::outgoing=false;swap_selector(selector_parent);}
   list.pop_clip();if(!theme_preview)list.rounded_rect({0,0,1920,1080},0,prospero_ui::themed(0x000000,0.55f*reveal));list.push_clip({0,155,1920,850});
@@ -1010,7 +1011,7 @@ inline void pointer_input(int x,int y,bool click)noexcept{
 #endif
   std::string_view world_mode=page==19?fields[82].data():"";
   int world_layout=world_mode=="GAMES"?1:world_mode=="BROWSE"?2:world_mode=="INSTALLED"?3:0;
-  auto hit=desktop_hit(page,x,y,page==0?number(14):page==19?world_layout:number(84),page==0?number(13):(page==12||page==19)?number(93):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,false,
+  auto hit=desktop_hit(page,x,y,page==0?number(14):page==19?world_layout:number(84),page==0?number(13):(page==12||page==19)?number(93):number(83),layout_slide,std::strcmp(fields[71].data(),"OFFLINE")==0||std::strcmp(fields[71].data(),"COUCH")==0||std::strcmp(fields[71].data(),"HORIZON")==0,std::strcmp(fields[103].data(),"INSTALLED")==0,fields[95][0]!=0,std::strcmp(fields[71].data(),"LOCAL")==0,std::strcmp(fields[1].data(),"ON")==0,settings_offset,false,
       false,!std::strcmp(fields[103].data(),"VANILLA"),
       !std::strcmp(fields[123].data(),"GRID"),fields[124][0],!std::strcmp(fields[123].data(),"ICONS"));
 #ifdef PROSPERO_TOOLKIT
@@ -1135,7 +1136,7 @@ inline bool update() noexcept {
  }
  if(!pad_connected||connection_changed)pad_light_theme=-1;
  if(pad_connected&&online.load(std::memory_order_acquire)&&!exit_requested.load()){
-  const int theme=std::clamp(number(104),0,5);
+  const int theme=std::clamp(number(104),0,int(std::size(prospero_theme::names))-1);
   if(theme!=pad_light_theme){
    const auto rgb=prospero_palette::controller_rgb[theme];
    const std::uint8_t color[]={std::uint8_t(rgb>>16),std::uint8_t(rgb>>8),std::uint8_t(rgb),0};

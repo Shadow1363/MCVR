@@ -105,8 +105,8 @@ public final class ProsperoLibrary {
   if(extra!=null&&extra.length==3)state.settings.inputExtras=extra=Arrays.copyOf(extra,5);
   if(extra==null||extra.length!=5||extra[0]<0||extra[0]>=ProsperoInput.KEYBOARD.size()
      ||Arrays.stream(extra,1,5).anyMatch(code->!ProsperoInput.CODES.contains(code)))state.settings.inputExtras=new int[5];
-  if(state.settings.theme<0||state.settings.theme>5)state.settings.theme=0;
-  if(state.settings.background<1||state.settings.background>10)state.settings.background=5;
+  if(state.settings.theme<0||state.settings.theme>=ProsperoTheme.NAMES.length)state.settings.theme=0;
+  if(state.settings.background<1||state.settings.background>13)state.settings.background=5;
   if(state.settings.resolution<0||state.settings.resolution>=RESOLUTIONS.length||state.settings.workers<1||state.settings.workers>6)throw new IOException();
  }
  static String localPlayerName(String name)throws IOException {

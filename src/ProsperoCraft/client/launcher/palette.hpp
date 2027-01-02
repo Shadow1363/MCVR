@@ -14,13 +14,15 @@ inline constexpr std::uint32_t controller_rgb[]={
  0xeb0e41, // Rose
  0xf05500, // Amber
  0x2a2a2a, // Graphite
+ 0x00bd83, // Mint
+ 0xff3821, // Coral
 };
 static_assert(sizeof(controller_rgb)/sizeof(controller_rgb[0])==
               sizeof(prospero_theme::hues)/sizeof(prospero_theme::hues[0]));
 // Recolor the launcher's green design tokens, preserving luminance structure.
 // Images, warning reds, and positive Done buttons retain their own colors.
 inline std::uint32_t rgb(std::uint32_t value){
- if(selected<0||selected>5)return value;
+ if(selected<0||selected>=int(sizeof(controller_rgb)/sizeof(controller_rgb[0])))return value;
  int r=(value>>16)&255,g=(value>>8)&255,b=value&255;
  if(g<=r||g<=b)return value;
  if(selected==0){

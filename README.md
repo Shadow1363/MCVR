@@ -5,17 +5,21 @@
   <p><a href="#hybrid-vr-and-tv">Hybrid</a> · <a href="#four-player-split-screen">TV co-op</a> · <a href="#ps-vr2-gameplay">VR gameplay</a> · <a href="#first-launch">First launch</a> · <a href="#controls">Controls</a> · <a href="docs/COMPATIBILITY.md">Mods</a> · <a href="SUPPORT.md">Report a bug</a> · <a href="docs/BUILD.md">Build</a></p>
 </div>
 
-**[MCVR v1.22 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.22/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v1.22/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
+**[MCVR v1.23 · Download for PS5](https://github.com/Shadow1363/MCVR/releases/download/v1.23/PPSA73642.zip)** — [Shader guide](#shaders-experimental) · [SHA-256](https://github.com/Shadow1363/MCVR/releases/download/v1.23/SHA256SUMS) · [Roadmap](docs/ROADMAP.md) · [Build history](history/README.md)
 
-## Minecraft 26.4 and Horizon (Rust)
+## Horizon instance settings and PS VR2 compatibility
 
-For **26.4 or 26.4.1**, create a new **Vanilla** or **Fabric** instance. Both versions are experimental. Keep **Fabric MCVR on 26.3** for PS VR2, split screen and minigames.
+**Horizon (Rust) 26.4.1 remains experimental.** Link your Microsoft account with **MCVR login**, then use **Open as**. After setup, Play skips the extra profile screen. In **Instance settings**, manage native mods, shaders, resource packs and skins, or open saved worlds and servers. Choose **Refresh catalog and return** to load a list. Press **Triangle** to apply queued changes or let Play apply them.
 
-**Horizon (Rust)** runs the native 26.4.1 client. To reuse your Minecraft session, sign in to MCVR, create a Horizon instance, turn **MCVR login** on and select **Open as** with your player name. Horizon still handles its profile screen and first game download. Horizon entries share worlds by profile, separately from Java instances.
+**Controls and graphics** includes rumble, adaptive triggers, look sensitivity, render scale and dynamic resolution. **Quit Game** returns to MCVR. Refresh and Apply briefly switch to Horizon in the background, so the screen can go dark. Initial downloads and some game settings still use Horizon’s interface. Instances linked to the same player share Horizon data. Java mods are incompatible with Rust.
+
+**PS VR2 on 14.xx** gains the firmware compatibility changes from [Ghost-VR 1.4.16](https://github.com/theghostonline1/Ghost-VR/releases/tag/v1.4.16). Support remains experimental across firmware revisions. Use **Fabric MCVR on 26.3** for VR, split screen and minigames. With the headset ready, press **L3 + R3** in the launcher. [Join Discord for help](https://discord.gg/3QaDcshhmY).
+
+Try the Mint and Coral themes and preview three new animated backgrounds before saving. On regular Java instances, Square opens controller settings. Fabric MCVR keeps its existing shortcut.
+
+Vanilla and Fabric on 26.4 and 26.4.1 remain experimental.
 
 Only enable MCVR login on a trusted console. It can save a temporary Minecraft session in `/data/horizon/accounts` until you reopen MCVR. Your Microsoft refresh token stays in MCVR. Existing Horizon logins are preserved.
-
-**PS VR2 on firmware 14.xx is experimental and may not work.** [Join Discord to help test](https://discord.gg/3QaDcshhmY).
 
 [Horizon setup and troubleshooting](docs/HORIZON-TEST.md)
 
@@ -129,7 +133,7 @@ Assign each DualSense to a different PS5 user and choose **Fabric MCVR**. Leave 
 
 **Creative inventory search** · Each couch player now has a separate item grid and tab cache. P2–P4 get an on-screen keyboard on the Search tab. P1 can keep using a physical keyboard. Press L3 to reopen the overlay, move with the left stick or D-pad, type with Cross and apply with R2. Circle cancels.
 
-**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v1.22/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
+**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v1.23/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
 
 **VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
@@ -144,7 +148,7 @@ MCVR combines the ProsperoCraft launcher, Ghost-VR tracking and Vivecraft motion
 ## First launch
 
 > [!IMPORTANT]
-> MCVR v1.22 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v1.22) for this build.
+> MCVR v1.23 uses **PPSA73642** and a separate library. MCVR builds before Test 16 and ProsperoCraft use **PPSA99874**. Keep your earlier installation and back up worlds before testing. An empty instance list on this edition's first launch is expected. See the [release notes and checksums](https://github.com/Shadow1363/MCVR/releases/tag/v1.23) for this build.
 
 You need a PS5 configured for compatible native homebrew and your own Minecraft Java Edition account. VR requires PS VR2 and both Sense controllers. Minecraft game files are not included.
 
@@ -162,7 +166,7 @@ Upload a shader pack ZIP under **Shaders** through the browser manager. Join you
 
 ### Performance
 
-MCVR defaults to an 8 GB Java heap and 60 FPS with 120 Hz reprojection. In v1.22, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
+MCVR defaults to an 8 GB Java heap and 60 FPS with 120 Hz reprojection. In v1.23, open **VR Settings → PS VR2 & Sense → Display & Frame Gen** and choose **Native 90 Hz** or **Native 120 Hz**. Restart VR to apply. Both choices persist after successful initialization. Start with 1024 pixels per eye and **Reduce TV updates** on.
 
 Enable **FPS overlay** to see rendered, generated and submitted stereo frames per second. [Lossless 2x or 4x](lsfg/README.md) is an opt-in experiment that requires your own compatible Lossless.dll. See [FPS measurement](docs/COMPATIBILITY.md#reading-fps-in-vr).
 

@@ -5,7 +5,9 @@
     "Amethyst",
     "Rose",
     "Amber",
-    "Graphite"
+    "Graphite",
+    "Mint",
+    "Coral"
   ],
   "hues": [
     [
@@ -37,6 +39,16 @@
       150,
       150,
       150
+    ],
+    [
+      20,
+      232,
+      173
+    ],
+    [
+      255,
+      107,
+      80
     ]
   ],
   "web": {
