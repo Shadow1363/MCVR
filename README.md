@@ -133,7 +133,7 @@ Assign each DualSense to a different PS5 user and choose **Fabric MCVR**. Leave 
 
 **Creative inventory search** · Each couch player now has a separate item grid and tab cache. P2–P4 get an on-screen keyboard on the Search tab. P1 can keep using a physical keyboard. Press L3 to reopen the overlay, move with the left stick or D-pad, type with Cross and apply with R2. Circle cancels.
 
-**[Profile skins for TV co-op](https://github.com/Shadow1363/MCVR/blob/v1.23/couchcraft/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
+**[Profile skins for TV co-op](https://github.com/Shadow1363/Couchcraft/blob/main/README.md#profile-skins)** · Give a guest a Java username to load its public skin and cache it for offline play. **Mojang skin lookup** is on by default. Turn it off in Couch Co-op before guests join to keep their names local. For a custom override, place a 64×64 or 64×32 PNG such as `Player2.png` in the instance’s `game/cachedImages/skins/` folder. Skins leave guest inventories and account identities unchanged.
 
 **VR features** · [Optional stereo frame generation](lsfg/README.md), persistent 120 Hz and a gameplay FPS overlay. Adaptive 4x reduces the multiplier when game rendering slows down.
 
@@ -210,6 +210,6 @@ Open **Browser uploads / Reports** on an instance and scan the QR code. Choose *
 
 ## Source and credits
 
-[Credits and artwork](CREDITS.md) · [Build instructions](docs/BUILD.md) · [Pinned revisions](sources.json) · [License](LICENSE) · [Notices](NOTICE)
+[Credits and artwork](CREDITS.md) · [Build instructions](docs/BUILD.md) · [Standalone mod repositories](docs/MODS.md) · [Pinned revisions](sources.json) · [License](LICENSE) · [Notices](NOTICE)
 
 Built on [ProsperoCraft](https://github.com/mateo-cogeanu/ProsperoCraft), [Vivecraft](https://github.com/Vivecraft/VivecraftMod), [Ghost-VR](https://theghostonline.dev/theghostonline/Ghost-VR) and the [PS5 Java runtime](https://github.com/mateo-cogeanu/ps5-java25-homebrew). MCVR is an independent community project, unaffiliated with Sony, Mojang or Microsoft.

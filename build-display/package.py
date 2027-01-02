@@ -77,13 +77,13 @@ for group in ('331','332'):
 # ProsperoBuild.VERSION gates 341 Fabric startup. Keep the upstream compatibility version.
 identity=f'app_version=01.000.341\ntitle_id={title}\n'.encode()
 (j/'classes/prosperocraft-build.properties').write_bytes(identity)
-assert 'BUILD SUCCESSFUL' in (w/'fabric108.log').read_text()
-assert 'PASS inventory button and 500 sort plans' in (w/'couch159.log').read_text()
-assert 'PASS Vivecraft loaded, TV seats and headset transitions' in (w/'couch159.log').read_text()
-assert 'PASS hybrid renderer mixins and headset state restoration' in (w/'couch159.log').read_text()
-assert 'BUILD SUCCESSFUL' in (w/'couch159.log').read_text()
+assert 'BUILD SUCCESSFUL' in (w/'vivecraft-mod.log').read_text()
+assert 'PASS inventory button and 500 sort plans' in (w/'couch-mods.log').read_text()
+assert 'PASS Vivecraft loaded, TV seats and headset transitions' in (w/'couch-mods.log').read_text()
+assert 'PASS hybrid renderer mixins and headset state restoration' in (w/'couch-mods.log').read_text()
+assert 'BUILD SUCCESSFUL' in (w/'couch-mods.log').read_text()
 for check in ('PASS spectator bumpers with closed menu','PASS shared forcefield texture mixin','PASS Lava Rises hold threshold, lobby gate, cancel, single start'):
- assert check in (w/'couch159.log').read_text()
+ assert check in (w/'couch-mods.log').read_text()
 assert 'integrity: valid' in (w/'link2.log').read_text()
 
 base=Path('inputs/341/PPSA99874.zip')
@@ -153,41 +153,41 @@ with ZipFile(base) as src,ZipFile(BytesIO(src.read('PPSA99874/assets/java25/clie
   if item.filename not in classes:new.writestr(item,identity if item.filename=='prosperocraft-build.properties' else old.read(item))
  for name,data in sorted(classes.items()):new.writestr(ZipInfo(name),data,ZIP_DEFLATED)
 couch=j/'ports/couchcraft-mcvr.jar'
-shutil.copyfile('couchcraft/build/libs/couchcraft-0.2.0+mcvr.44.jar',couch)
+shutil.copyfile('mods/Couchcraft/build/libs/couchcraft-0.2.0+mcvr.44.jar',couch)
 organizer=j/'ports/organiz-inventory.jar'
-shutil.copyfile('couchcraft/build/libs/organiz-inventory.jar',organizer)
+shutil.copyfile('mods/Organiz-Inventory/build/libs/organiz-inventory.jar',organizer)
 with ZipFile(organizer) as inventory:
  assert not inventory.testzip() and json.loads(inventory.read('fabric.mod.json'))['id']=='organiz_inventory'
  assert 'dev/mcvr/organize/mixin/InventoryMixin.class' in inventory.namelist()
  assert json.loads(inventory.read('fabric.mod.json'))['entrypoints']['modmenu']==['dev.mcvr.organize.ModMenuIntegration']
  assert all('dev/mcvr/organize/'+name+'.class' in inventory.namelist() for name in ['SortSettings','OrganizerScreen','ModMenuIntegration'])
  assert not any(name.startswith('com/terraformersmc/') for name in inventory.namelist())
- assert 'PASS saved organizer settings' in (w/'couch159.log').read_text()
+ assert 'PASS saved organizer settings' in (w/'couch-mods.log').read_text()
  assert not any(n.startswith('dev/couchcraft/') for n in inventory.namelist())
 playit=j/'ports/mcvr-playit.jar'
-shutil.copyfile('couchcraft/build/libs/mcvr-playit.jar',playit)
+shutil.copyfile('mods/MCVR-Playit/build/libs/mcvr-playit.jar',playit)
 with ZipFile(playit) as lan:
  assert not lan.testzip() and json.loads(lan.read('fabric.mod.json'))['id']=='mcvr_playit'
  assert {'PLAYIT-LICENSE.txt','dev/mcvr/lan/mixin/LanMixin.class','gg/playit/PlayitAgent.class','dev/mcvr/lan/LanSession.class'} <= set(lan.namelist())
- assert 'PASS LAN port fallback and loopback' in (w/'couch159.log').read_text()
+ assert 'PASS LAN port fallback and loopback' in (w/'couch-mods.log').read_text()
  for hook in ['LanPortMixin','ListenerAccess','WorldPortMixin']:
   assert 'dev/mcvr/lan/mixin/'+hook+'.class' in lan.namelist()
  assert 'dev/mcvr/lan/DiscordListing.class' in lan.namelist()
  assert lan.read('mcvr-discord-url.txt').strip().startswith(b'https://')
- assert 'PASS LAN lifecycle and mixin' in (w/'couch159.log').read_text()
+ assert 'PASS LAN lifecycle and mixin' in (w/'couch-mods.log').read_text()
 # Test 116 captured a null world during field initialization, crashing on the first fireball.
 bytecode=subprocess.check_output(['javap','-classpath',str(couch),'-c','-p','dev.couchcraft.context.BedWars'],text=True)
 assert bytecode.index('Field level:Lnet/minecraft/server/level/ServerLevel;') < bytecode.index('BedUtilities."<init>"')
 with ZipFile(couch) as jar:
- assert "PASS minigame host commands and mass kill guard" in (w/"couch159.log").read_text()
+ assert "PASS minigame host commands and mass kill guard" in (w/"couch-mods.log").read_text()
  assert "dev/couchcraft/mixin/MinigameCommandMixin.class" in jar.namelist()
- assert "PASS BedWars tool progression and colored death notices" in (w/"couch159.log").read_text()
- assert "PASS BedWars stack validation, mob limits and dragon bounds" in (w/"couch159.log").read_text()
- assert "PASS BedWars teams, build bounds, schedule, Airshow map and server mixins" in (w/"couch159.log").read_text()
+ assert "PASS BedWars tool progression and colored death notices" in (w/"couch-mods.log").read_text()
+ assert "PASS BedWars stack validation, mob limits and dragon bounds" in (w/"couch-mods.log").read_text()
+ assert "PASS BedWars teams, build bounds, schedule, Airshow map and server mixins" in (w/"couch-mods.log").read_text()
  for name in ("BedWars","BedShop","BedUtilities"): assert "dev/couchcraft/context/"+name+".class" in jar.namelist()
- assert "PASS arena pearl border and normal impact checks" in (w/"couch159.log").read_text()
- assert "PASS SkyWars owner, AI, explosion, snowball and egg mixins" in (w/"couch159.log").read_text()
- assert "PASS strongest sword, blocks and spare bow in backpack" in (w/"couch159.log").read_text()
+ assert "PASS arena pearl border and normal impact checks" in (w/"couch-mods.log").read_text()
+ assert "PASS SkyWars owner, AI, explosion, snowball and egg mixins" in (w/"couch-mods.log").read_text()
+ assert "PASS strongest sword, blocks and spare bow in backpack" in (w/"couch-mods.log").read_text()
  assert 'gg/playit/PlayitAgent.class' not in jar.namelist()
  assert 'dev/couchcraft/context/SkyWarsMenu.class' in jar.namelist()
  for entry in ['data/skywars/kits.json','previews/stonehenge.png','previews/vahido.png']:
@@ -201,16 +201,16 @@ with ZipFile(couch) as jar:
   if icon.exists():assert jar.read('assets/couchcraft/textures/minigames/'+game+'/pack.png')==icon.read_bytes()
  assert b'deleteLevel' in jar.read('dev/couchcraft/context/MatchReturn.class')
  assert 'dev/couchcraft/context/JoinDelay.class' in jar.namelist()
- assert 'PASS local join delay' in (w/'couch159.log').read_text()
- assert 'PASS victory return' in (w/'couch159.log').read_text()
- assert 'PASS flooded arena model' in (w/'couch159.log').read_text()
+ assert 'PASS local join delay' in (w/'couch-mods.log').read_text()
+ assert 'PASS victory return' in (w/'couch-mods.log').read_text()
+ assert 'PASS flooded arena model' in (w/'couch-mods.log').read_text()
  for hook in ('LavaLevelMixin','LavaContactMixin'):
   assert hook in json.loads(jar.read('couchcraft.mixins.json'))['client']
   assert 'dev/couchcraft/mixin/'+hook+'.class' in jar.namelist()
  assert b'waterTicksSkipped' in jar.read('dev/couchcraft/context/LavaFront.class')
  assert 'MinigamesTitleMixin' in json.loads(jar.read('couchcraft.mixins.json'))['client']
  assert b'createCouchGame' in jar.read('dev/couchcraft/gui/MinigamesScreen.class')
- assert 'PASS Minigames title mixin' in (w/'couch159.log').read_text()
+ assert 'PASS Minigames title mixin' in (w/'couch-mods.log').read_text()
  assert 'WorldBorderRendererMixin' in json.loads(jar.read('couchcraft.mixins.json'))['client']
  assert b'shareForcefield' in jar.read('dev/couchcraft/mixin/WorldBorderRendererMixin.class')
  assert b'trigger setup set ' in jar.read('dev/couchcraft/input/PadController$Match.class')
@@ -256,7 +256,7 @@ with ZipFile(couch) as jar:
  assert b'ps5-slot:' in jar.read('dev/couchcraft/input/Gamepad.class')
  assert jar.read('LICENSE')==Path('notices/Couchcraft-MIT.txt').read_bytes()
 mod=j/'ports/vivecraft-psvr2.jar'
-shutil.copyfile(next(Path('VivecraftMod/build/libs').glob('*fabric.jar')),mod)
+shutil.copyfile(next(Path('mods/Vivecraft-PSVR2/build/libs').glob('*fabric.jar')),mod)
 art={'icon0.png':w/'icon0.png','pic0.dds':w/'mcvr.dds','pic1.dds':w/'mcvr.dds'}
 for name,path in art.items(): shutil.copyfile(path,app/'sce_sys'/name)
 param=app/'sce_sys/param.json'
@@ -265,7 +265,7 @@ metadata.update(attribute=0x62000000, attribute3=0x4080c40,titleId=title,concept
 metadata['localizedParameters']['en-US']['titleName']='MCVR'
 param.write_text(json.dumps(metadata,indent=2)+'\n')
 # Preserve relative links in the packaged credits.
-credits=['CREDITS.md','couchcraft/src/playit/resources/PLAYIT-LICENSE.txt','NOTICE','LICENSE','sources.json','src/ProsperoCraft/NOTICE','src/ProsperoCraft/LICENSE','src/Ghost-VR/LICENSE','src/Ghost-VR/THIRD_PARTY_NOTICES.md','src/VivecraftMod/LICENSE.md']
+credits=['CREDITS.md','mods/MCVR-Playit/src/main/resources/PLAYIT-LICENSE.txt','NOTICE','LICENSE','sources.json','src/ProsperoCraft/NOTICE','src/ProsperoCraft/LICENSE','src/Ghost-VR/LICENSE','src/Ghost-VR/THIRD_PARTY_NOTICES.md','mods/Vivecraft-PSVR2/LICENSE.md']
 credits.extend(str(p) for p in Path('notices').iterdir() if p.is_file() and not p.name.startswith('.'))
 for path in credits:
  dst=app/'licenses/MCVR'/path
@@ -273,7 +273,7 @@ for path in credits:
  shutil.copyfile(path,dst)
 shutil.copytree('Ghost-VR/LICENSES',app/'licenses/MCVR/src/Ghost-VR/LICENSES',dirs_exist_ok=True)
 shutil.copyfile('ProsperoCraft/NOTICE',app/'licenses/ProsperoCraft-NOTICE.txt')
-for path,name in [('Ghost-VR/LICENSE','Ghost-VR-LICENSE.txt'),('Ghost-VR/THIRD_PARTY_NOTICES.md','Ghost-VR-NOTICES.md'),('VivecraftMod/LICENSE.md','Vivecraft-LICENSE.md')]:
+for path,name in [('Ghost-VR/LICENSE','Ghost-VR-LICENSE.txt'),('Ghost-VR/THIRD_PARTY_NOTICES.md','Ghost-VR-NOTICES.md'),('mods/Vivecraft-PSVR2/LICENSE.md','Vivecraft-LICENSE.md')]:
  shutil.copyfile(path,app/'licenses'/name)
 (app/'licenses/PSVR2-TEST.txt').write_text("""MCVR PS VR2 Test 160. Includes Test 121 firmware support and MCVR-managed Horizon profiles. No upstream endorsement.
 ProsperoCraft 01.000.341 modified with a VR startup bridge and optional Fabric mod selection.

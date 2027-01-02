@@ -10,7 +10,7 @@ Use a separate PS5 user for each DualSense. Have guests press Options and choose
 
 Start with the v0.8 hybrid setup and test Sodium alone first. Test 54 also allows Sodium Extra, Vitrail and ImmediatelyFast. Use the optional [shader preset](MOD-PRESET.md) and check each TV view and both headset eyes before keeping a pack enabled. Iris and Controlify remain excluded.
 
-To run both desktop checks with a local jar, use `VivecraftMod/gradlew -p couchcraft creativeChecks hybridChecks -PsodiumJar=/absolute/path/to/sodium.jar`. Check actual chunk visibility, independent inventories and headset tracking on console before combining loaders.
+To run both desktop checks with a local jar, use `mods/Couchcraft/gradlew -p mods/Couchcraft -PmcvrIntegration creativeChecks hybridChecks -PsodiumJar=/absolute/path/to/sodium.jar`. Check actual chunk visibility, independent inventories and headset tracking on console before combining loaders.
 
 ## TV output with the headset worn
 
@@ -41,4 +41,4 @@ Keep the app open after a problem. Check port 8765 on the console for `/startup-
 
 ## Desktop checks
 
-After building the matching Vivecraft Fabric jar, run `VivecraftMod/gradlew -p couchcraft build hybridChecks` with Java 25. These checks load both mods and exercise the guest switch with simulated VR flags. They do not start a headset, present GPU frames or establish console performance.
+After building the matching Vivecraft Fabric jar, run `mods/Couchcraft/gradlew -p mods/Couchcraft -PmcvrIntegration build hybridChecks` with Java 25. These checks load both mods and exercise the guest switch with simulated VR flags. They do not start a headset, present GPU frames or establish console performance.

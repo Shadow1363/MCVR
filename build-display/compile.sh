@@ -54,8 +54,5 @@ clang++ "${flags[@]}" -std=c++20 -Wall -Wextra -Werror -fno-exceptions -fno-rtti
 "$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -d "$w/shim17" ProsperoCraft/client/java17_bootstrap/fabric-compat/{Messager,Diagnostic}.java
 "$JAVA_HOME/bin/jar" cf "$w/mixin-logging.jar" -C "$w/shim17" javax
 w=build-display
-compat=ProsperoCraft/client/java17_bootstrap/mcvr-compat
-mixin=${MCVR_MIXIN_JAR:-"$HOME/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.4+mixin.0.8.7/5f66cc9f59b8efaa942155a3d5a30599bf6640dd/sponge-mixin-0.17.4+mixin.0.8.7.jar"}
-test "$(shasum -a 256 "$mixin" | cut -d ' ' -f 1)" = 1f0ae44db7295f8626f33b1dc0ad7f043d8954a8d6847247875fcc5dfcecc934
-"$JAVA_HOME/bin/javac" --release 17 -proc:none -cp "$mixin" -d "$w/compat17" "$compat/OfflineUpdates.java"
-"$JAVA_HOME/bin/jar" cf "$w/mcvr-java17-compat.jar" -C "$w/compat17" mcvr/java17/mixin/OfflineUpdates.class -C "$compat" fabric.mod.json -C "$compat" mcvr-java17.mixins.json
+mods/MCVR-Java17-Compat/build.sh
+cp mods/MCVR-Java17-Compat/build/mcvr-java17-compat.jar "$w/mcvr-java17-compat.jar"

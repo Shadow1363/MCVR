@@ -6,14 +6,14 @@ w=build-display
 j=$w/PPSA99874/assets/java25
 java -Xverify:all "$w/BootstrapIsolationTest.java" "$w/classes17/HelloLts.class"
 javac -d "$w/test" ProsperoCraft/tests/psvr2/LauncherTest.java -cp "$w/classes:$j/client-probe.jar:$j/client/jars/*"
-java -ea -cp "$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*" LauncherTest VivecraftMod/build/libs/*fabric.jar
+java -ea -cp "$w/test:$w/classes:$j/client-probe.jar:$j/client/jars/*" LauncherTest mods/Vivecraft-PSVR2/build/libs/*fabric.jar
 sh ProsperoCraft/tests/psvr2/run.sh
 PS5_SDK="$PWD/inputs/ps5-payload-sdk" sh ProsperoCraft/tests/psvr2/check-sdk.sh
-mod=$(echo VivecraftMod/build/libs/*fabric.jar)
+mod=$(echo mods/Vivecraft-PSVR2/build/libs/*fabric.jar)
 python3 support/test_shader_ui.py "$mod"
-javac -cp "$mod" -d "$w/test" VivecraftMod/tests/psvr2/SenseHandTest.java
+javac -cp "$mod" -d "$w/test" mods/Vivecraft-PSVR2/tests/psvr2/SenseHandTest.java
 java -ea -cp "$w/test:$mod" org.vivecraft.client_vr.provider.psvr2.SenseHandTest
-javac -cp "$mod" -d "$w/test" VivecraftMod/tests/psvr2/FrameStatsTest.java
+javac -cp "$mod" -d "$w/test" mods/Vivecraft-PSVR2/tests/psvr2/FrameStatsTest.java
 java -ea -cp "$w/test:$mod" org.vivecraft.client_vr.provider.psvr2.FrameStatsTest
 c++ -std=c++20 -Wall -Wextra -Werror ProsperoCraft/tests/psvr2/heap.cpp -o "$w/test/heap"
 javac -cp "$w/classes" -d "$w/test" ProsperoCraft/tests/psvr2/HeapTest.java

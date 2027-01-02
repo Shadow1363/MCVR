@@ -14,6 +14,11 @@ def export(tag, target):
     prefix = 'MCVR-' + tag + '/'
     manifest = json.loads(subprocess.check_output(['git', 'show', tag + ':sources.json']))
     trees = {'.': tag, **{project: data['tree'] for project, data in manifest.items()}}
+    # Export the tag's exact submodule revisions, regardless of each working branch.
+    for entry in subprocess.check_output(['git', 'ls-tree', '-r', tag], text=True).splitlines():
+        mode, kind, sha, path = entry.split(maxsplit=3)
+        if kind == 'commit' and path.startswith('mods/'):
+            trees[path] = sha
     with tarfile.open(target, 'x:gz', compresslevel=3) as output:
         for repo, tree in trees.items():
             root = prefix if repo == '.' else prefix + repo + '/'

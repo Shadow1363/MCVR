@@ -1,0 +1,15 @@
+[submodule "mods/Couchcraft"]
+	path = mods/Couchcraft
+	url = https://github.com/Shadow1363/Couchcraft.git
+[submodule "mods/MCVR-Java17-Compat"]
+	path = mods/MCVR-Java17-Compat
+	url = https://github.com/Shadow1363/MCVR-Java17-Compat.git
+[submodule "mods/MCVR-Playit"]
+	path = mods/MCVR-Playit
+	url = https://github.com/Shadow1363/MCVR-Playit.git
+[submodule "mods/Organiz-Inventory"]
+	path = mods/Organiz-Inventory
+	url = https://github.com/Shadow1363/Organiz-Inventory.git
+[submodule "mods/Vivecraft-PSVR2"]
+	path = mods/Vivecraft-PSVR2
+	url = https://github.com/Shadow1363/Vivecraft-PSVR2.git

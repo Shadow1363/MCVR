@@ -13,6 +13,19 @@ verify = sys.argv[1:] == ['--verify']
 if sys.argv[1:] and not verify:
     raise SystemExit('Usage: python3 restore.py [--verify]')
 
+if (root / '.git').exists():
+    if not verify:
+        subprocess.run(['git', '-C', root, 'submodule', 'update', '--init', '--recursive'], check=True)
+    pins = subprocess.check_output(['git', '-C', root, 'ls-files', '--stage', 'mods/'], text=True)
+    for entry in pins.splitlines():
+        mode, sha, _, path = entry.split(maxsplit=3)
+        if mode != '160000':
+            continue
+        actual = subprocess.check_output(['git', '-C', root / path, 'rev-parse', 'HEAD'], text=True).strip()
+        if actual != sha:
+            raise SystemExit(f'{path} is missing or differs from {sha}. Run git submodule update --init --recursive.')
+        print(path, sha, 'verified')
+
 for name, info in sources.items():
     project = root / name
     patch = root / 'patches' / (name + '.patch')

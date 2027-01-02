@@ -2,7 +2,7 @@
 
 The [source overlay](../src) contains each modified file in full. [sources.json](../sources.json) pins the upstream repositories, base revisions and final Git tree IDs. Each project retains its upstream licensing and attribution.
 
-From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the four [cumulative patches](../patches) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The restored project directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
+Clone with `git clone --recurse-submodules` or initialize the [mod repositories](MODS.md) with `git submodule update --init --recursive`. From a fresh clone run `python3 restore.py` to fetch the pinned bases, apply the three [cumulative patches](../patches) and verify the reconstructed trees. Run `python3 restore.py --verify` with existing checkouts to validate the patches using temporary indexes. The three reconstructed directories are ignored by the parent repository. Update the overlay, patches and manifest together for future releases.
 
 The [LSFG backend](../lsfg) builds from source with Vulkan headers. Set `VK_INCLUDE` to the directory containing `vulkan/vulkan.h` before running compile.sh. Building MCVR requires no proprietary shader file.
 
@@ -45,8 +45,10 @@ python3 minigames/tools/test_chest_slots.py
 python3 minigames/tools/test_arena_rules.py
 python3 minigames/tools/test_hunger.py
 python3 minigames/tools/test_tumble.py
-(cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric108.log 2>&1
-VivecraftMod/gradlew --no-daemon -p couchcraft build hybridChecks > build-display/couch159.log 2>&1
+(cd mods/Vivecraft-PSVR2 && ./gradlew --no-daemon :fabric:build) > build-display/vivecraft-mod.log 2>&1
+(cd mods/Organiz-Inventory && ./gradlew --no-daemon build)
+(cd mods/MCVR-Playit && ./gradlew --no-daemon build)
+(cd mods/Couchcraft && ./gradlew --no-daemon -PmcvrIntegration build hybridChecks) > build-display/couch-mods.log 2>&1
 bash branding/render.sh
 # Set MCVR_MIXIN_JAR if net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7
 # is outside the default Gradle cache. This is a compile-only dependency.
@@ -72,7 +74,7 @@ The report page is generated from support/index.html during compilation. Update 
 
 After verifying the pinned source trees and tagging the release, run `python3 release_sources.py v1.23 build-display/MCVR-v1.23-sources.tar.gz`. This exporter excludes Windows DLLs and executables, including upstream treadmill binaries and unrelated test fixtures. The PS5 Fabric build also excludes desktop OpenVR native dependencies. Run Gradle directly in the exported source trees, or use restore.py in a fresh Git checkout.
 
-Test builds stay local. When updating the pinned source trees, copy their four cumulative patches into `patches/` and run `python3 restore.py --verify` before committing `sources.json`.
+Test builds stay local. When updating the pinned source trees, copy their three cumulative patches into `patches/` and run `python3 restore.py --verify` before committing `sources.json`.
 
 ### Launcher icons
 
