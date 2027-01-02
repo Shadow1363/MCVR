@@ -16,7 +16,7 @@ Before distributing binaries, match each component to its [notices](../CREDITS.m
 
 ## Discord listings
 
-Set the public HTTPS origin in `MCVR_DISCORD_URL` before building Couchcraft to change the destination in `mcvr-playit.jar`. The default for v1.23 is `https://notsureyet.breathofshadows.com`. A process environment variable of the same name overrides the bundled origin at runtime. Keep bot credentials exclusively on the server. The client sends host, world, address and optional player limit to `/v1/world` only for an opted-in Minecraft profile with a public Playit tunnel.
+Set the public HTTPS origin in `MCVR_DISCORD_URL` before building MCVR-Playit to change the destination in `mcvr-playit.jar`. The default for v1.23 is `https://notsureyet.breathofshadows.com`. A process environment variable of the same name overrides the bundled origin at runtime. Keep bot credentials exclusively on the server. The client sends host, world, address and optional player limit to `/v1/world` only for an opted-in Minecraft profile with a public Playit tunnel.
 
 ## Build reference
 
