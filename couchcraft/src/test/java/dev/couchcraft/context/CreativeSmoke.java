@@ -78,6 +78,18 @@ public class CreativeSmoke implements PreLaunchEntrypoint {
             Bootstrap.bootStrap();
             var loader = CreativeSmoke.class.getClassLoader();
             Class.forName("net.minecraft.client.Minecraft",false,loader);
+            var commandListener = Class.forName("net.minecraft.server.network.ServerGamePacketListenerImpl", false, loader);
+            if (java.util.Arrays.stream(commandListener.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$allowCommand")))
+                throw new AssertionError("Missing minigame command guard");
+            var commandOwner = java.util.UUID.randomUUID();
+            for (String line : java.util.List.of("help", "msg Alex hi", "kill @s", "function test:start")) {
+                if (MinigameCommands.denial(commandOwner, java.util.UUID.fromString(commandOwner.toString()), line) != null
+                    || MinigameCommands.denial(commandOwner, java.util.UUID.randomUUID(), line) == null
+                    || MinigameCommands.denial(null, commandOwner, line) == null) throw new AssertionError(line);
+            }
+            for (String line : java.util.List.of("/kill all", "kill @a", "minecraft:kill @e", " kill  @a[team=red] "))
+                if (MinigameCommands.denial(commandOwner, commandOwner, line) == null) throw new AssertionError(line);
+            System.out.println("PASS minigame host commands and mass kill guard");
             var mc = Class.forName("net.minecraft.client.Minecraft",false,loader);
             if (java.util.Arrays.stream(mc.getDeclaredMethods()).noneMatch(m -> m.getName().contains("mcvr$watchLan")))
                 throw new AssertionError("Missing LAN mixin");

@@ -2,6 +2,7 @@ package dev.couchcraft.mixin;
 
 import dev.couchcraft.CouchConfig;
 import dev.couchcraft.context.MatchReturn;
+import dev.couchcraft.context.MinigameCommands;
 import dev.couchcraft.context.MinigameCatalog;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Runs on the server thread. If the world allows commands, couch guests may use them like the host. */
+/** Runs on the server thread. Outside minigames, if the world allows commands, couch guests may use them like the host. */
 @Mixin(IntegratedServer.class)
 public abstract class IntegratedServerMixin implements MinigameCatalog.Access, dev.couchcraft.context.BedWars.Access {
     @Override public dev.couchcraft.context.BedWars mcvr$beds() { return mcvr$round.bedwars; }
@@ -38,9 +39,16 @@ public abstract class IntegratedServerMixin implements MinigameCatalog.Access, d
 
 	@Inject(method = "getProfilePermissions", at = @At("HEAD"), cancellable = true)
 	private void couchcraft$guestsAreFamily(final NameAndId nameAndId, final CallbackInfoReturnable<LevelBasedPermissionSet> cir) {
+		var server = (IntegratedServer)(Object)this;
+		if (MinigameCommands.active(server)) {
+			// ALL is vanilla's baseline (level zero).
+			if (!MinigameCommands.host(MinigameCommands.owner(server), nameAndId.id()))
+				cir.setReturnValue(LevelBasedPermissionSet.ALL);
+			return;
+		}
 		if (CouchConfig.get().guestsInheritCheats
 			&& Couch.isGuestName(nameAndId.name())
-			&& ((IntegratedServer)(Object)this).getWorldData().isAllowCommands()) {
+			&& server.getWorldData().isAllowCommands()) {
 			cir.setReturnValue(LevelBasedPermissionSet.GAMEMASTER);
 		}
 	}

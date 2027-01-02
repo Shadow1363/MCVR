@@ -54,10 +54,12 @@ extern "C" JNIEXPORT void JNICALL Java_ClientStartup25_request(JNIEnv *,jclass) 
 }
 static uint64_t current;
 static int polls, samples, pulses;
-void psvr2_haptic(int side, float strength, float seconds) {
+int psvr2_haptic(int side, float strength, float seconds) {
+    if (side == 0) return PSVR2_NO_CONTROLLER;
     assert(side == 1);
     if (pulses++ == 0) { assert(strength == .4f && seconds == .1f); }
     else { assert(strength == 0 && seconds == 0); }
+    return 0;
 }
 void psvr2_set_dualsense(int use) { assert(use == 0); }
 void psvr2_poll() { ++polls; }
@@ -137,6 +139,7 @@ int psvr2_head(uint64_t time,psvr2_pose *pose,psvr2_pose *,float *,float *) {
 void psvr2_repeat_frame(uint64_t frame) { assert(frame == current); ++repeats; }
 int psvr2_submit(int slot,uint64_t frame,uint64_t display,const psvr2_pose *pose,
                  const float *left,const float *right) {
+    if (frame == 9999) return -1;
     assert(frame == current && display == current * 100 && slot == (starts==6 ? (current-1)%3 : (current == 2 ? 0 : 1)));
     if(starts==6 && current>=11 && current<=14) assert(interpolating);
     if(starts==6 && current>=11 && current<=14)
@@ -145,6 +148,12 @@ int psvr2_submit(int slot,uint64_t frame,uint64_t display,const psvr2_pose *pose
     return 0;
 }
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm,void *) {
+    prospero_vr::Session missed{};
+    missed.active = missed.pending = missed.tracked[0] = true;
+    missed.frame = 9999;
+    assert(missed.submit() == -7 && !missed.pending && missed.slot == 1);
+    assert(missed.submit() == -1 && missed.slot == 1);
+    assert(missed.pulse(0, .4f, .1f) == PSVR2_NO_CONTROLLER && !missed.pulsing[0]);
     uint64_t base=100, begun=1;
     // One spare display slot. Further begins wait only for the remaining
     // part of the refresh, even when a Minecraft frame took multiple periods.

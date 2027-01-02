@@ -47,6 +47,7 @@ static const export_sig_t klibSceVrTracker2Exports_1423[] = {
   {"sceVrTracker2GetResult", 0x2890},
   {"sceVrTracker2UnregisterDevice", 0x13d0},
   {"sceVrTracker2Finalize", 0x1140},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x4960},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_1423 = {0x11e8cd, "MININLIERS-FOR-MULTICAMSTRICTGRAVITYBOOT"};
 static const export_sig_t klibSceHmd2Exports_1360[] = {
@@ -84,6 +85,7 @@ static const export_sig_t klibSceVrTracker2Exports_1360[] = {
   {"sceVrTracker2GetResult", 0x2890},
   {"sceVrTracker2UnregisterDevice", 0x13d0},
   {"sceVrTracker2Finalize", 0x1140},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x4980},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_1360 = {0x1225e5, "MININLIERS-FOR-MULTICAMSTRICTGRAVITYBOOT"};
 static const export_sig_t klibSceHmd2Exports_1240[] = {
@@ -121,6 +123,7 @@ static const export_sig_t klibSceVrTracker2Exports_1240[] = {
   {"sceVrTracker2GetResult", 0x2870},
   {"sceVrTracker2UnregisterDevice", 0x13a0},
   {"sceVrTracker2Finalize", 0x1110},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x4960},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_1240 = {0x1232e5, "MININLIERS-FOR-MULTICAMSTRICTGRAVITYBOOT"};
 static const export_sig_t klibSceHmd2Exports_1160[] = {
@@ -195,6 +198,7 @@ static const export_sig_t klibSceVrTracker2Exports_1000[] = {
   {"sceVrTracker2GetResult", 0x2880},
   {"sceVrTracker2UnregisterDevice", 0x13a0},
   {"sceVrTracker2Finalize", 0x1100},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x48f0},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_1000 = {0x11aa7d, "MININLIERS-FOR-MULTICAMSTRICTGRAVITYBOOT"};
 static const export_sig_t klibSceHmd2Exports_900[] = {
@@ -232,6 +236,7 @@ static const export_sig_t klibSceVrTracker2Exports_900[] = {
   {"sceVrTracker2GetResult", 0x2870},
   {"sceVrTracker2UnregisterDevice", 0x1380},
   {"sceVrTracker2Finalize", 0x10e0},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x4880},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_900 = {0x115a3d, "MININLIERS-FOR-MULTICAMSTRICTGRAVITYBOOT"};
 static const export_sig_t klibSceHmd2Exports_840[] = {
@@ -269,6 +274,7 @@ static const export_sig_t klibSceVrTracker2Exports_840[] = {
   {"sceVrTracker2GetResult", 0x2880},
   {"sceVrTracker2UnregisterDevice", 0x1390},
   {"sceVrTracker2Finalize", 0x10e0},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x4830},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_840 = {0x115421, "SceVrtMtxDepthMapWork"};
 static const export_sig_t klibSceHmd2Exports_761[] = {
@@ -306,6 +312,7 @@ static const export_sig_t klibSceVrTracker2Exports_761[] = {
   {"sceVrTracker2GetResult", 0x22f0},
   {"sceVrTracker2UnregisterDevice", 0xe00},
   {"sceVrTracker2Finalize", 0xb60},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x42a0},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_761 = {0x116779, "SceVrtMtxDepthMapWork"};
 static const export_sig_t klibSceHmd2Exports_650[] = {
@@ -343,6 +350,7 @@ static const export_sig_t klibSceVrTracker2Exports_650[] = {
   {"sceVrTracker2GetResult", 0x2300},
   {"sceVrTracker2UnregisterDevice", 0xdb0},
   {"sceVrTracker2Finalize", 0xb90},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x42d0},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_650 = {0xf0034, "\x40\x0b\xf1\xff\x90\x39\x00\x00\x90\x0b\xf1\xff\xb0\x39\x00\x00", 16};
 static const export_sig_t klibSceHmd2Exports_602[] = {
@@ -380,6 +388,7 @@ static const export_sig_t klibSceVrTracker2Exports_602[] = {
   {"sceVrTracker2GetResult", 0x2250},
   {"sceVrTracker2UnregisterDevice", 0xd00},
   {"sceVrTracker2Finalize", 0xae0},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x4220},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_602 = {0xf0034, "\x90\x0a\xf1\xff\x90\x39\x00\x00\xe0\x0a\xf1\xff\xb0\x39\x00\x00", 16};
 static const export_sig_t klibSceHmd2Exports_550[] = {
@@ -417,6 +426,7 @@ static const export_sig_t klibSceVrTracker2Exports_550[] = {
   {"sceVrTracker2GetResult", 0x2280},
   {"sceVrTracker2UnregisterDevice", 0xd30},
   {"sceVrTracker2Finalize", 0xb10},
+  {"sceVrTracker2GetPlayAreaBoundaryGeometry", 0x3f30},
 };
 static const export_anchor_t klibSceVrTracker2Anchor_550 = {0xf8361, "SCALEDPOTHOLE-THRESHOLD"};
 #define EXPORT_TABLE(fw, lib) {fw, k##lib##Exports_##fw, COUNT(k##lib##Exports_##fw), &k##lib##Anchor_##fw}

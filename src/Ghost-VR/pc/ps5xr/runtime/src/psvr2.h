@@ -162,7 +162,10 @@ void psvr2_poll(void);
 void psvr2_get_controller(int side, uint64_t time_us, psvr2_controller *out);
 /* The app ended frame `frame` without an image: show the last one again. */
 void psvr2_repeat_frame(uint64_t frame);
-void psvr2_haptic(int side, float amplitude, float seconds);
+#define PSVR2_NO_CONTROLLER 1
+#define PSVR2_ROOM_CORNERS 256
+int psvr2_play_area(float *xz, int max, int *rc);
+int psvr2_haptic(int side, float amplitude, float seconds);
 int psvr2_headset_haptic(float amplitude);
 /* Sense adaptive trigger: libScePad's trigger effect mode (0 off, 1 feedback,
  * 2 weapon, ...) and its first four bytes. Kept and given again when the

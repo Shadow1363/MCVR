@@ -45,6 +45,7 @@
 		"GlCommandEncoderMixin",
 		"GuiMixin",
 		"IntegratedServerMixin",
+		"MinigameCommandMixin",
 		"LevelExtractorMixin",
 		"MinecraftMixin",
 		"OnlineMinecraftMixin",

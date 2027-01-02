@@ -10307,7 +10307,7 @@ index 0000000..f476117
 +}
 diff --git a/client/psvr2/log.c b/client/psvr2/log.c
 new file mode 100644
-index 0000000..d4a1037
+index 0000000..06f9b5c
 --- /dev/null
 +++ b/client/psvr2/log.c
 @@ -0,0 +1,97 @@
@@ -10341,7 +10341,7 @@ index 0000000..d4a1037
 +}
 +static void record(const char *name, int step, int value) {
 +    char line[160];
-+    snprintf(line,sizeof line,"PSVR2 T158 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
++    snprintf(line,sizeof line,"PSVR2 T160 S%02d %s %d (0x%08X)\n",step,name,value,(unsigned)value);
 +    append_log(line);
 +}
 +// Write each 300-frame summary together to avoid repeated file opens.
@@ -10357,7 +10357,7 @@ index 0000000..d4a1037
 +    for (unsigned i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
 +        unsigned value = (unsigned)values[i];
 +        int n = snprintf(lines+used,sizeof(lines)-used,
-+            "PSVR2 T158 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
++            "PSVR2 T160 S00 frame.%s %u (0x%08X)\n",keys[i],value,value);
 +        if (n < 0 || (size_t)n >= sizeof(lines)-used) return;
 +        used += (size_t)n;
 +    }
@@ -10506,10 +10506,10 @@ index 0000000..0da6db1
 +}
 diff --git a/client/psvr2/session.hpp b/client/psvr2/session.hpp
 new file mode 100644
-index 0000000..ddbae24
+index 0000000..33d930c
 --- /dev/null
 +++ b/client/psvr2/session.hpp
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,166 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#pragma once
 +#include <cmath>
@@ -10552,7 +10552,7 @@ index 0000000..ddbae24
 +
 +struct Session {
 +    bool active = false, pending = false, prepared = false;
-+    // Rotate only after a successful submission. A repeated frame still owns its image.
++    // Ghost VR 1.5.7 retains the newest valid image for repetition even after a missed flip.
 +    void *images[3]{};
 +    unsigned side = 0;
 +    int slot = 0;
@@ -10573,7 +10573,8 @@ index 0000000..ddbae24
 +    int pulse(int side, float strength, float seconds) {
 +        if (!active || !tracked[side]) return -1;
 +        if (!(strength > 0 && strength <= 1 && seconds > 0 && seconds <= .25f)) return -8;
-+        psvr2_haptic(side, strength, seconds);
++        int rc = psvr2_haptic(side, strength, seconds);
++        if (rc) return rc;
 +        pulsing[side] = true;
 +        return 0;
 +    }
@@ -10669,9 +10670,9 @@ index 0000000..ddbae24
 +    int submit() {
 +        if (!pending) return -1;
 +        pending = false;
-+        if (psvr2_submit(slot, frame, display, &pose, left, right)) return -7;
++        const int rc = psvr2_submit(slot, frame, display, &pose, left, right);
 +        slot = (slot + 1) % 3;
-+        return 0;
++        return rc ? -7 : 0;
 +    }
 +};
 +}
@@ -13339,10 +13340,10 @@ index 0000000..afd8dcc
 +}
 diff --git a/tests/psvr2/mock.cpp b/tests/psvr2/mock.cpp
 new file mode 100644
-index 0000000..6af8aea
+index 0000000..e36926b
 --- /dev/null
 +++ b/tests/psvr2/mock.cpp
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,227 @@
 +#define MCVR_LSFG 1
 +#include "../../client/psvr2/bridge.hpp"
 +extern "C" int mcvr_lsfg_probe(int flow,const unsigned char* bytes,int size){
@@ -13399,10 +13400,12 @@ index 0000000..6af8aea
 +}
 +static uint64_t current;
 +static int polls, samples, pulses;
-+void psvr2_haptic(int side, float strength, float seconds) {
++int psvr2_haptic(int side, float strength, float seconds) {
++    if (side == 0) return PSVR2_NO_CONTROLLER;
 +    assert(side == 1);
 +    if (pulses++ == 0) { assert(strength == .4f && seconds == .1f); }
 +    else { assert(strength == 0 && seconds == 0); }
++    return 0;
 +}
 +void psvr2_set_dualsense(int use) { assert(use == 0); }
 +void psvr2_poll() { ++polls; }
@@ -13482,6 +13485,7 @@ index 0000000..6af8aea
 +void psvr2_repeat_frame(uint64_t frame) { assert(frame == current); ++repeats; }
 +int psvr2_submit(int slot,uint64_t frame,uint64_t display,const psvr2_pose *pose,
 +                 const float *left,const float *right) {
++    if (frame == 9999) return -1;
 +    assert(frame == current && display == current * 100 && slot == (starts==6 ? (current-1)%3 : (current == 2 ? 0 : 1)));
 +    if(starts==6 && current>=11 && current<=14) assert(interpolating);
 +    if(starts==6 && current>=11 && current<=14)
@@ -13490,6 +13494,12 @@ index 0000000..6af8aea
 +    return 0;
 +}
 +extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm,void *) {
++    prospero_vr::Session missed{};
++    missed.active = missed.pending = missed.tracked[0] = true;
++    missed.frame = 9999;
++    assert(missed.submit() == -7 && !missed.pending && missed.slot == 1);
++    assert(missed.submit() == -1 && missed.slot == 1);
++    assert(missed.pulse(0, .4f, .1f) == PSVR2_NO_CONTROLLER && !missed.pulsing[0]);
 +    uint64_t base=100, begun=1;
 +    // One spare display slot. Further begins wait only for the remaining
 +    // part of the refresh, even when a Minecraft frame took multiple periods.
@@ -13596,7 +13606,7 @@ index 0000000..27fd827
 +}
 diff --git a/tests/psvr2/run.sh b/tests/psvr2/run.sh
 new file mode 100644
-index 0000000..c4e61a7
+index 0000000..df6e160
 --- /dev/null
 +++ b/tests/psvr2/run.sh
 @@ -0,0 +1,79 @@
@@ -13654,9 +13664,9 @@ index 0000000..c4e61a7
 +
 +grep -q 'S08 Hmd2.open .*0x8A720007' "$tmp/psvr2.log"
 +grep -q 'S00 firmware .*0x13600000' "$tmp/psvr2.log"
-+test "$(grep -c 'T158 S00 early.begin' "$tmp/psvr2.log")" = 5
++test "$(grep -c 'T160 S00 early.begin' "$tmp/psvr2.log")" = 5
 +grep -q 'submit.worst.us 6000000' "$tmp/psvr2.log"
-+test "$(grep -c 'T158 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
++test "$(grep -c 'T160 S00 output.firstStereo 1 ' "$tmp/psvr2.log")" = 1
 +grep -q 'output.eye 2000' "$tmp/psvr2.log"
 +grep -q 'output.eye.height 2040' "$tmp/psvr2.log"
 +grep -q 'output.row.pixels 4096' "$tmp/psvr2.log"
@@ -13665,7 +13675,7 @@ index 0000000..c4e61a7
 +grep -q 'frame.ui.lateEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.guiEyes 3 ' "$tmp/psvr2.log"
 +grep -q 'frame.ui.width 1920 ' "$tmp/psvr2.log"
-+grep -q 'T158 S00 early.result 0' "$tmp/psvr2.log"
++grep -q 'T160 S00 early.result 0' "$tmp/psvr2.log"
 +echo "Sense launcher, one-shot early initialization and error logging tests passed"
 +grep -q "frame.p95.us 20000" "$tmp/psvr2.log"
 +grep -q "frame.heap.max.mib 4096" "$tmp/psvr2.log"

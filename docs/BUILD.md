@@ -46,7 +46,7 @@ python3 minigames/tools/test_arena_rules.py
 python3 minigames/tools/test_hunger.py
 python3 minigames/tools/test_tumble.py
 (cd VivecraftMod && ./gradlew --no-daemon -Pproject.build.excludeForge=true -Pproject.build.excludeNeoforge=true :fabric:build) > build-display/fabric108.log 2>&1
-VivecraftMod/gradlew --no-daemon -p couchcraft build hybridChecks > build-display/couch120.log 2>&1
+VivecraftMod/gradlew --no-daemon -p couchcraft build hybridChecks > build-display/couch159.log 2>&1
 bash branding/render.sh
 # Set MCVR_MIXIN_JAR if net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7
 # is outside the default Gradle cache. This is a compile-only dependency.
@@ -61,7 +61,7 @@ curl -fsSL https://raw.githubusercontent.com/openjdk/jdk17u/jdk-17.0.14%2B7/src/
 python3 build-display/worker.py
 python3 build-display/package.py
 python3 build-display/test_cursor.py
-(cd PSVR2-test-158 && shasum -a 256 -c SHA256SUMS)
+(cd PSVR2-test-160 && shasum -a 256 -c SHA256SUMS)
 ```
 
 After hardware testing, copy sce_sys/param.json and sce_sys/icon0.png from the approved ZIP to the repository’s sce_sys directory. Update the tag and test folder in store/prepare.py and follow the [catalog checks](../store/README.md).

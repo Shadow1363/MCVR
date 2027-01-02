@@ -141,12 +141,14 @@ typedef struct {
     const export_anchor_t *anchor;
 } export_table_t;
 #define COUNT(a) (sizeof(a) / sizeof *(a))
-// Ghost-VR v1.4.16, bdd4ad72f401cf66a91cc182a4fba7f9e3a301e9
+// Ghost-VR v1.5.7, c8ca405ab1ca5f731c47f9add746ece0c7caeb52
 #include "vr_exports.h"
 
 typedef struct { const char *name; void **slot; } slot_t;
 #define SLOT(ret, name, args) {#name, (void **)&name},
 static slot_t kHmd2Slots[] = {HMD2_FUNCS(SLOT)};
+static int (*sceVrTracker2GetPlayAreaBoundaryGeometry)(void *out);
+static slot_t kRoomSlots[] = {SLOT(int, sceVrTracker2GetPlayAreaBoundaryGeometry, )};
 static slot_t kVrTracker2Slots[] = {VRTRACKER2_FUNCS(SLOT)};
 
 typedef struct {
@@ -1189,10 +1191,38 @@ static float rumble_scale(void)
     return scale;
 }
 
-void psvr2_haptic(int side, float amplitude, float seconds)
+/* The room's outline, as the player drew it at the headset's set-up (Settings, the play area). The struct is the same
+ * from 5.50 to 14.42: its size, how many corners (256 at most), then x, y and z of each, in the space of the poses. */
+typedef struct {
+    uint32_t size, corners;
+    float at[PSVR2_ROOM_CORNERS][3];
+} play_area;
+_Static_assert(sizeof(play_area) == 0xc08, "sceVrTracker2GetPlayAreaBoundaryGeometry wants 0xc08 bytes");
+
+int psvr2_play_area(float *xz, int max, int *rc)
+{
+    if (!rc) return 0;
+    if (!xz || max <= 0) { *rc = -1; return 0; }
+    int n;
+    *rc = -1;
+    if (!H.loaded || !H.tracker_on || !sceVrTracker2GetPlayAreaBoundaryGeometry)
+        return 0;
+    play_area a;
+    memset(&a, 0, sizeof a);
+    a.size = sizeof a;
+    *rc = sceVrTracker2GetPlayAreaBoundaryGeometry(&a);
+    if (*rc != 0)
+        return 0;
+    for (n = 0; n < max && n < PSVR2_ROOM_CORNERS && (uint32_t)n < a.corners; n++)
+        xz[2 * n] = a.at[n][0], xz[2 * n + 1] = a.at[n][2];
+    return n;
+}
+
+int psvr2_haptic(int side, float amplitude, float seconds)
 {
     if (side < 0 || side > 1)
-        return;
+        return PSVR2_NO_CONTROLLER;
+    int rc = PSVR2_NO_CONTROLLER;
     pthread_mutex_lock(&pad_lock);
     int h = -1, slot = 2;
     if (P.sense[side] >= 0 && P.sense_connected[side]) {
@@ -1204,19 +1234,18 @@ void psvr2_haptic(int side, float amplitude, float seconds)
     if (h >= 0) {
         const int sense = slot < 2;
         if (!P.vib_mode_set[slot]) {
-            int rc = -1;
+            int mode_rc = -1;
             if (sense) {
                 bind_vr_vibration();
-                rc = vr_vib_mode ? vr_vib_mode(h, 2) : -1;
+                mode_rc = vr_vib_mode ? vr_vib_mode(h, 2) : -1;
             } else {
-                rc = scePadSetVibrationMode(h, 2);
+                mode_rc = scePadSetVibrationMode(h, 2);
             }
-            XRLOG("psvr2: vibration mode (%s pad 0x%x) -> 0x%08x", sense ? "Sense" : "DualSense", h, rc);
+            XRLOG("psvr2: vibration mode (%s pad 0x%x) -> 0x%08x", sense ? "Sense" : "DualSense", h, mode_rc);
             P.vib_mode_set[slot] = 1;
         }
         float a = amplitude < 0 ? 0 : amplitude > 1 ? 1 : amplitude;
         const uint8_t v = (uint8_t)(a * rumble_scale() * 255.0f + 0.5f);
-        int rc;
         if (h == P.ds) /* A DualSense rumbles on the side the hand is. */
             rc = pad_rumble(h, 0, side ? 0 : v, side ? v : 0);
         else
@@ -1238,6 +1267,7 @@ void psvr2_haptic(int side, float amplitude, float seconds)
         P.haptic_amp[side] = a;
     }
     pthread_mutex_unlock(&pad_lock);
+    return rc;
 }
 
 /* -- adaptive triggers ----------------------------------------------------------- */
@@ -1539,6 +1569,9 @@ static int psvr2_init_impl(void)
         return -1;
     }
 
+    // Optional on older firmware. Missing geometry must never fail tracking.
+    resolve_module(h, "libSceVrTracker2.sprx", kRoomSlots, COUNT(kRoomSlots), klibSceVrTracker2Tables,
+                   COUNT(klibSceVrTracker2Tables));
     uint8_t init[16] = {0};
     int rc = sceHmd2Initialize(init);
     pc_vr_step(6, "Hmd2.initialize", rc);
@@ -1665,6 +1698,11 @@ output:
         return -1;
     }
     H.loaded = 1;
+    // Keep the player's room coordinates private. Record only availability and count.
+    float boundary[PSVR2_ROOM_CORNERS * 2];
+    int room_rc;
+    int corners = psvr2_play_area(boundary, PSVR2_ROOM_CORNERS, &room_rc);
+    pc_vr_note("room.corners", room_rc ? room_rc : corners);
     H.output_failed = 0;
     pthread_mutex_lock(&pad_lock);
     pads_open();
@@ -2535,7 +2573,7 @@ static void drop_pending(uint64_t frame)
         }
 }
 
-static uint64_t gpu_sum_us, gpu_n;
+static uint64_t gpu_sum_us, gpu_n, gave_up_n;
 
 void psvr2_note_gpu(uint64_t us)
 {
@@ -2578,15 +2616,23 @@ static void stats_line(void)
     qf0 = H.stats.queue_full;
     err0 = H.stats.errors;
     vb0 = vb;
-    gpu_sum_us = gpu_n = 0;
+    if (gave_up_n) pc_vr_note("submit.noPending", (int)gave_up_n);
+    gpu_sum_us = gpu_n = gave_up_n = 0;
 }
 
 int psvr2_submit(int buf, uint64_t frame, uint64_t display_us, const psvr2_pose *pose,
                  const float tan_left[4], const float tan_right[4])
 {
+    int begun = 0;
+    for (int i = 0; i < H.npending; i++)
+        begun |= H.pending[i].frame == frame;
+    if (!begun)
+        gave_up_n++;
     const int rc = submit_flip(buf, frame, display_us, pose, tan_left, tan_right);
     drop_pending(frame);
-    if (!rc) {
+    /* The newest picture is what a repeat shows, also when Hmd2 took the last one for this frame already: kept only when
+     * it was accepted, one old picture stayed up for good, from the head pose of back then (765). */
+    if (H.active && buf >= 0 && (uint32_t)buf < H.nbuf) {
         H.have_last = 1;
         H.last_buf = buf;
         H.last_pose = *pose;

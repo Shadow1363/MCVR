@@ -40,7 +40,7 @@ inline void read_hand(int side, uint64_t display, float *out) {
 
 struct Session {
     bool active = false, pending = false, prepared = false;
-    // Rotate only after a successful submission. A repeated frame still owns its image.
+    // Ghost VR 1.5.7 retains the newest valid image for repetition even after a missed flip.
     void *images[3]{};
     unsigned side = 0;
     int slot = 0;
@@ -61,7 +61,8 @@ struct Session {
     int pulse(int side, float strength, float seconds) {
         if (!active || !tracked[side]) return -1;
         if (!(strength > 0 && strength <= 1 && seconds > 0 && seconds <= .25f)) return -8;
-        psvr2_haptic(side, strength, seconds);
+        int rc = psvr2_haptic(side, strength, seconds);
+        if (rc) return rc;
         pulsing[side] = true;
         return 0;
     }
@@ -157,9 +158,9 @@ struct Session {
     int submit() {
         if (!pending) return -1;
         pending = false;
-        if (psvr2_submit(slot, frame, display, &pose, left, right)) return -7;
+        const int rc = psvr2_submit(slot, frame, display, &pose, left, right);
         slot = (slot + 1) % 3;
-        return 0;
+        return rc ? -7 : 0;
     }
 };
 }
